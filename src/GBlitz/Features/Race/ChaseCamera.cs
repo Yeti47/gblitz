@@ -10,6 +10,7 @@ namespace GBlitz.Features.Race;
 internal sealed class ChaseCamera
 {
     private const float FullSpeed = 160;
+    private const float MaxSpeedShare = 1.3f; // with the turbo
     private const float CutDistance = 30; // farther than any glider gets in a frame: it was put somewhere else
 
     // how quickly it follows, per second
@@ -107,7 +108,7 @@ internal sealed class ChaseCamera
         _altitude = Math.Clamp(_altitude, _position.Y - MaxClimbLag, _position.Y + MaxClimbLag);
         _speedShare = float.Lerp(
             _speedShare,
-            Math.Clamp(pose.Speed / FullSpeed, 0, 1.15f),
+            Math.Clamp(pose.Speed / FullSpeed, 0, MaxSpeedShare),
             Share(3)
         );
         _sway = float.Lerp(_sway, pose.Lean, Share(SwayResponse));

@@ -10,5 +10,5 @@ how high each one plays at any moment is decided in `src/GBlitz/Features/Race/Ra
 | `charge` | While the pads charge, rising |
 | `scrape` | While touching a rail |
 | `recharge` | On a recharge strip, until the health is full |
-| `jump`, `land`, `impact_light`, `impact_heavy`, `explosion` | Once per event |
+| `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `explosion` | Once per event |
 | `alarm` | Again and again while the health is critical |

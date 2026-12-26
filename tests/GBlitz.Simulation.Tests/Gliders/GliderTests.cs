@@ -222,6 +222,21 @@ public sealed class GliderTests
     }
 
     [Fact]
+    public void Turbo_ExceedsTheTopSpeed_AndWearsOffAgain()
+    {
+        var (_, glider) = Create(Plain);
+        glider.Turbo.IsUnlocked = true;
+        Run(glider, new GliderInput(Throttle: 1), 8);
+        var before = glider.Speed;
+
+        Run(glider, new GliderInput(Throttle: 1, Turbo: true), Tuning.TurboTime);
+        Assert.InRange(glider.Speed, before + 25, Tuning.TopSpeed + Tuning.TurboSpeed);
+
+        Run(glider, new GliderInput(Throttle: 1), 4);
+        Assert.InRange(glider.Speed, before - 5, before + 10);
+    }
+
+    [Fact]
     public void Obstacle_StopsAGliderOnTheGround_ButNotOneInTheAir()
     {
         var wall = Plain with

@@ -8,6 +8,7 @@ internal sealed class HealthGauge
     private const float HoldSeconds = 0.5f; // time to see how much a collision has cost
     private const float DrainRate = 0.7f; // per second
     private const float FlashPerLoss = 4; // a quarter of the health is worth a full flash
+    private const float MinDamage = 1e-5f; // less is a rounding error
     private const float FlashFade = 2.2f; // per second
 
     // slow and soft: it goes on for as long as the health is low
@@ -15,6 +16,7 @@ internal sealed class HealthGauge
     private const float PulseBase = 0.28f;
     private const float PulseStrength = 0.17f;
 
+    private float _spent;
     private float _hold;
     private float _flash;
     private float _pulse;
@@ -35,13 +37,19 @@ internal sealed class HealthGauge
     public void Update(Hull hull, float seconds)
     {
         var loss = Health - hull.Health;
+        var damage = loss - MathF.Max(0, hull.Spent - _spent);
         Health = hull.Health;
+        _spent = hull.Spent;
         _hold -= seconds;
         _flash = MathF.Max(0, _flash - FlashFade * seconds);
         if (loss > 0)
         {
             _hold = HoldSeconds;
-            _flash = MathF.Min(1, _flash + loss * FlashPerLoss);
+        }
+
+        if (damage > MinDamage)
+        {
+            _flash = MathF.Min(1, _flash + damage * FlashPerLoss);
         }
 
         Recent = MathF.Max(Health, _hold > 0 ? Recent : Recent - DrainRate * seconds);

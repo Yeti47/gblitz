@@ -105,6 +105,10 @@ public sealed class TimeTrial
                 {
                     Phase = RacePhase.Destroyed;
                 }
+                else if (_timer.Laps.Count > 0)
+                {
+                    Glider.Turbo.IsUnlocked = true;
+                }
 
                 break;
             case RacePhase.Finished:

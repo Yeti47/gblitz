@@ -34,6 +34,7 @@ internal sealed class RaceAudio
     private readonly int _recharge;
     private readonly int _explosion;
     private readonly int _alarm;
+    private readonly int _turbo;
 
     private ImpactWatcher _impacts;
     private Levels _levels;
@@ -41,6 +42,7 @@ internal sealed class RaceAudio
     private float _untilAlarm;
     private bool _wasAirborne;
     private bool _wasDestroyed;
+    private int _turboUses;
     private int _scrapedSide;
 
     /// <summary>Loads the sounds.</summary>
@@ -64,6 +66,7 @@ internal sealed class RaceAudio
         _recharge = sounds.AddLoop("sounds/recharge.wav");
         _explosion = sounds.AddEffect("sounds/explosion.wav");
         _alarm = sounds.AddEffect("sounds/alarm.wav");
+        _turbo = sounds.AddEffect("sounds/turbo.wav");
     }
 
     /// <summary>Starts the music.</summary>
@@ -111,6 +114,12 @@ internal sealed class RaceAudio
             _sounds.Play(_jump, 0.95f, Vary(0.05f));
         }
 
+        if (glider.Turbo.Uses > _turboUses)
+        {
+            _sounds.Play(_turbo, 0.62f, Vary(0.04f));
+        }
+
+        _turboUses = glider.Turbo.Uses;
         _wasAirborne = glider.IsAirborne;
         _sinceImpact += seconds;
         if (_impacts.TryGetNew(glider, out var impact) && _sinceImpact > MinImpactInterval)

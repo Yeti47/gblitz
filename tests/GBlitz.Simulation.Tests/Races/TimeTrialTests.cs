@@ -43,6 +43,25 @@ public sealed class TimeTrialTests
     }
 
     [Fact]
+    public void FirstLap_UnlocksTheTurbo()
+    {
+        var race = new TimeTrial(Track, Tuning);
+        var pilot = new Autopilot(Track, Tuning);
+        while (race.LapTimes.Count == 0)
+        {
+            Assert.False(race.Glider.Turbo.IsUnlocked);
+            race.Step(pilot.Decide(race.Glider) with { Turbo = true });
+        }
+
+        Assert.True(race.Glider.Turbo.IsUnlocked);
+        Assert.Equal(0, race.Glider.Turbo.Uses);
+        race.Step(default);
+        race.Step(new GliderInput(Turbo: true));
+
+        Assert.True(race.Glider.Turbo.IsActive);
+    }
+
+    [Fact]
     public void DestroyedGlider_EndsTheRace_AndStopsTheClock()
     {
         var race = new TimeTrial(Track, Tuning);

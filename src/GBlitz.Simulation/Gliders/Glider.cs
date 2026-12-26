@@ -51,6 +51,7 @@ public sealed class Glider
         _tuning = tuning;
         HoverEnergy = 1;
         Hull = new Hull(tuning.Durability);
+        Turbo = new Turbo(tuning);
         PlaceOnTrack(track.Wrap(distance), lateral, speed: 0);
     }
 
@@ -104,6 +105,9 @@ public sealed class Glider
     /// <summary>Its health.</summary>
     public Hull Hull { get; }
 
+    /// <summary>Its turbo.</summary>
+    public Turbo Turbo { get; }
+
     /// <summary>How many times it hit something. When this changes, there is a new <see cref="LastImpact"/>.</summary>
     public int ImpactCount { get; private set; }
 
@@ -127,6 +131,8 @@ public sealed class Glider
             Drift(seconds);
             return;
         }
+
+        Turbo.Update(input.Turbo, Hull, seconds);
 
         if (IsAirborne)
         {
@@ -154,6 +160,7 @@ public sealed class Glider
         PadCharge = 0;
         Slide = 0;
         _yawRate = 0;
+        Turbo.Stop();
         Velocity *= MathF.Exp(-WreckDrag * seconds);
         Position += Velocity * seconds;
     }
@@ -370,9 +377,19 @@ public sealed class Glider
     /// <summary>The forward speed after this step, from thrust and drag.</summary>
     private float Accelerate(in GliderInput input, float speed, float share, float seconds)
     {
-        var ratio = speed / _tuning.TopSpeed;
+        var topSpeed = _tuning.TopSpeed;
         var throttle = Math.Clamp(input.Throttle, 0, 1);
-        speed += throttle * _tuning.Acceleration * share * (1 - ratio * MathF.Abs(ratio)) * seconds;
+        var thrust = throttle * _tuning.Acceleration * share;
+        if (Turbo.IsActive)
+        {
+            // as strong in the air as on the ground, and without touching the throttle
+            topSpeed += _tuning.TurboSpeed;
+            thrust += _tuning.TurboAcceleration;
+            throttle = 1;
+        }
+
+        var ratio = speed / topSpeed;
+        speed += thrust * (1 - ratio * MathF.Abs(ratio)) * seconds;
         return speed - speed * _tuning.Coasting * (1 - throttle) * seconds;
     }
 
@@ -529,6 +546,7 @@ public sealed class Glider
         SurfaceUp = Up;
         _yawRate = 0;
         _pitch = 0;
+        Turbo.Stop();
         _safeDistance = distance;
         _safeAltitude = Position.Y;
     }

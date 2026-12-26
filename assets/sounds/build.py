@@ -131,3 +131,11 @@ shot("explosion", np.tanh(1.6 * blast + 0.5 * debris + 0.7 * noise(2.4, band(35,
 t = times(0.3)
 beeps = np.sin(2 * np.pi * 880 * t) + 0.3 * np.sin(2 * np.pi * 1760 * t)
 shot("alarm", beeps * np.clip(np.minimum((t % 0.15) / 0.004, (0.09 - t % 0.15) / 0.03), 0, 1), 0.5)
+
+# Turbo: ignition, then a roar that opens up, with a rising howl, for about as long as the burst lasts.
+t = times(1.7)
+envelope = (1 - np.exp(-60 * t)) * np.exp(-0.9 * t) * np.clip((1.7 - t) / 0.6, 0, 1)
+roar = noise(1.7, band(55, 900, 1.3)) + 0.55 * noise(1.7, band(900, 7000, 1)) * (1 - np.exp(-5 * t))
+howl = sum(sweep(t, 150 * n, 330 * n, 3.5) / n for n in (1, 2, 3, 5))
+kick = 2.2 * sweep(t, 170, 38, 13) * np.exp(-8 * t)
+shot("turbo", np.tanh(0.8 * (roar + 0.55 * howl) * envelope + kick), 0.9)

@@ -31,6 +31,7 @@ commit for secrets.
 | **Hover, while in the air** | Hold Space again | Hold both triggers again |
 | **Nose down, in the air:** faster, lands sooner | Shift | Stick forward |
 | **Nose up, in the air:** slower, turns tighter | S or arrow down | Stick back, or B |
+| **Turbo, from lap 2:** a short boost for some health | F | X or Y |
 | Start over | R | Back |
 | Music on/off | M | |
 | Quit | Escape | |
@@ -40,6 +41,9 @@ commit for secrets.
 Hitting rails and obstacles damages your glider, the more the harder the hit, and so does scraping along a rail.
 Landings are harmless. At zero the glider is destroyed and the race is over. The green lane behind the start line
 restores health for as long as you are on it, so going slower gives you more.
+
+Finishing the first lap unlocks the turbo. Every burst costs 12% of your health, and it doesn't fire if that would be the
+end of you.
 
 ## Options
 

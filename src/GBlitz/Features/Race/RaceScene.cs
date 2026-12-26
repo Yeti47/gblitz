@@ -20,6 +20,7 @@ internal sealed class RaceScene : IDisposable
     private const float FullSpeed = 160;
 
     private static readonly Vector3 JetColor = new(0.5f, 1.9f, 5.5f);
+    private static readonly Vector3 TurboColor = new(4.2f, 0.9f, 5.5f);
     private static readonly Vector3 PadColor = new(0.4f, 3.0f, 4.0f);
     private static readonly Vector3 IceColor = new(1.1f, 1.35f, 1.6f);
     private static readonly Vector3 SparkColor = new(9, 3.6f, 0.8f);
@@ -36,6 +37,7 @@ internal sealed class RaceScene : IDisposable
     private readonly GpuModel _landscape;
     private readonly GpuModel _glider;
     private readonly GpuModel _flame;
+    private readonly GpuModel _turboFlame;
     private readonly GpuModel _padGlow;
     private readonly GpuModel _marker;
     private readonly GpuModel _iceStreak;
@@ -66,12 +68,13 @@ internal sealed class RaceScene : IDisposable
         _glider = uploader.Upload(glider);
         _landscape = uploader.Upload(new TrackModel(track).Build());
         _flame = uploader.Upload(LightShapes.Cone(JetColor));
+        _turboFlame = uploader.Upload(LightShapes.Cone(TurboColor));
         _padGlow = uploader.Upload(LightShapes.Cone(PadColor));
         _marker = uploader.Upload(LightShapes.Ring(MarkerColor, inner: 1.7f, outer: 2.1f));
         _iceStreak = uploader.Upload(LightShapes.Streak(IceColor));
         _spark = uploader.Upload(LightShapes.Streak(SparkColor));
         _fireball = uploader.Upload(LightShapes.Disc(FireColor));
-        _firstIce = 3 + _effects.Jets + _effects.Pads;
+        _firstIce = 3 + _effects.Count;
         _firstSpark = _firstIce + IceParticles.Count;
         _models =
         [
@@ -80,6 +83,7 @@ internal sealed class RaceScene : IDisposable
             new SceneModel(_marker, 2, 1),
             new SceneModel(_flame, 3, _effects.Jets),
             new SceneModel(_padGlow, 3 + _effects.Jets, _effects.Pads),
+            new SceneModel(_turboFlame, 3 + _effects.Jets + _effects.Pads, _effects.Jets),
             new SceneModel(_iceStreak, _firstIce, IceParticles.Count),
             new SceneModel(_spark, _firstSpark, Sparks.Count),
             new SceneModel(_fireball, _firstSpark + Sparks.Count, Explosion.Count),
@@ -93,7 +97,8 @@ internal sealed class RaceScene : IDisposable
     /// <param name="seconds">Time since the last update.</param>
     public void Update(RaceSession session, float seconds)
     {
-        _effects.Update(session.Pose, session.Throttle, seconds);
+        var isTurbo = session.Race.Glider.Turbo.IsActive;
+        _effects.Update(session.Pose, session.Throttle, isTurbo, seconds);
         _sparks.Update(session.Race.Glider, seconds);
         _explosion.Update(seconds);
     }
@@ -172,6 +177,7 @@ internal sealed class RaceScene : IDisposable
         _landscape.Dispose();
         _glider.Dispose();
         _flame.Dispose();
+        _turboFlame.Dispose();
         _padGlow.Dispose();
         _marker.Dispose();
         _iceStreak.Dispose();

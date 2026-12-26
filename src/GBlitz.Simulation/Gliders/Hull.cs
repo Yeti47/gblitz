@@ -27,6 +27,9 @@ public sealed class Hull(float durability)
     /// <summary>It is being restored right now. Not the case when nothing is missing.</summary>
     public bool IsRecharging { get; private set; }
 
+    /// <summary>Everything given up on purpose so far, as opposed to damage.</summary>
+    public float Spent { get; private set; }
+
     /// <summary>Takes no more damage, because the race is decided.</summary>
     internal bool IsProtected { get; set; }
 
@@ -46,6 +49,15 @@ public sealed class Hull(float durability)
     /// <param name="seconds">Length of the step.</param>
     internal void Scrape(float speed, float seconds) =>
         Lose(Math.Clamp(speed / FullScrapeSpeed, 0, 1) * ScrapeSpeed / durability * seconds);
+
+    /// <summary>Gives up health in exchange for something.</summary>
+    /// <param name="amount">Share of the full health. Has to be less than what is left.</param>
+    internal void Spend(float amount)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(amount, Health);
+        Health -= amount;
+        Spent += amount;
+    }
 
     /// <summary>To be called in every step, on a recharge strip or not.</summary>
     /// <param name="isOnStrip">Whether the glider hovers above one.</param>

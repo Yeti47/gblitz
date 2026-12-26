@@ -8,6 +8,8 @@ internal sealed class GliderEffects
     // sizes in metres, matching the glider's nozzles and pads
     private const float JetRadius = 0.27f;
     private const float JetLength = 2.6f;
+    private const float TurboRadius = 0.4f;
+    private const float TurboLength = 6.5f;
     private const float PadRadius = 0.36f;
     private const float ChargeLength = 0.5f;
     private const float BoostLength = 2.2f;
@@ -16,6 +18,7 @@ internal sealed class GliderEffects
     private readonly Matrix4x4[] _jets;
     private readonly Pad[] _pads;
     private float _thrust;
+    private float _turbo;
     private float _left;
     private float _right;
     private float _time;
@@ -38,23 +41,28 @@ internal sealed class GliderEffects
     /// <summary>Number of flames.</summary>
     public int Jets => _jets.Length;
 
+    /// <summary>Number of lights altogether: every jet has a second flame for the turbo.</summary>
+    public int Count => 2 * _jets.Length + _pads.Length;
+
     /// <summary>Number of glowing pads.</summary>
     public int Pads => _pads.Length;
 
     /// <summary>Follows the glider's state.</summary>
     /// <param name="pose">The glider.</param>
     /// <param name="throttle">0 to 1.</param>
+    /// <param name="isTurbo">The turbo is firing.</param>
     /// <param name="seconds">Time since the last update.</param>
-    public void Update(in GliderPose pose, float throttle, float seconds)
+    public void Update(in GliderPose pose, float throttle, bool isTurbo, float seconds)
     {
         var share = 1 - MathF.Exp(-Response * seconds);
         _thrust = float.Lerp(_thrust, throttle, share);
+        _turbo = float.Lerp(_turbo, isTurbo ? 1 : 0, share);
         _left = float.Lerp(_left, pose.LeftBoost, share);
         _right = float.Lerp(_right, pose.RightBoost, share);
         _time += seconds;
     }
 
-    /// <summary>Places the lights: first the jets, then the pads.</summary>
+    /// <summary>Places the lights: first the jets, then the pads, then the turbo's flames.</summary>
     /// <param name="glider">The glider's model-to-world matrix.</param>
     /// <param name="padCharge">Charge of the pads, 0 to 1.</param>
     /// <param name="transforms">Room for all of them.</param>
@@ -66,6 +74,12 @@ internal sealed class GliderEffects
                 1 + 0.09f * MathF.Sin(_time * 71 + i * 2) + 0.06f * MathF.Sin(_time * 113 + i * 5);
             var length = JetLength * (0.12f + 0.88f * _thrust) * flicker;
             transforms[i] = Matrix4x4.CreateScale(JetRadius, JetRadius, length) * _jets[i] * glider;
+
+            var radius = _turbo > 0.02f ? TurboRadius * MathF.Sqrt(_turbo) : 0;
+            transforms[_jets.Length + _pads.Length + i] =
+                Matrix4x4.CreateScale(radius, radius, TurboLength * _turbo * flicker)
+                * _jets[i]
+                * glider;
         }
 
         for (var i = 0; i < _pads.Length; i++)

@@ -15,6 +15,7 @@ internal sealed class RaceHud(HudCanvas canvas)
     private const float KilometresPerHour = 3.6f;
     private const double GoSeconds = 1;
     private const double HintSeconds = 9;
+    private const double UnlockSeconds = 4;
 
     private static readonly Vector4 White = new(0.96f, 0.98f, 1, 1);
     private static readonly Vector4 Muted = new(0.72f, 0.84f, 0.95f, 1);
@@ -22,6 +23,7 @@ internal sealed class RaceHud(HudCanvas canvas)
     private static readonly Vector4 Amber = new(1, 0.62f, 0.15f, 1);
     private static readonly Vector4 Red = new(1, 0.22f, 0.16f, 1);
     private static readonly Vector4 Green = new(0.25f, 1, 0.5f, 1);
+    private static readonly Vector4 Violet = new(0.88f, 0.5f, 1, 1);
     private static readonly Vector4 Shade = new(0.02f, 0.05f, 0.09f, 0.55f);
 
     /// <summary>Puts everything on the canvas.</summary>
@@ -40,7 +42,8 @@ internal sealed class RaceHud(HudCanvas canvas)
     {
         canvas.Clear(width, height);
         DrawTimes(session.Race);
-        DrawSpeed(session.Pose.Speed);
+        DrawSpeed(session.Pose.Speed, session.Race.Glider.Turbo.IsActive);
+        DrawTurbo(session.Race);
         DrawHealth(session.Race.Glider.Hull, health);
         DrawPads(session.Race);
         DrawMessage(session.Race, hasGamepad);
@@ -69,12 +72,35 @@ internal sealed class RaceHud(HudCanvas canvas)
         }
     }
 
-    private void DrawSpeed(float speed)
+    private void DrawSpeed(float speed, bool isTurbo)
     {
         Span<char> text = stackalloc char[8];
         text.TryWrite($"{MathF.Max(0, speed) * KilometresPerHour:F0}", out var length);
-        canvas.Text(text[..length], canvas.Width - Margin - 92, 1020, 124, White, HudAlign.Right);
+        canvas.Text(
+            text[..length],
+            canvas.Width - Margin - 92,
+            1020,
+            124,
+            isTurbo ? Violet : White,
+            HudAlign.Right
+        );
         canvas.Text("KM/H", canvas.Width - Margin, 1020, 30, Muted, HudAlign.Right);
+    }
+
+    private void DrawTurbo(TimeTrial race)
+    {
+        var turbo = race.Glider.Turbo;
+        if (race.Laps == 1)
+        {
+            return; // over before it would be unlocked
+        }
+
+        var (text, color) =
+            !turbo.IsUnlocked ? ("TURBO: FROM LAP 2", Muted)
+            : turbo.IsActive ? ("TURBO!", White)
+            : turbo.IsAffordable(race.Glider.Hull) ? ("TURBO READY", Violet)
+            : ("TURBO: LOW HEALTH", Red);
+        canvas.Text(text, Margin + 10, 852, 30, color);
     }
 
     private void DrawHealth(Hull hull, HealthGauge health)
@@ -142,6 +168,18 @@ internal sealed class RaceHud(HudCanvas canvas)
             case RacePhase.Destroyed:
                 canvas.Text("DESTROYED", center, 400, 170, Red, HudAlign.Center);
                 DrawRestartHint(480, hasGamepad);
+                break;
+            case RacePhase.Racing
+                when race.LapTimes.Count == 1 && race.LapTime.TotalSeconds < UnlockSeconds:
+                canvas.Text("TURBO UNLOCKED", center, 250, 84, Violet, HudAlign.Center);
+                canvas.Text(
+                    hasGamepad ? "X OR Y: BOOST FOR HEALTH" : "F: BOOST FOR HEALTH",
+                    center,
+                    304,
+                    34,
+                    White,
+                    HudAlign.Center
+                );
                 break;
         }
 

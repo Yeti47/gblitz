@@ -118,4 +118,16 @@ public sealed record GliderTuning
 
     /// <summary>Share of the gravity that pulling the nose up takes away while sinking.</summary>
     public float PullLift { get; init; } = 0.4f;
+
+    /// <summary>How much faster than <see cref="TopSpeed"/> the turbo can get.</summary>
+    public float TurboSpeed { get; init; } = 50;
+
+    /// <summary>Additional forward acceleration while the turbo fires.</summary>
+    public float TurboAcceleration { get; init; } = 75;
+
+    /// <summary>How long one burst lasts.</summary>
+    public float TurboTime { get; init; } = 1.2f;
+
+    /// <summary>Share of the full health that one burst costs.</summary>
+    public float TurboCost { get; init; } = 0.12f;
 }

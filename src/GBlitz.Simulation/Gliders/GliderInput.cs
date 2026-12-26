@@ -7,13 +7,15 @@ namespace GBlitz.Simulation.Gliders;
 /// <param name="LeftTrigger">Slides to the left. Together with the right trigger, controls the boost pads.</param>
 /// <param name="RightTrigger">Slides to the right. Together with the left trigger, controls the boost pads.</param>
 /// <param name="Pitch">Only in the air: -1 pushes the nose down, 1 pulls it up.</param>
+/// <param name="Turbo">Fires the turbo when it goes from false to true.</param>
 public readonly record struct GliderInput(
     float Steer = 0,
     float Throttle = 0,
     float Brake = 0,
     bool LeftTrigger = false,
     bool RightTrigger = false,
-    float Pitch = 0
+    float Pitch = 0,
+    bool Turbo = false
 )
 {
     /// <summary>Both triggers: charges the pads on the ground, runs the hover-boosters in the air.</summary>

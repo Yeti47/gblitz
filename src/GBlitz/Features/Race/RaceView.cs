@@ -30,6 +30,7 @@ internal sealed class RaceView(
     private RaceCameraView _view;
     private bool _wasAirborne;
     private bool _wasDestroyed;
+    private int _turboUses;
 
     /// <summary>The race.</summary>
     public RaceSession Session => session;
@@ -90,6 +91,12 @@ internal sealed class RaceView(
         }
 
         _wasAirborne = glider.IsAirborne;
+        if (glider.Turbo.Uses > _turboUses)
+        {
+            _camera.Hit(0.45f);
+        }
+
+        _turboUses = glider.Turbo.Uses;
         if (glider.Hull.IsDestroyed && !_wasDestroyed)
         {
             _camera.Hit(1);

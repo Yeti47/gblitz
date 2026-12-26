@@ -10,6 +10,7 @@ namespace GBlitz.CrossCutting.Platform;
 /// <param name="LeftTrigger">The left shoulder trigger is held.</param>
 /// <param name="RightTrigger">The right shoulder trigger is held.</param>
 /// <param name="Pitch">-1 pushes the nose down, 1 pulls it up.</param>
+/// <param name="Turbo">The turbo button is held.</param>
 /// <param name="Restart">Restart was pressed.</param>
 /// <param name="ToggleMusic">The music key was pressed.</param>
 /// <param name="Quit">The window was closed or Escape was pressed.</param>
@@ -20,6 +21,7 @@ public readonly record struct PilotInput(
     bool LeftTrigger,
     bool RightTrigger,
     float Pitch,
+    bool Turbo,
     bool Restart,
     bool ToggleMusic,
     bool Quit
@@ -98,6 +100,7 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
         var brake = Digital(SDL_Scancode.SDL_SCANCODE_S, SDL_Scancode.SDL_SCANCODE_DOWN);
         var left = both || IsDown(SDL_Scancode.SDL_SCANCODE_Q);
         var right = both || IsDown(SDL_Scancode.SDL_SCANCODE_E);
+        var turbo = IsDown(SDL_Scancode.SDL_SCANCODE_F);
         // the brakes already pull the nose up in the air, so only down needs a key
         var pitch = -Digital(SDL_Scancode.SDL_SCANCODE_LSHIFT, SDL_Scancode.SDL_SCANCODE_RSHIFT);
         if (_gamepad is not null)
@@ -107,7 +110,8 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
             steer += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), StickDeadZone);
             throttle += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) ? 1 : 0;
             brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ? 1 : 0;
-            brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST) ? 1 : 0;
+            turbo |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST);
+            turbo |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH);
             left |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TriggerThreshold;
             right |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TriggerThreshold;
             left |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
@@ -121,6 +125,7 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
             left,
             right,
             pitch,
+            turbo,
             restart,
             toggleMusic,
             quit

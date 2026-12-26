@@ -36,6 +36,16 @@ public sealed class HealthGaugeTests
     }
 
     [Fact]
+    public void SpentHealth_IsShown_ButIsNoReasonForAlarm()
+    {
+        _hull.Spend(0.2f);
+        Run(0.1f);
+
+        Assert.Equal((0.8f, 1f), (_gauge.Health, _gauge.Recent));
+        Assert.Equal(0, _gauge.Alarm);
+    }
+
+    [Fact]
     public void NewRace_IsNoLoss()
     {
         _hull.Hit(ImpactKind.Rail, 40);

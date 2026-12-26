@@ -83,6 +83,16 @@ public sealed class RaceAudioTests
     }
 
     [Fact]
+    public void Turbo_IsHeardOncePerBurst()
+    {
+        _session.Race.Glider.Turbo.IsUnlocked = true;
+
+        Play(new GliderInput(Throttle: 1, Turbo: true), 2);
+
+        Assert.Equal(["turbo"], _sounds.Played);
+    }
+
+    [Fact]
     public void Pause_SilencesEverything()
     {
         Play(new GliderInput(Throttle: 1), 2);
