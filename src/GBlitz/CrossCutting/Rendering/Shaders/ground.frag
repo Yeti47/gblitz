@@ -16,5 +16,5 @@ void main() {
     float lines = max(grid(inPosition.xz, 0.006) * 0.35, grid(inPosition.xz / 10.0, 0.002));
     vec3 albedo = mix(vec3(0.10, 0.11, 0.13), vec3(0.30, 0.42, 0.55), lines);
     vec3 color = shade(inPosition, n, albedo, 0.0, 0.55, 1.0, sunVisibility(shadowMap, inPosition, n));
-    outColor = vec4(applyHaze(color, inPosition), 1.0);
+    outColor = vec4(applyHaze(color, inPosition), nearness(inPosition));
 }

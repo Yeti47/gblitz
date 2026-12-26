@@ -17,7 +17,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
 
     // turning ability relative to normal steering; a slide would allow 2
     private const float SlideCornering = 1.3f;
-    private const float SlideThreshold = 0.75f;
+    private const float SlideThreshold = 0.6f;
     private const float TakeoffSeconds = 0.22f;
     private const float ObstacleClearance = 4; // half the glider's length, and a little more
 

@@ -1,6 +1,7 @@
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering.Hud;
 using GBlitz.Simulation.Gliders;
+using Microsoft.Extensions.Options;
 
 namespace GBlitz.Features.Race;
 
@@ -8,10 +9,28 @@ namespace GBlitz.Features.Race;
 /// <param name="session">The race.</param>
 /// <param name="scene">The world.</param>
 /// <param name="canvas">For the HUD.</param>
-internal sealed class RaceView(RaceSession session, RaceScene scene, HudCanvas canvas)
+/// <param name="options">The strength of the motion blur.</param>
+internal sealed class RaceView(
+    RaceSession session,
+    RaceScene scene,
+    HudCanvas canvas,
+    IOptions<GraphicsOptions> options
+)
 {
+    // The same at every frame rate, or the game would look slower on faster computers.
+    private const float ExposureSeconds = 0.018f;
+    private const float HardHit = 35; // m/s
+    private const float JumpClimbRate = 5;
+
     private readonly ChaseCamera _camera = new();
     private readonly RaceHud _hud = new(canvas);
+    private readonly float _exposure = ExposureSeconds * Math.Clamp(options.Value.MotionBlur, 0, 1);
+    private ImpactWatcher _impacts;
+    private RaceCameraView _view;
+    private bool _wasAirborne;
+
+    /// <summary>The race.</summary>
+    public RaceSession Session => session;
 
     /// <summary>Starts over.</summary>
     public void Restart() => session.Restart();
@@ -22,8 +41,18 @@ internal sealed class RaceView(RaceSession session, RaceScene scene, HudCanvas c
     public void Advance(in GliderInput input, double seconds)
     {
         session.Advance(input, seconds);
-        _camera.Update(session.Pose, (float)seconds);
-        scene.Update(session, (float)seconds);
+        ShowEvents(session.Race.Glider);
+
+        var elapsed = (float)seconds;
+        var previous = _camera.Camera;
+        _camera.Update(session.Pose, elapsed);
+        var isContinuous = elapsed > 0 && !_camera.WasCut;
+        _view = new RaceCameraView(
+            _camera.Camera,
+            previous,
+            isContinuous ? _exposure / elapsed : 0
+        );
+        scene.Update(session, elapsed);
     }
 
     /// <summary>Draws the current moment.</summary>
@@ -32,6 +61,30 @@ internal sealed class RaceView(RaceSession session, RaceScene scene, HudCanvas c
     public void Draw(in Frame frame, bool hasGamepad)
     {
         _hud.Draw(session, frame.Width, frame.Height, hasGamepad);
-        scene.Draw(frame, session, _camera.Camera, canvas.Quads);
+        scene.Draw(frame, session, _view, canvas.Quads);
+    }
+
+    private void ShowEvents(Glider glider)
+    {
+        if (_impacts.TryGetNew(glider, out var impact))
+        {
+            var strength = Math.Clamp(impact.Speed / HardHit, 0, 1);
+            _camera.Hit(
+                impact.Kind == ImpactKind.Landing ? 0.45f * strength : 0.35f + 0.65f * strength
+            );
+            scene.Show(impact, glider);
+        }
+
+        if (glider.Scraping != 0)
+        {
+            _camera.Hit(0.25f);
+        }
+
+        if (glider.IsAirborne && !_wasAirborne && glider.Velocity.Y > JumpClimbRate)
+        {
+            _camera.Hit(0.3f);
+        }
+
+        _wasAirborne = glider.IsAirborne;
     }
 }

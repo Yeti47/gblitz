@@ -35,6 +35,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
+      Include="../../assets/sounds/*.wav"
+      LinkBase="Assets/sounds"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
       Include="../../assets/fonts/hud/hud.*;../../assets/fonts/hud/LICENSE"
       LinkBase="Assets/fonts"
       CopyToOutputDirectory="PreserveNewest"

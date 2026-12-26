@@ -1,0 +1,183 @@
+using System.Numerics;
+using GBlitz.CrossCutting.Audio;
+using GBlitz.Simulation.Gliders;
+
+namespace GBlitz.Features.Race;
+
+/// <summary>Everything audible in a race: the music, and a glider that sounds the way it is flown.</summary>
+internal sealed class RaceAudio
+{
+    private const string Music = "music/track_01.mp3";
+    private const float FullSpeed = 160;
+    private const float HardHit = 35; // m/s
+    private const float HardLanding = 26;
+    private const float JumpClimbRate = 5; // more than driving off an edge
+    private const float SidePan = 0.7f;
+    private const float MinImpactInterval = 0.2f; // bouncing off a rail several times is one crash to the ear
+    private const float Response = 11; // per second; hides steps in volume and pitch
+
+    private readonly IMusicPlayer _music;
+    private readonly ISoundPlayer _sounds;
+    private readonly Random _random = new();
+    private readonly int _engine;
+    private readonly int _thrust;
+    private readonly int _wind;
+    private readonly int _leftBooster;
+    private readonly int _rightBooster;
+    private readonly int _charge;
+    private readonly int _scrape;
+    private readonly int _jump;
+    private readonly int _land;
+    private readonly int _lightImpact;
+    private readonly int _heavyImpact;
+
+    private ImpactWatcher _impacts;
+    private Levels _levels;
+    private float _sinceImpact;
+    private bool _wasAirborne;
+    private int _scrapedSide;
+
+    /// <summary>Loads the sounds.</summary>
+    /// <param name="music">Plays the music.</param>
+    /// <param name="sounds">Plays everything else.</param>
+    public RaceAudio(IMusicPlayer music, ISoundPlayer sounds)
+    {
+        _music = music;
+        _sounds = sounds;
+        _engine = sounds.AddLoop("sounds/engine.wav");
+        _thrust = sounds.AddLoop("sounds/thrust.wav");
+        _wind = sounds.AddLoop("sounds/wind.wav");
+        _leftBooster = sounds.AddLoop("sounds/booster.wav");
+        _rightBooster = sounds.AddLoop("sounds/booster.wav");
+        _charge = sounds.AddLoop("sounds/charge.wav");
+        _scrape = sounds.AddLoop("sounds/scrape.wav");
+        _jump = sounds.AddEffect("sounds/jump.wav");
+        _land = sounds.AddEffect("sounds/land.wav");
+        _lightImpact = sounds.AddEffect("sounds/impact_light.wav");
+        _heavyImpact = sounds.AddEffect("sounds/impact_heavy.wav");
+    }
+
+    /// <summary>Starts the music.</summary>
+    public void Start() => _music.Loop(Music);
+
+    /// <summary>Turns the music off or on.</summary>
+    public void ToggleMusic() => _music.ToggleMute();
+
+    /// <summary>Silences the glider, while the race isn't visible.</summary>
+    public void Pause()
+    {
+        _levels = default;
+        Apply(master: 0);
+    }
+
+    /// <summary>Lets the sound follow the race.</summary>
+    /// <param name="session">The race.</param>
+    /// <param name="seconds">Time since the last update.</param>
+    public void Update(RaceSession session, float seconds)
+    {
+        var glider = session.Race.Glider;
+        var pose = session.Pose;
+        if (glider.Scraping != 0)
+        {
+            _scrapedSide = glider.Scraping;
+        }
+
+        var target = new Levels(
+            Speed: Math.Clamp(pose.Speed / FullSpeed, 0, 1.3f),
+            Throttle: session.Throttle,
+            Left: pose.LeftBoost,
+            Right: pose.RightBoost,
+            Charge: pose.PadCharge,
+            Scrape: glider.Scraping != 0 ? Math.Clamp(pose.Speed / 60, 0, 1) : 0,
+            Air: glider.IsAirborne ? 1 : 0
+        );
+        _levels = Levels.Lerp(_levels, target, 1 - MathF.Exp(-Response * seconds));
+        Apply(master: 1);
+
+        if (glider.IsAirborne && !_wasAirborne && glider.Velocity.Y > JumpClimbRate)
+        {
+            _sounds.Play(_jump, 0.95f, Vary(0.05f));
+        }
+
+        _wasAirborne = glider.IsAirborne;
+        _sinceImpact += seconds;
+        if (_impacts.TryGetNew(glider, out var impact) && _sinceImpact > MinImpactInterval)
+        {
+            _sinceImpact = 0;
+            PlayImpact(impact, glider);
+        }
+    }
+
+    private void Apply(float master)
+    {
+        var (speed, throttle, left, right, charge, scrape, air) = _levels;
+        // The turbine tells the speed by its pitch; the jets tell the throttle by their volume.
+        _sounds.SetLoop(
+            _engine,
+            master * (0.24f + 0.13f * throttle),
+            0.55f + 0.95f * speed + 0.10f * throttle
+        );
+        _sounds.SetLoop(_thrust, master * (0.04f + 0.36f * throttle), 0.75f + 0.35f * speed);
+        // like air resistance, wind grows with the square of the speed
+        _sounds.SetLoop(
+            _wind,
+            master * speed * speed * (0.36f + 0.14f * air),
+            0.60f + 0.65f * speed
+        );
+        _sounds.SetLoop(_leftBooster, master * 0.55f * left, 0.90f + 0.25f * left, -SidePan);
+        _sounds.SetLoop(_rightBooster, master * 0.55f * right, 0.90f + 0.25f * right, SidePan);
+        _sounds.SetLoop(_charge, master * 0.40f * MathF.Min(1, charge * 4), 0.8f + 1.2f * charge);
+        _sounds.SetLoop(
+            _scrape,
+            master * 0.45f * scrape,
+            0.75f + 0.45f * speed,
+            SidePan * _scrapedSide
+        );
+    }
+
+    private void PlayImpact(in Impact impact, Glider glider)
+    {
+        if (impact.Kind == ImpactKind.Landing)
+        {
+            _sounds.Play(
+                _land,
+                0.35f + 0.65f * Math.Clamp(impact.Speed / HardLanding, 0, 1),
+                Vary(0.08f)
+            );
+            return;
+        }
+
+        var strength = Math.Clamp(impact.Speed / HardHit, 0, 1);
+        var pan = -Vector3.Dot(impact.Away, glider.Right) * SidePan;
+        _sounds.Play(_lightImpact, 0.25f + 0.35f * strength, Vary(0.12f), pan);
+        if (strength > 0.3f)
+        {
+            _sounds.Play(_heavyImpact, 0.75f * strength, Vary(0.08f), pan * 0.5f);
+        }
+    }
+
+    /// <summary>A slightly different pitch every time: identical repetitions sound artificial.</summary>
+    private float Vary(float amount) => 1 + (_random.NextSingle() * 2 - 1) * amount;
+
+    private readonly record struct Levels(
+        float Speed,
+        float Throttle,
+        float Left,
+        float Right,
+        float Charge,
+        float Scrape,
+        float Air
+    )
+    {
+        public static Levels Lerp(in Levels a, in Levels b, float amount) =>
+            new(
+                float.Lerp(a.Speed, b.Speed, amount),
+                float.Lerp(a.Throttle, b.Throttle, amount),
+                float.Lerp(a.Left, b.Left, amount),
+                float.Lerp(a.Right, b.Right, amount),
+                float.Lerp(a.Charge, b.Charge, amount),
+                float.Lerp(a.Scrape, b.Scrape, amount),
+                float.Lerp(a.Air, b.Air, amount)
+            );
+    }
+}

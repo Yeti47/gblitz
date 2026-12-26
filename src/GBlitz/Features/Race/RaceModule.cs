@@ -33,6 +33,7 @@ public static class RaceModule
         });
         services.AddSingleton<RaceScene>();
         services.AddSingleton<RaceView>();
+        services.AddSingleton<RaceAudio>();
         services.AddSingleton<RaceGame>();
         services.AddSingleton<RaceBenchmark>();
         return services;

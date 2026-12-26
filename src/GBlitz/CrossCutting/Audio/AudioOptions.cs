@@ -6,6 +6,9 @@ public sealed class AudioOptions
     /// <summary>The configuration section these options are bound to.</summary>
     public const string SectionName = "Audio";
 
-    /// <summary>Volume of the music, from 0 (off) to 1. The default leaves headroom for sound effects.</summary>
-    public float MusicVolume { get; set; } = 0.6f;
+    /// <summary>Volume of the music, from 0 (off) to 1.</summary>
+    public float MusicVolume { get; set; } = 0.65f;
+
+    /// <summary>Volume of the sound effects, from 0 (off) to 1.</summary>
+    public float EffectsVolume { get; set; } = 0.8f;
 }

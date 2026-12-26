@@ -22,8 +22,8 @@ public interface ISceneRenderer
 /// </summary>
 public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 {
-    /// <summary>The most models in one frame, counting every copy. F-Zero races have 30 machines.</summary>
-    public const int MaxInstances = 64;
+    /// <summary>The most models in one frame, counting every copy.</summary>
+    public const int MaxInstances = 512;
 
     // Late-morning sun from the front left; brightness relative to a sky of about 1.
     private static readonly Vector3 SunDirection = Vector3.Normalize(
@@ -33,6 +33,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 
     // the haze has swallowed the ground well before its edge
     private const float GroundHalfSize = 6000;
+
+    // of the image's height; longer streaks would show the individual samples
+    private const float MaxBlur = 0.06f;
 
     private readonly SDL_GPUDevice* _device;
     private readonly Pipelines _pipelines;
@@ -116,7 +119,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var sun = SunViewProjection(scene.ShadowCenter, scene.ShadowRadius);
         DrawShadowMap(frame.Commands, scene, sun);
         DrawScene(frame, scene, sun);
-        FinishImage(frame, scene.Hud.Length);
+        FinishImage(frame, scene);
     }
 
     /// <inheritdoc />
@@ -255,7 +258,12 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
                 samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
                 SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-                var material = mesh.Material;
+                var material = item.MovesWithCamera
+                    ? mesh.Material with
+                    {
+                        MetallicRoughness = mesh.Material.MetallicRoughness with { Z = 1 },
+                    }
+                    : mesh.Material;
                 SDL_PushGPUFragmentUniformData(
                     commands,
                     1,
@@ -267,8 +275,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         }
     }
 
-    /// <summary>Tone mapping, then the HUD.</summary>
-    private void FinishImage(in Frame frame, int hudQuads)
+    /// <summary>Motion blur and tone mapping, then the HUD.</summary>
+    private void FinishImage(in Frame frame, in Scene scene)
     {
         var color = new SDL_GPUColorTargetInfo
         {
@@ -277,6 +285,20 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             store_op = SDL_GPUStoreOp.SDL_GPU_STOREOP_STORE,
         };
         var pass = SDL_BeginGPURenderPass(frame.Commands, &color, 1, null);
+        var aspectRatio = (float)frame.Width / frame.Height;
+        Matrix4x4.Invert(scene.Camera.ViewProjection(aspectRatio), out var inverse);
+        var uniforms = new FinishUniforms(
+            inverse,
+            scene.Shutter > 0 ? scene.PreviousCamera.ViewProjection(aspectRatio) : default,
+            new Vector4(scene.Camera.Position, 1),
+            new Vector4(scene.Shutter, MaxBlur, scene.Vignette, 0)
+        );
+        SDL_PushGPUFragmentUniformData(
+            frame.Commands,
+            0,
+            (nint)(&uniforms),
+            (uint)sizeof(FinishUniforms)
+        );
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Tonemap);
         var hdr = new SDL_GPUTextureSamplerBinding
         {
@@ -285,7 +307,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         };
         SDL_BindGPUFragmentSamplers(pass, 0, &hdr, 1);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
-        if (hudQuads > 0)
+        if (!scene.Hud.IsEmpty)
         {
             var screen = new Vector4(2f / frame.Width, 2f / frame.Height, 0, 0);
             SDL_PushGPUVertexUniformData(frame.Commands, 0, (nint)(&screen), (uint)sizeof(Vector4));
@@ -298,7 +320,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 sampler = _materialSampler,
             };
             SDL_BindGPUFragmentSamplers(pass, 0, &atlas, 1);
-            SDL_DrawGPUPrimitives(pass, 4, (uint)hudQuads, 0, 0);
+            SDL_DrawGPUPrimitives(pass, 4, (uint)scene.Hud.Length, 0, 0);
         }
 
         SDL_EndGPURenderPass(pass);
@@ -357,6 +379,15 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 SunColor,
         Vector4 ShadowTexel,
         Vector4 Haze
+    );
+
+    /// <summary>Matches <c>Finish</c> in tonemap.frag.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct FinishUniforms(
+        Matrix4x4 InverseViewProjection,
+        Matrix4x4 PreviousViewProjection,
+        Vector4 Eye,
+        Vector4 Blur
     );
 
     /// <summary>Matches <c>View</c> in ground.vert; the other vertex shaders only read the matrix.</summary>

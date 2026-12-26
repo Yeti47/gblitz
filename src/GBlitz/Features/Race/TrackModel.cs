@@ -15,6 +15,10 @@ internal sealed class TrackModel(Track track)
     private const float RailWidth = 0.5f;
     private const float WarningDistance = 130; // almost a second at full speed: time to charge the pads
     private const float PillarSpacing = 60;
+    private const int DashSegments = 3;
+    private const float PoleSpacing = 40;
+    private const float ArchSpacing = 420;
+    private const float FlightDistance = 260; // nothing overhead where gliders are likely to be in the air
 
     private const int Crystals = 260;
     private const int CrystalSides = 6;
@@ -36,6 +40,8 @@ internal sealed class TrackModel(Track track)
         AddPillars();
         AddObstacles();
         AddStartGate();
+        AddPoles();
+        AddArches();
         AddCrystals();
         return new ModelData(
             [
@@ -96,7 +102,16 @@ internal sealed class TrackModel(Track track)
                     new(outer, -Track.Thickness),
                     -from.Up
                 );
-                Extrude(_lights, from, to, new(inner, top), new(outer, top), from.Up);
+                // dashes instead of a line: only something that repeats shows how fast it goes by
+                var isLit = i / DashSegments % 2 == 0;
+                Extrude(
+                    isLit ? _lights : _structure,
+                    from,
+                    to,
+                    new(inner, top),
+                    new(outer, top),
+                    from.Up
+                );
             }
         }
     }
@@ -219,6 +234,84 @@ internal sealed class TrackModel(Track track)
         _lights.Box(new Vector3(-x - 0.9f, 0, -1), new Vector3(-x - 0.5f, height, -0.9f), place);
         _lights.Box(new Vector3(x + 0.5f, 0, -1), new Vector3(x + 0.9f, height, -0.9f), place);
     }
+
+    /// <summary>Poles along both sides, for something close by that rushes past.</summary>
+    private void AddPoles()
+    {
+        for (
+            var distance = PoleSpacing;
+            distance < track.Length - PoleSpacing / 2;
+            distance += PoleSpacing
+        )
+        {
+            if (!track.FrameAt(distance).HasSurface)
+            {
+                continue;
+            }
+
+            foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+            {
+                var place = PlaceAt(distance, side * (_halfWidth + RailWidth + 0.3f));
+                _structure.Box(
+                    new Vector3(-0.2f, -Track.Thickness, -0.3f),
+                    new Vector3(0.2f, 4.6f, 0.3f),
+                    place
+                );
+                _lights.Box(
+                    new Vector3(-0.22f, 3.4f, -0.34f),
+                    new Vector3(0.22f, 4.5f, 0.34f),
+                    place
+                );
+            }
+        }
+    }
+
+    private void AddArches()
+    {
+        const float height = 10;
+        var x = _halfWidth + RailWidth + 0.8f;
+        for (
+            var distance = ArchSpacing;
+            distance < track.Length - ArchSpacing / 2;
+            distance += ArchSpacing
+        )
+        {
+            if (IsFlightLikely(distance))
+            {
+                continue;
+            }
+
+            var place = PlaceAt(distance, 0);
+            _structure.Box(
+                new Vector3(-x - 0.8f, -Track.Thickness, -0.6f),
+                new Vector3(-x, height, 0.6f),
+                place
+            );
+            _structure.Box(
+                new Vector3(x, -Track.Thickness, -0.6f),
+                new Vector3(x + 0.8f, height, 0.6f),
+                place
+            );
+            _structure.Box(
+                new Vector3(-x - 0.8f, height, -0.6f),
+                new Vector3(x + 0.8f, height + 1, 0.6f),
+                place
+            );
+            _lights.Box(
+                new Vector3(-x, height - 0.15f, -0.4f),
+                new Vector3(x, height, 0.4f),
+                place
+            );
+        }
+    }
+
+    private bool IsFlightLikely(float distance) =>
+        track.Layout.Gaps.Any(gap =>
+            MathF.Abs(track.Difference(distance, gap.Start)) < FlightDistance
+        )
+        || track.Layout.Obstacles.Any(obstacle =>
+            MathF.Abs(track.Difference(distance, obstacle.Distance)) < FlightDistance
+        );
 
     /// <summary>Ice crystals all around, always in the same places.</summary>
     private void AddCrystals()

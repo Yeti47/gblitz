@@ -49,6 +49,77 @@ public sealed class ChaseCameraTests
         Assert.True(camera.Camera.Position.Y > 40);
     }
 
+    [Fact]
+    public void Accelerating_PushesTheCameraBack_BrakingPullsItCloser()
+    {
+        var steady = DistanceAfter(acceleration: 0);
+
+        Assert.True(DistanceAfter(acceleration: 48) > steady + 0.8f);
+        Assert.True(DistanceAfter(acceleration: -48) < steady - 0.8f);
+    }
+
+    [Fact]
+    public void Lean_RollsTheViewAndShiftsItOutwards()
+    {
+        var camera = new ChaseCamera();
+        for (var i = 1; i <= 120; i++)
+        {
+            camera.Update(Pose(i / 60f) with { Lean = 0.4f }, 1 / 60f);
+        }
+
+        // a right turn; right is -X when facing +Z
+        Assert.True(camera.Camera.Up.X < -0.08f);
+        Assert.True(camera.Camera.Position.X > 0.4f);
+    }
+
+    [Fact]
+    public void Hit_ShakesTheView_AndFades()
+    {
+        var camera = new ChaseCamera();
+        Follow(camera, framesPerSecond: 60, seconds: 1);
+
+        camera.Hit(1);
+        var shaken = Wobble(camera, from: 1);
+        var settled = Wobble(camera, from: 2);
+
+        Assert.True(shaken > 0.2f, $"{shaken}");
+        Assert.True(settled < 0.05f, $"{settled}");
+    }
+
+    private static float Wobble(ChaseCamera camera, float from)
+    {
+        var most = 0f;
+        for (var i = 1; i <= 60; i++)
+        {
+            camera.Update(Pose(from + i / 60f), 1 / 60f);
+            most = MathF.Max(most, i < 30 || from > 1 ? MathF.Abs(camera.Camera.Target.X) : 0);
+        }
+
+        return most;
+    }
+
+    private static float DistanceAfter(float acceleration)
+    {
+        var camera = new ChaseCamera();
+        var (position, speed) = (0f, 100f);
+        for (var i = 0; i < 60; i++)
+        {
+            speed += acceleration / 60;
+            position += speed / 60;
+            // the same speed for the camera's other effects, which depend on it, is close enough here
+            camera.Update(
+                Pose(0) with
+                {
+                    Position = new Vector3(0, 1, position),
+                    Speed = speed,
+                },
+                1 / 60f
+            );
+        }
+
+        return position - camera.Camera.Position.Z;
+    }
+
     private static void Follow(ChaseCamera camera, int framesPerSecond, int seconds)
     {
         for (var i = 1; i <= framesPerSecond * seconds; i++)

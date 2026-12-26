@@ -3,6 +3,7 @@ using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Features.Race;
@@ -15,22 +16,31 @@ internal sealed class RaceScene : IDisposable
     private const float ShadowLead = 35; // most of what is visible is ahead
     private const float HazeDensity = 0.00055f;
     private const float HazeStart = 150;
+    private const float Vignette = 0.45f; // at full speed
+    private const float FullSpeed = 160;
 
     private static readonly Vector3 JetColor = new(0.5f, 1.9f, 5.5f);
     private static readonly Vector3 PadColor = new(0.4f, 3.0f, 4.0f);
+    private static readonly Vector3 IceColor = new(1.1f, 1.35f, 1.6f);
+    private static readonly Vector3 SparkColor = new(9, 3.6f, 0.8f);
     private static readonly Vector3 MarkerColor = new(0.1f, 0.9f, 1.3f);
 
     private readonly Track _track;
     private readonly ISceneRenderer _renderer;
     private readonly GliderEffects _effects;
     private readonly GroundClearance _clearance;
+    private readonly IceParticles _ice = new();
+    private readonly Sparks _sparks = new();
     private readonly GpuModel _landscape;
     private readonly GpuModel _glider;
     private readonly GpuModel _flame;
     private readonly GpuModel _padGlow;
     private readonly GpuModel _marker;
+    private readonly GpuModel _iceStreak;
+    private readonly GpuModel _spark;
     private readonly SceneModel[] _models;
     private readonly Matrix4x4[] _transforms;
+    private readonly int _firstIce;
 
     /// <summary>Loads the glider and builds the track.</summary>
     /// <param name="track">The track.</param>
@@ -51,36 +61,55 @@ internal sealed class RaceScene : IDisposable
         _clearance = new GroundClearance(glider);
         _glider = uploader.Upload(glider);
         _landscape = uploader.Upload(new TrackModel(track).Build());
-        _flame = uploader.Upload(GliderEffects.Cone(JetColor));
-        _padGlow = uploader.Upload(GliderEffects.Cone(PadColor));
-        _marker = uploader.Upload(GliderEffects.Ring(MarkerColor, inner: 1.7f, outer: 2.1f));
+        _flame = uploader.Upload(LightShapes.Cone(JetColor));
+        _padGlow = uploader.Upload(LightShapes.Cone(PadColor));
+        _marker = uploader.Upload(LightShapes.Ring(MarkerColor, inner: 1.7f, outer: 2.1f));
+        _iceStreak = uploader.Upload(LightShapes.Streak(IceColor));
+        _spark = uploader.Upload(LightShapes.Streak(SparkColor));
+        _firstIce = 3 + _effects.Jets + _effects.Pads;
         _models =
         [
             new SceneModel(_landscape, 0, 1),
-            new SceneModel(_glider, 1, 1),
+            new SceneModel(_glider, 1, 1) { MovesWithCamera = true },
             new SceneModel(_marker, 2, 1),
             new SceneModel(_flame, 3, _effects.Jets),
             new SceneModel(_padGlow, 3 + _effects.Jets, _effects.Pads),
+            new SceneModel(_iceStreak, _firstIce, IceParticles.Count),
+            new SceneModel(_spark, _firstIce + IceParticles.Count, Sparks.Count),
         ];
-        _transforms = new Matrix4x4[3 + _effects.Jets + _effects.Pads];
+        _transforms = new Matrix4x4[_firstIce + IceParticles.Count + Sparks.Count];
         _transforms[0] = Matrix4x4.Identity;
     }
 
     /// <summary>Lets the effects follow the glider.</summary>
     /// <param name="session">The race.</param>
     /// <param name="seconds">Time since the last update.</param>
-    public void Update(RaceSession session, float seconds) =>
+    public void Update(RaceSession session, float seconds)
+    {
         _effects.Update(session.Pose, session.Throttle, seconds);
+        _sparks.Update(session.Race.Glider, seconds);
+    }
+
+    /// <summary>Shows a collision.</summary>
+    /// <param name="impact">The collision.</param>
+    /// <param name="glider">The glider.</param>
+    public void Show(in Impact impact, Glider glider)
+    {
+        if (impact.Kind != ImpactKind.Landing)
+        {
+            _sparks.Burst(impact, glider.Velocity);
+        }
+    }
 
     /// <summary>Draws the race.</summary>
     /// <param name="frame">The frame to draw into.</param>
     /// <param name="session">The race.</param>
-    /// <param name="camera">The viewpoint.</param>
+    /// <param name="view">The viewpoint.</param>
     /// <param name="hud">What to show in front.</param>
     public void Draw(
         in Frame frame,
         RaceSession session,
-        in Camera camera,
+        in RaceCameraView view,
         ReadOnlySpan<HudQuad> hud
     )
     {
@@ -88,11 +117,19 @@ internal sealed class RaceScene : IDisposable
         _transforms[1] = _clearance.Place(pose);
         _transforms[2] = session.Race.Glider.IsAirborne ? LandingMarker(pose.Position) : default;
         _effects.Write(_transforms[1], pose.PadCharge, _transforms.AsSpan(3));
+        _ice.Write(view.Camera.Position, pose.Travel, pose.Speed, _transforms.AsSpan(_firstIce));
+        _sparks.Write(
+            session.Race.Glider.Velocity,
+            _transforms.AsSpan(_firstIce + IceParticles.Count)
+        );
         _renderer.Draw(
             frame,
             new Scene
             {
-                Camera = camera,
+                Camera = view.Camera,
+                PreviousCamera = view.Previous,
+                Shutter = view.Shutter,
+                Vignette = Vignette * Math.Clamp(pose.Speed / FullSpeed, 0, 1),
                 Models = _models,
                 Transforms = _transforms,
                 ShadowCenter = pose.Position + pose.Forward * ShadowLead,
@@ -113,6 +150,8 @@ internal sealed class RaceScene : IDisposable
         _flame.Dispose();
         _padGlow.Dispose();
         _marker.Dispose();
+        _iceStreak.Dispose();
+        _spark.Dispose();
     }
 
     /// <summary>A ring on the track below a flying glider. Without one below, it would fall: no ring.</summary>
@@ -128,3 +167,9 @@ internal sealed class RaceScene : IDisposable
         return Matrix4x4.CreateWorld(position, -frame.Forward, frame.Up);
     }
 }
+
+/// <summary>What the camera sees, and how it got there.</summary>
+/// <param name="Camera">The viewpoint.</param>
+/// <param name="Previous">The viewpoint in the previous frame.</param>
+/// <param name="Shutter">How long the shutter is open, relative to the time since then. 0 is without motion blur.</param>
+internal readonly record struct RaceCameraView(Camera Camera, Camera Previous, float Shutter);

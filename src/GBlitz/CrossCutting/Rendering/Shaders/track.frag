@@ -36,6 +36,9 @@ void main() {
     // orange arrows ahead of a jump, pointing in driving direction
     float arrow = line(repeat(along + abs(across) * 0.9, 12.0), 1.1, pixel.x + pixel.y) * coarse * step(1.4, side);
     glow += vec3(1.0, 0.30, 0.03) * arrow * inTrack.y * 0.9;
+    // ticks along both edges: something close by to see the speed against
+    float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
+    albedo = mix(albedo, vec3(0.55, 0.70, 0.85), tick);
     // chequered start line
     float start = step(abs(along - 2.0), 2.0);
     float cheque = mod(floor(along) + floor(across + 100.0), 2.0);
@@ -43,5 +46,5 @@ void main() {
 
     vec3 n = normalize(inNormal);
     vec3 color = shade(inPosition, n, albedo, 0.0, roughness, 1.0, sunVisibility(shadowMap, inPosition, n));
-    outColor = vec4(applyHaze(color + glow, inPosition), 1.0);
+    outColor = vec4(applyHaze(color + glow, inPosition), nearness(inPosition));
 }

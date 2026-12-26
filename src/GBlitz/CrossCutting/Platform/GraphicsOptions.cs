@@ -18,6 +18,9 @@ public sealed class GraphicsOptions
     /// <summary>Keeps the window hidden, for benchmarks and screenshots.</summary>
     public bool Offscreen { get; set; }
 
+    /// <summary>Strength of the motion blur, from 0 (off) to 1.</summary>
+    public float MotionBlur { get; set; } = 1;
+
     /// <summary>Turns on the graphics driver's validation layers, if installed.</summary>
     public bool Debug { get; set; }
 }

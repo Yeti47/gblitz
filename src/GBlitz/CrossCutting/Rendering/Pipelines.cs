@@ -110,7 +110,7 @@ internal sealed unsafe class Pipelines : IDisposable
             "fullscreen.vert",
             new(),
             "tonemap.frag",
-            new(Samplers: 1),
+            new(Samplers: 1, UniformBuffers: 1),
             new() { CullBack = false, OutputFormat = graphics.OutputFormat }
         );
     }
@@ -192,8 +192,9 @@ internal sealed unsafe class Pipelines : IDisposable
                 src_color_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ONE,
                 dst_color_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
                 color_blend_op = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD,
-                src_alpha_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ONE,
-                dst_alpha_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA,
+                // the scene's alpha channel holds the distance of what is behind: leave it alone
+                src_alpha_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ZERO,
+                dst_alpha_blendfactor = SDL_GPUBlendFactor.SDL_GPU_BLENDFACTOR_ONE,
                 alpha_blend_op = SDL_GPUBlendOp.SDL_GPU_BLENDOP_ADD,
             };
         }

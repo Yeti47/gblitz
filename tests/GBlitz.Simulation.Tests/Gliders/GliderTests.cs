@@ -138,6 +138,39 @@ public sealed class GliderTests
     }
 
     [Fact]
+    public void Rail_IsReportedOnImpact_AndAsScrapingWhileTouching()
+    {
+        var (_, glider) = Create(Plain);
+        Run(glider, new GliderInput(Throttle: 1), 1);
+        Assert.Equal((0, 0), (glider.ImpactCount, glider.Scraping));
+
+        while (glider.ImpactCount == 0)
+        {
+            glider.Step(new GliderInput(Steer: 1, Throttle: 1), Step);
+        }
+
+        Assert.Equal(1, glider.Scraping);
+        Assert.Equal(ImpactKind.Rail, glider.LastImpact.Kind);
+        Assert.True(glider.LastImpact.Speed > 5);
+        Assert.True(
+            glider.LastImpact.Away.X > 0.9f,
+            "away from the right-hand rail is left, which is +X"
+        );
+    }
+
+    [Fact]
+    public void Landing_IsReportedWithItsFallingSpeed()
+    {
+        var (track, glider) = Create(Plain);
+        Run(glider, Pads, Tuning.ChargeTime + 0.1f);
+
+        PeakHeight(track, glider, out _);
+
+        Assert.Equal(ImpactKind.Landing, glider.LastImpact.Kind);
+        Assert.InRange(glider.LastImpact.Speed, Tuning.JumpSpeed * 0.9f, Tuning.JumpSpeed * 1.1f);
+    }
+
+    [Fact]
     public void Obstacle_StopsAGliderOnTheGround_ButNotOneInTheAir()
     {
         var wall = Plain with

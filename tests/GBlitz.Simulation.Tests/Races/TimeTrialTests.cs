@@ -35,6 +35,7 @@ public sealed class TimeTrialTests
         Assert.True(race.Phase == RacePhase.Finished, log);
         Assert.Equal(3, race.LapTimes.Count);
         Assert.True(race.Glider.Falls == 0, log);
+        Assert.True(race.Glider.ImpactCount == 9, log); // three landings per lap, and nothing else
         Assert.InRange(race.BestLap!.Value.TotalSeconds, 25, 60);
         Assert.Equal(race.Time, race.LapTimes.Aggregate(TimeSpan.Zero, (sum, lap) => sum + lap));
         TestContext.Current.TestOutputHelper?.WriteLine(log);
@@ -64,6 +65,11 @@ public sealed class TimeTrialTests
             race.Step(pilot.Decide(race.Glider));
             var glider = race.Glider;
             topSpeed = MathF.Max(topSpeed, glider.Speed);
+            if (glider.Scraping != 0)
+            {
+                events.Add($"{race.Time.TotalSeconds:F2}s @{glider.Distance:F0}m rail");
+            }
+
             if (glider.Falls != falls || glider.IsAirborne != airborne)
             {
                 events.Add(

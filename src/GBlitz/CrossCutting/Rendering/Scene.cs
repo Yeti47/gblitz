@@ -30,6 +30,17 @@ public readonly ref struct Scene()
     /// <summary>Distance at which things start to fade.</summary>
     public float HazeStart { get; init; }
 
+    /// <summary>Where the camera was in the previous frame. Only needed for motion blur.</summary>
+    public Camera PreviousCamera { get; init; }
+
+    /// <summary>
+    /// How long the shutter is open, relative to the time since the previous frame. 0 turns motion blur off.
+    /// </summary>
+    public float Shutter { get; init; }
+
+    /// <summary>How much darker the corners are, from 0 to 1.</summary>
+    public float Vignette { get; init; }
+
     /// <summary>Text and shapes in front of everything.</summary>
     public ReadOnlySpan<HudQuad> Hud { get; init; }
 }
@@ -38,4 +49,8 @@ public readonly ref struct Scene()
 /// <param name="Model">The model.</param>
 /// <param name="FirstTransform">Index of its first matrix in <see cref="Scene.Transforms"/>.</param>
 /// <param name="Copies">How many matrices belong to it.</param>
-public readonly record struct SceneModel(GpuModel Model, int FirstTransform, int Copies);
+public readonly record struct SceneModel(GpuModel Model, int FirstTransform, int Copies)
+{
+    /// <summary>Stays sharp in motion blur, because the camera follows it.</summary>
+    public bool MovesWithCamera { get; init; }
+}

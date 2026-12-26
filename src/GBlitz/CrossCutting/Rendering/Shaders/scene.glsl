@@ -70,3 +70,7 @@ vec3 shade(vec3 position, vec3 n, vec3 albedo, float metallic, float roughness, 
     color += environment(reflect(-v, n), roughness) * (f0 * ab.x + ab.y) * specularAo;
     return color;
 }
+
+// The scene's alpha channel stores how near a pixel is: 1 / distance, or 0 for the sky. Motion blur reads it. It is
+// negative for things that move along with the camera, which have to stay sharp.
+float nearness(vec3 position) { return 1.0 / length(position - scene.eye.xyz); }

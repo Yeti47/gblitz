@@ -9,7 +9,7 @@ layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(set = 3, binding = 1) uniform Material {
     vec4 baseColor;
     vec4 emissive;
-    vec4 metallicRoughness; // x: metallic, y: roughness
+    vec4 metallicRoughness; // x: metallic, y: roughness, z: 1 if it moves along with the camera
 } material;
 layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
@@ -38,8 +38,13 @@ void main() {
 
     color = applyHaze(color, inPosition);
 
+    if (base.a >= 1.0) {
+        outColor = vec4(color, nearness(inPosition) * (material.metallicRoughness.z > 0.0 ? -1.0 : 1.0));
+        return;
+    }
+
     // reflections on glass stay visible however transparent it is
     float fresnel = pow(1.0 - abs(dot(n, normalize(scene.eye.xyz - inPosition))), 5.0);
-    float alpha = base.a >= 1.0 ? 1.0 : mix(base.a, 1.0, fresnel);
-    outColor = vec4(color * alpha + (base.a >= 1.0 ? vec3(0.0) : color * (1.0 - alpha) * 0.5), alpha);
+    float alpha = mix(base.a, 1.0, fresnel);
+    outColor = vec4(color * alpha + color * (1.0 - alpha) * 0.5, alpha);
 }

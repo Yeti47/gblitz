@@ -41,7 +41,8 @@ commit for secrets.
 |---|---|
 | `--laps <n>` | Length of the race |
 | `--demo true` | The autopilot drives |
-| `--music <0-1>` | Volume of the music |
+| `--music <0-1>`, `--effects <0-1>` | Volume of the music and of the sound effects |
+| `--motion-blur <0-1>` | Strength of the motion blur, 0 turns it off |
 | `--gliders <n>` | Showroom: number of gliders, up to 64 |
 | `--width <px>`, `--height <px>` | Window or image size |
 | `--vsync false` | Don't wait for the display |
@@ -63,6 +64,7 @@ flowchart LR
   end
   Session[RaceSession] -->|120 fixed steps per second| TimeTrial
   Session -->|interpolated pose| View[Camera, effects, HUD]
+  Session -->|speed, throttle, impacts| Sound
   View --> Renderer
 ```
 
@@ -75,7 +77,7 @@ track is laid out in `FrostlineRing.cs`.
 flowchart LR
   Feature[Race or showroom] -->|Scene| Shadow[Sun shadow map]
   Shadow --> Lit[Lit scene, HDR, 4x MSAA]
-  Lit --> Tone[Tone mapping, HUD]
+  Lit --> Tone[Motion blur, tone mapping, HUD]
   Tone --> Window
   Tone --> Offscreen[Offscreen image]
 ```

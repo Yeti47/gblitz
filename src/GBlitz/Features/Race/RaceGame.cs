@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using GBlitz.CrossCutting.Audio;
 using GBlitz.CrossCutting.Diagnostics;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.Simulation.Gliders;
@@ -11,24 +10,22 @@ namespace GBlitz.Features.Race;
 /// <param name="view">The race.</param>
 /// <param name="window">Where it is drawn.</param>
 /// <param name="input">The controls.</param>
-/// <param name="music">Plays along.</param>
+/// <param name="audio">What is heard.</param>
 /// <param name="logger">Receives the frame times at the end.</param>
 internal sealed class RaceGame(
     RaceView view,
     WindowTarget window,
     IPilotInputReader input,
-    IMusicPlayer music,
+    RaceAudio audio,
     ILogger<RaceGame> logger
 )
 {
-    private const string Music = "music/track_01.mp3";
-
     /// <summary>Runs until the player leaves.</summary>
     /// <param name="limit">Closes by itself after this time.</param>
     public void Run(TimeSpan limit)
     {
         var timings = new FrameTimings(capacity: 5000);
-        music.Loop(Music);
+        audio.Start();
         var start = Stopwatch.GetTimestamp();
         var last = start;
         while (true)
@@ -53,12 +50,14 @@ internal sealed class RaceGame(
                     ),
                     elapsed.TotalSeconds
                 );
+                audio.Update(view.Session, (float)elapsed.TotalSeconds);
                 view.Draw(frame, input.HasGamepad);
                 window.End(frame);
                 timings.Add(elapsed);
             }
             else
             {
+                audio.Pause();
                 Thread.Sleep(10); // minimized: the race waits
             }
 
@@ -79,7 +78,7 @@ internal sealed class RaceGame(
 
         if (user.ToggleMusic)
         {
-            music.ToggleMute();
+            audio.ToggleMusic();
         }
     }
 }

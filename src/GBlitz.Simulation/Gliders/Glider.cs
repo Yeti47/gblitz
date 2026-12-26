@@ -25,6 +25,8 @@ public sealed class Glider
     private const float MinCarveSpeed = 1; // slower than this, there is no direction of travel to speak of
     private const float Bounce = 0.35f; // sideways speed kept after hitting something
     private const float EdgeBounce = 0.12f;
+    private const float MinImpactSpeed = 2.5f; // leaning against a rail is no impact
+    private const float MinLandingSpeed = 4;
     private const float ImpactLoss = 0.6f; // forward speed lost per sideways speed into a rail
     private const float FallDepth = 20;
     private const float RespawnSetback = 140; // a run-up for the gap that was missed
@@ -97,6 +99,15 @@ public sealed class Glider
     /// <summary>How hard the glider turns, -1 (left) to 1 (right). Goes beyond that in a slide.</summary>
     public float Turning => _yawRate / _tuning.TurnRate;
 
+    /// <summary>How many times it hit something. When this changes, there is a new <see cref="LastImpact"/>.</summary>
+    public int ImpactCount { get; private set; }
+
+    /// <summary>The most recent collision.</summary>
+    public Impact LastImpact { get; private set; }
+
+    /// <summary>Which rail it touches: -1 is the left one, 1 the right one, 0 none.</summary>
+    public int Scraping { get; private set; }
+
     /// <summary>How often it fell off the track.</summary>
     public int Falls { get; private set; }
 
@@ -105,6 +116,7 @@ public sealed class Glider
     /// <param name="seconds">Length of the step.</param>
     public void Step(in GliderInput input, float seconds)
     {
+        Scraping = 0;
         if (IsAirborne)
         {
             Fly(input, seconds);
@@ -263,6 +275,8 @@ public sealed class Glider
         PadCharge = 0;
         _pitch = 0;
         Distance = surface.Distance;
+        var up = surface.Frame.Up;
+        Report(ImpactKind.Landing, -Vector3.Dot(Velocity, up), up, HalfWidth / 2, MinLandingSpeed);
         Orient(surface.Frame.Up);
         KeepAboveSurface();
     }
@@ -343,7 +357,8 @@ public sealed class Glider
             var excess = MathF.Abs(here.Lateral) - limit;
             if (excess > 0)
             {
-                HitRail(here.Frame.Right * MathF.Sign(here.Lateral), excess, here.Frame);
+                Scraping = MathF.Sign(here.Lateral);
+                HitRail(here.Frame.Right * Scraping, excess, here.Frame);
             }
         }
 
@@ -371,6 +386,12 @@ public sealed class Glider
             )
             {
                 Position -= edge.Forward * reach;
+                Report(
+                    ImpactKind.Edge,
+                    Vector3.Dot(Velocity, edge.Forward),
+                    -edge.Forward,
+                    HalfLength
+                );
                 Velocity -= edge.Forward * (Vector3.Dot(Velocity, edge.Forward) * (1 + EdgeBounce));
             }
         }
@@ -385,6 +406,7 @@ public sealed class Glider
             return;
         }
 
+        Report(ImpactKind.Rail, impact, -outward, HalfWidth);
         Velocity -= outward * impact * (1 + Bounce);
         Velocity -= Forward * MathF.Min(impact * ImpactLoss, MathF.Max(0, Speed) * 0.5f);
 
@@ -418,7 +440,23 @@ public sealed class Glider
         var impact = -Vector3.Dot(Velocity, away);
         if (impact > 0)
         {
+            Report(ImpactKind.Obstacle, impact, away, HalfWidth);
             Velocity += away * impact * (1 + Bounce);
+        }
+    }
+
+    private void Report(
+        ImpactKind kind,
+        float speed,
+        Vector3 away,
+        float distance,
+        float threshold = MinImpactSpeed
+    )
+    {
+        if (speed > threshold)
+        {
+            ImpactCount++;
+            LastImpact = new Impact(kind, speed, Position - away * distance, away);
         }
     }
 

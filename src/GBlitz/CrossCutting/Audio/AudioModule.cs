@@ -18,7 +18,9 @@ public static class AudioModule
         services
             .AddOptions<AudioOptions>()
             .Bind(configuration.GetSection(AudioOptions.SectionName));
+        services.AddSingleton<AudioMixer>();
         services.AddSingleton<IMusicPlayer, MusicPlayer>();
+        services.AddSingleton<ISoundPlayer, SoundPlayer>();
         return services;
     }
 }
