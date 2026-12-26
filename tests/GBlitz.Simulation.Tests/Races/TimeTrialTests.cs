@@ -1,0 +1,80 @@
+using GBlitz.Simulation.Gliders;
+using GBlitz.Simulation.Races;
+using GBlitz.Simulation.Tracks;
+
+namespace GBlitz.Simulation.Tests.Races;
+
+public sealed class TimeTrialTests
+{
+    private static readonly GliderTuning Tuning = new();
+    private static readonly Track Track = new(FrostlineRing.Layout);
+
+    [Fact]
+    public void Countdown_HoldsTheGlider_AndDoesNotCount()
+    {
+        var race = new TimeTrial(Track, Tuning);
+        var start = race.Glider.Position;
+        Assert.Equal(3, race.Countdown);
+
+        for (var i = 0; i < 2 * TimeTrial.StepRate; i++)
+        {
+            race.Step(new GliderInput(Throttle: 1));
+        }
+
+        Assert.Equal(RacePhase.Countdown, race.Phase);
+        Assert.Equal(1, race.Countdown);
+        Assert.Equal(start, race.Glider.Position);
+        Assert.Equal(TimeSpan.Zero, race.Time);
+    }
+
+    [Fact]
+    public void Autopilot_FinishesTheRace_WithoutFalling()
+    {
+        var race = Drive(out var log);
+
+        Assert.True(race.Phase == RacePhase.Finished, log);
+        Assert.Equal(3, race.LapTimes.Count);
+        Assert.True(race.Glider.Falls == 0, log);
+        Assert.InRange(race.BestLap!.Value.TotalSeconds, 25, 60);
+        Assert.Equal(race.Time, race.LapTimes.Aggregate(TimeSpan.Zero, (sum, lap) => sum + lap));
+        TestContext.Current.TestOutputHelper?.WriteLine(log);
+    }
+
+    [Fact]
+    public void SameInputs_LeadToExactlyTheSameRace()
+    {
+        var first = Drive(out _);
+        var second = Drive(out _);
+
+        Assert.Equal(first.Time, second.Time);
+        Assert.Equal(first.Glider.Position, second.Glider.Position);
+        Assert.Equal(first.LapTimes, second.LapTimes);
+    }
+
+    private static TimeTrial Drive(out string log)
+    {
+        var race = new TimeTrial(Track, Tuning);
+        var pilot = new Autopilot(Track, Tuning);
+        var events = new List<string>();
+        var falls = 0;
+        var airborne = false;
+        var topSpeed = 0f;
+        for (var i = 0; i < 200 * TimeTrial.StepRate && race.Phase != RacePhase.Finished; i++)
+        {
+            race.Step(pilot.Decide(race.Glider));
+            var glider = race.Glider;
+            topSpeed = MathF.Max(topSpeed, glider.Speed);
+            if (glider.Falls != falls || glider.IsAirborne != airborne)
+            {
+                events.Add(
+                    $"{race.Time.TotalSeconds:F1}s @{glider.Distance:F0}m {glider.Speed:F0}m/s air={glider.IsAirborne} falls={glider.Falls}"
+                );
+                (falls, airborne) = (glider.Falls, glider.IsAirborne);
+            }
+        }
+
+        log =
+            $"{race.Phase} laps {string.Join(", ", race.LapTimes.Select(lap => $"{lap.TotalSeconds:F2}"))}, top {topSpeed:F0} m/s, length {Track.Length:F0} m\n{string.Join("\n", events.Take(24))}";
+        return race;
+    }
+}

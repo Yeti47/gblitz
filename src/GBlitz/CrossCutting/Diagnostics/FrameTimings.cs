@@ -1,4 +1,4 @@
-namespace GBlitz.Features.Showroom;
+namespace GBlitz.CrossCutting.Diagnostics;
 
 /// <summary>Collects frame times and summarizes them. Adding never allocates.</summary>
 /// <param name="capacity">How many frames to keep; older ones are overwritten.</param>

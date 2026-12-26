@@ -55,6 +55,38 @@ internal sealed unsafe class Pipelines : IDisposable
                 Blends = true,
             }
         );
+        Track = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "track.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Glow = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "glow.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new()
+            {
+                HasVertices = true,
+                CullBack = false,
+                Blends = true,
+            }
+        );
+        Hud = Create(
+            "hud.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "hud.frag",
+            new(Samplers: 1),
+            new()
+            {
+                IsStrip = true,
+                CullBack = false,
+                Blends = true,
+                OutputFormat = graphics.OutputFormat,
+            }
+        );
         Ground = Create(
             "ground.vert",
             new(UniformBuffers: 1),
@@ -86,16 +118,22 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Shadow { get; }
     public SDL_GPUGraphicsPipeline* Opaque { get; }
     public SDL_GPUGraphicsPipeline* Transparent { get; }
+    public SDL_GPUGraphicsPipeline* Track { get; }
+    public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Ground { get; }
     public SDL_GPUGraphicsPipeline* Sky { get; }
     public SDL_GPUGraphicsPipeline* Tonemap { get; }
+    public SDL_GPUGraphicsPipeline* Hud { get; }
 
     public void Dispose()
     {
         SDL_ReleaseGPUGraphicsPipeline(_device, Shadow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Opaque);
         SDL_ReleaseGPUGraphicsPipeline(_device, Transparent);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Track);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Ground);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Hud);
         SDL_ReleaseGPUGraphicsPipeline(_device, Sky);
         SDL_ReleaseGPUGraphicsPipeline(_device, Tonemap);
     }

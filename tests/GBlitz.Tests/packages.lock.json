@@ -164,13 +164,18 @@
       "gblitz": {
         "type": "Project",
         "dependencies": {
+          "GBlitz.Simulation": "[1.0.0, )",
           "Microsoft.Extensions.Configuration.CommandLine": "[11.0.1, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Microsoft.Extensions.Logging.Console": "[11.0.1, )",
           "Microsoft.Extensions.Options.ConfigurationExtensions": "[11.0.1, )",
           "SharpGLTF.Core": "[1.0.7, )",
-          "ppy.SDL3-CS": "[2026.1217.0, )"
+          "ppy.SDL3-CS": "[2026.1217.0, )",
+          "ppy.SDL3_mixer-CS": "[2026.1217.0, )"
         }
+      },
+      "gblitz.simulation": {
+        "type": "Project"
       },
       "Microsoft.Extensions.Configuration.CommandLine": {
         "type": "CentralTransitive",
@@ -211,6 +216,15 @@
         "requested": "[2026.1217.0, )",
         "resolved": "2026.1217.0",
         "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
+      },
+      "ppy.SDL3_mixer-CS": {
+        "type": "CentralTransitive",
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "oYdTTZlIhh4P+gx5NFhiuodhQA2tyyGM4TmaWlWCBELsUkRhm4T1jX2phj2vI0tUF/9rfiYSW/Nsqg2XWslseg==",
+        "dependencies": {
+          "ppy.SDL3-CS": "2026.1217.0"
+        }
       },
       "SharpGLTF.Core": {
         "type": "CentralTransitive",

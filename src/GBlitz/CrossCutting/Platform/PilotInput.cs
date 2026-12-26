@@ -1,0 +1,147 @@
+using SDL;
+using static SDL.SDL3;
+
+namespace GBlitz.CrossCutting.Platform;
+
+/// <summary>What the player is holding down, and what they pressed since the last frame.</summary>
+/// <param name="Steer">-1 is full left, 1 is full right.</param>
+/// <param name="Throttle">0 to 1.</param>
+/// <param name="Brake">0 to 1.</param>
+/// <param name="LeftTrigger">The left shoulder trigger is held.</param>
+/// <param name="RightTrigger">The right shoulder trigger is held.</param>
+/// <param name="Restart">Restart was pressed.</param>
+/// <param name="ToggleMusic">The music key was pressed.</param>
+/// <param name="Quit">The window was closed or Escape was pressed.</param>
+public readonly record struct PilotInput(
+    float Steer,
+    float Throttle,
+    float Brake,
+    bool LeftTrigger,
+    bool RightTrigger,
+    bool Restart,
+    bool ToggleMusic,
+    bool Quit
+);
+
+/// <summary>Reads the controls for flying a glider.</summary>
+public interface IPilotInputReader
+{
+    /// <summary>A gamepad is connected.</summary>
+    bool HasGamepad { get; }
+
+    /// <summary>Handles all pending window events. Call once per frame.</summary>
+    /// <returns>The current state of the controls.</returns>
+    PilotInput Read();
+}
+
+/// <summary>
+/// Keyboard and gamepad, both at the same time. Keys are identified by position, so WASD is in the same place on
+/// every keyboard layout.
+/// </summary>
+public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
+{
+    private const float StickDeadZone = 0.12f;
+    private const float TriggerThreshold = 0.35f;
+
+    private SDL_Gamepad* _gamepad;
+
+    /// <summary>Starts reading.</summary>
+    /// <param name="graphics">SDL has to be running before its events can be read.</param>
+    public SdlPilotInputReader(GraphicsContext graphics) =>
+        ArgumentNullException.ThrowIfNull(graphics);
+
+    /// <inheritdoc />
+    public bool HasGamepad => _gamepad is not null;
+
+    /// <inheritdoc />
+    public PilotInput Read()
+    {
+        var restart = false;
+        var toggleMusic = false;
+        var quit = false;
+        SDL_Event e;
+        while (SDL_PollEvent(&e))
+        {
+            switch (e.Type)
+            {
+                case SDL_EventType.SDL_EVENT_QUIT:
+                    quit = true;
+                    break;
+                case SDL_EventType.SDL_EVENT_KEY_DOWN when !e.key.repeat:
+                    quit |= e.key.key == SDL_Keycode.SDLK_ESCAPE;
+                    restart |= e.key.key == SDL_Keycode.SDLK_R;
+                    toggleMusic |= e.key.key == SDL_Keycode.SDLK_M;
+                    break;
+                case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+                    restart |= e.gbutton.Button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK;
+                    break;
+                // also sent at startup, for gamepads that were already connected
+                case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED when _gamepad is null:
+                    _gamepad = SDL_OpenGamepad(e.gdevice.which);
+                    break;
+                case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED
+                    when _gamepad is not null && SDL_GetGamepadID(_gamepad) == e.gdevice.which:
+                    SDL_CloseGamepad(_gamepad);
+                    _gamepad = null;
+                    break;
+            }
+        }
+
+        var both = IsDown(SDL_Scancode.SDL_SCANCODE_SPACE);
+        var steer =
+            Digital(SDL_Scancode.SDL_SCANCODE_D, SDL_Scancode.SDL_SCANCODE_RIGHT)
+            - Digital(SDL_Scancode.SDL_SCANCODE_A, SDL_Scancode.SDL_SCANCODE_LEFT);
+        var throttle = Digital(SDL_Scancode.SDL_SCANCODE_W, SDL_Scancode.SDL_SCANCODE_UP);
+        var brake = Digital(SDL_Scancode.SDL_SCANCODE_S, SDL_Scancode.SDL_SCANCODE_DOWN);
+        var left = both || IsDown(SDL_Scancode.SDL_SCANCODE_Q);
+        var right = both || IsDown(SDL_Scancode.SDL_SCANCODE_E);
+        if (_gamepad is not null)
+        {
+            steer += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX));
+            throttle += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) ? 1 : 0;
+            brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ? 1 : 0;
+            brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST) ? 1 : 0;
+            left |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TriggerThreshold;
+            right |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TriggerThreshold;
+            left |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+            right |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+        }
+
+        return new PilotInput(
+            Math.Clamp(steer, -1, 1),
+            Math.Min(throttle, 1),
+            Math.Min(brake, 1),
+            left,
+            right,
+            restart,
+            toggleMusic,
+            quit
+        );
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_gamepad is not null)
+        {
+            SDL_CloseGamepad(_gamepad);
+        }
+    }
+
+    private static bool IsDown(SDL_Scancode key) => SDL_GetKeyboardState(null)[(int)key];
+
+    private static float Digital(SDL_Scancode key, SDL_Scancode alternative) =>
+        IsDown(key) || IsDown(alternative) ? 1 : 0;
+
+    private bool IsDown(SDL_GamepadButton button) => SDL_GetGamepadButton(_gamepad, button);
+
+    private float Axis(SDL_GamepadAxis axis) =>
+        SDL_GetGamepadAxis(_gamepad, axis) / (float)short.MaxValue;
+
+    /// <summary>Removes the dead zone. Squaring gives fine control around the middle.</summary>
+    private static float Stick(float value)
+    {
+        var amount = Math.Clamp((MathF.Abs(value) - StickDeadZone) / (1 - StickDeadZone), 0, 1);
+        return MathF.Sign(value) * float.Lerp(amount, amount * amount, 0.5f);
+    }
+}

@@ -6,6 +6,7 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 sunDirection;   // towards the sun
     vec4 sunColor;
     vec4 shadowTexel;    // x: 1 / shadow map size, y: world size of one shadow texel
+    vec4 haze;           // x: density per metre, y: distance it starts at
 } scene;
 
 const float PI = 3.14159265;
@@ -19,6 +20,13 @@ vec3 skyColor(vec3 dir, float roughness) {
     return sky + scene.sunColor.rgb * pow(halo, mix(90.0, 4.0, roughness)) * mix(0.12, 0.02, roughness);
 }
 
+// Fades distant things into the sky at the horizon.
+vec3 applyHaze(vec3 color, vec3 position) {
+    vec3 view = position - scene.eye.xyz;
+    float amount = 1.0 - exp(-max(length(view) - scene.haze.y, 0.0) * scene.haze.x);
+    return mix(color, skyColor(normalize(vec3(view.x, 0.0, view.z) + 1e-5), 0.0), amount);
+}
+
 // What a surface reflects: the sky, and the ground below it.
 vec3 environment(vec3 dir, float roughness) {
     const vec3 ground = vec3(0.055, 0.065, 0.085);
@@ -30,7 +38,7 @@ float sunVisibility(sampler2DShadow shadowMap, vec3 position, vec3 normal) {
     // offset along the normal: hides self-shadowing without detaching contact shadows
     vec4 p = scene.shadowMatrix * vec4(position + normal * scene.shadowTexel.y * 1.5, 1.0);
     vec2 uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
-    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 1.0;
+    if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || p.z >= 1.0) return 1.0;
     float sum = 0.0;
     for (int y = -1; y <= 1; y++)
         for (int x = -1; x <= 1; x++)

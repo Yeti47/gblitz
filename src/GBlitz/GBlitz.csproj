@@ -7,11 +7,16 @@
 
   <ItemGroup>
     <PackageReference Include="ppy.SDL3-CS" />
+    <PackageReference Include="ppy.SDL3_mixer-CS" />
     <PackageReference Include="SharpGLTF.Core" />
     <PackageReference Include="Microsoft.Extensions.Configuration.CommandLine" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging.Console" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../GBlitz.Simulation/GBlitz.Simulation.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +27,16 @@
     <Content
       Include="../../assets/gliders/glider_01/glider_01.glb"
       Link="Assets/gliders/glider_01.glb"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../assets/music/*.mp3"
+      LinkBase="Assets/music"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../assets/fonts/hud/hud.*;../../assets/fonts/hud/LICENSE"
+      LinkBase="Assets/fonts"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>

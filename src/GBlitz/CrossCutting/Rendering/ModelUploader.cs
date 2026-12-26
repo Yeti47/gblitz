@@ -1,9 +1,7 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using SDL;
-using static SDL.SDL3;
 
 namespace GBlitz.CrossCutting.Rendering;
 
@@ -20,8 +18,6 @@ public interface IModelUploader
 /// <param name="graphics">The GPU device.</param>
 public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploader
 {
-    private const int BytesPerPixel = 4;
-
     // Stand-ins for missing images: neutral when multiplied, and a normal pointing straight out.
     private static readonly byte[] White = [255, 255, 255, 255];
     private static readonly byte[] FlatNormal = [128, 128, 255, 255];
@@ -42,28 +38,15 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
             )
             .AsParallel()
             .AsOrdered()
-            .Select(Decode)
+            .Select(GpuUpload.Decode)
             .ToArray();
 
-        var commands = SdlGuard.Check(
-            SDL_AcquireGPUCommandBuffer(graphics.Device),
-            "start the upload"
-        );
-        var copy = SDL_BeginGPUCopyPass(commands);
-        var textures = images.Select(image => (nint)UploadTexture(copy, image)).ToArray();
+        var upload = new GpuUpload(graphics);
+        var textures = images.Select(image => (nint)upload.Texture(image)).ToArray();
         var meshes = model
-            .Meshes.Select((mesh, i) => UploadMesh(copy, mesh, textures.AsSpan(i * 4, 4)))
+            .Meshes.Select((mesh, i) => CreateMesh(upload, mesh, textures.AsSpan(i * 4, 4)))
             .ToArray();
-        SDL_EndGPUCopyPass(copy);
-        for (var i = 0; i < images.Length; i++)
-        {
-            if (images[i].MipLevels > 1)
-            {
-                SDL_GenerateMipmapsForGPUTexture(commands, (SDL_GPUTexture*)textures[i]);
-            }
-        }
-
-        SdlGuard.Check(SDL_SubmitGPUCommandBuffer(commands), "upload the model");
+        upload.Submit();
 
         // a full mip chain adds a third
         var textureBytes = images.Sum(image =>
@@ -72,91 +55,16 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
         return new GpuModel(graphics, meshes, textureBytes);
     }
 
-    private static DecodedImage Decode(ImageSource source)
-    {
-        if (source.File.IsEmpty)
-        {
-            return new DecodedImage(source.Fallback, 1, 1, source.IsColor);
-        }
-
-        fixed (byte* file = source.File.Span)
-        {
-            var stream = SdlGuard.Check(
-                SDL_IOFromConstMem((nint)file, (nuint)source.File.Length),
-                "read an image"
-            );
-            var original = SdlGuard.Check(SDL_LoadPNG_IO(stream, true), "decode an image");
-            var surface = SDL_ConvertSurface(original, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888); // R, G, B, A in memory
-            SDL_DestroySurface(original);
-            SdlGuard.Check(surface, "convert an image");
-            var rowBytes = surface->w * BytesPerPixel;
-            var pixels = GC.AllocateUninitializedArray<byte>(rowBytes * surface->h);
-            for (var y = 0; y < surface->h; y++)
-            {
-                new ReadOnlySpan<byte>(
-                    (byte*)surface->pixels + y * surface->pitch,
-                    rowBytes
-                ).CopyTo(pixels.AsSpan(y * rowBytes));
-            }
-
-            var image = new DecodedImage(
-                pixels,
-                (uint)surface->w,
-                (uint)surface->h,
-                source.IsColor
-            );
-            SDL_DestroySurface(surface);
-            return image;
-        }
-    }
-
-    private SDL_GPUTexture* UploadTexture(SDL_GPUCopyPass* copy, DecodedImage image)
-    {
-        var info = new SDL_GPUTextureCreateInfo
-        {
-            type = SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D,
-            format = image.IsColor
-                ? SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
-                : SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-            // the GPU renders the mipmaps, hence also a colour target
-            usage =
-                SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER
-                | SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
-            width = image.Width,
-            height = image.Height,
-            layer_count_or_depth = 1,
-            num_levels = image.MipLevels,
-        };
-        var texture = SdlGuard.Check(
-            SDL_CreateGPUTexture(graphics.Device, &info),
-            "create a texture"
-        );
-        var staging = Stage<byte>(image.Pixels);
-        var source = new SDL_GPUTextureTransferInfo { transfer_buffer = staging };
-        var destination = new SDL_GPUTextureRegion
-        {
-            texture = texture,
-            w = image.Width,
-            h = image.Height,
-            d = 1,
-        };
-        SDL_UploadToGPUTexture(copy, &source, &destination, false);
-        SDL_ReleaseGPUTransferBuffer(graphics.Device, staging); // freed once the copy is done
-        return texture;
-    }
-
-    private GpuMesh UploadMesh(SDL_GPUCopyPass* copy, MeshData mesh, ReadOnlySpan<nint> textures)
+    private static GpuMesh CreateMesh(GpuUpload upload, MeshData mesh, ReadOnlySpan<nint> textures)
     {
         var material = mesh.Material;
         return new GpuMesh
         {
-            Vertices = UploadBuffer<Vertex>(
-                copy,
+            Vertices = upload.Buffer<Vertex>(
                 mesh.Vertices,
                 SDL_GPUBufferUsageFlags.SDL_GPU_BUFFERUSAGE_VERTEX
             ),
-            Indices = UploadBuffer<uint>(
-                copy,
+            Indices = upload.Buffer<uint>(
                 mesh.Indices,
                 SDL_GPUBufferUsageFlags.SDL_GPU_BUFFERUSAGE_INDEX
             ),
@@ -170,61 +78,13 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 new Vector4(material.Emissive, 0),
                 new Vector4(material.Metallic, material.Roughness, 0, 0)
             ),
-            IsTransparent = material.IsTransparent,
+            Pass = material switch
+            {
+                { Surface: SurfaceKind.Track } => MeshPass.Track,
+                { Surface: SurfaceKind.Glow } => MeshPass.Glow,
+                { IsTransparent: true } => MeshPass.Transparent,
+                _ => MeshPass.Opaque,
+            },
         };
-    }
-
-    private SDL_GPUBuffer* UploadBuffer<T>(
-        SDL_GPUCopyPass* copy,
-        ReadOnlySpan<T> data,
-        SDL_GPUBufferUsageFlags usage
-    )
-        where T : unmanaged
-    {
-        var size = (uint)(data.Length * sizeof(T));
-        var info = new SDL_GPUBufferCreateInfo { usage = usage, size = size };
-        var buffer = SdlGuard.Check(SDL_CreateGPUBuffer(graphics.Device, &info), "create a buffer");
-        var staging = Stage(data);
-        var source = new SDL_GPUTransferBufferLocation { transfer_buffer = staging };
-        var destination = new SDL_GPUBufferRegion { buffer = buffer, size = size };
-        SDL_UploadToGPUBuffer(copy, &source, &destination, false);
-        SDL_ReleaseGPUTransferBuffer(graphics.Device, staging);
-        return buffer;
-    }
-
-    private SDL_GPUTransferBuffer* Stage<T>(ReadOnlySpan<T> data)
-        where T : unmanaged
-    {
-        var bytes = MemoryMarshal.AsBytes(data);
-        var info = new SDL_GPUTransferBufferCreateInfo
-        {
-            usage = SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-            size = (uint)bytes.Length,
-        };
-        var staging = SdlGuard.Check(
-            SDL_CreateGPUTransferBuffer(graphics.Device, &info),
-            "create an upload buffer"
-        );
-        var mapped = SDL_MapGPUTransferBuffer(graphics.Device, staging, false);
-        SdlGuard.Check(mapped != 0, "write to an upload buffer");
-        bytes.CopyTo(new Span<byte>((void*)mapped, bytes.Length));
-        SDL_UnmapGPUTransferBuffer(graphics.Device, staging);
-        return staging;
-    }
-
-    private readonly record struct ImageSource(
-        ReadOnlyMemory<byte> File,
-        byte[] Fallback,
-        bool IsColor
-    );
-
-    private readonly record struct DecodedImage(
-        byte[] Pixels,
-        uint Width,
-        uint Height,
-        bool IsColor
-    )
-    {
-        public uint MipLevels => (uint)BitOperations.Log2(Math.Max(Width, Height)) + 1;
     }
 }

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace GBlitz.Features.Showroom;
 
@@ -22,5 +23,19 @@ public static class ShowroomModule
         services.AddSingleton<ShowroomViewer>();
         services.AddSingleton<ShowroomBenchmark>();
         return services;
+    }
+
+    /// <summary>Opens the showroom, or measures it if the options say so.</summary>
+    /// <param name="services">The built services.</param>
+    public static void RunShowroom(this IServiceProvider services)
+    {
+        if (services.GetRequiredService<IOptions<ShowroomOptions>>().Value.BenchmarkFrames > 0)
+        {
+            services.GetRequiredService<ShowroomBenchmark>().Run();
+        }
+        else
+        {
+            services.GetRequiredService<ShowroomViewer>().Run();
+        }
     }
 }

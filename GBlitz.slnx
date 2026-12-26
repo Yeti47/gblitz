@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/GBlitz/GBlitz.csproj" />
+    <Project Path="src/GBlitz.Simulation/GBlitz.Simulation.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/GBlitz.Simulation.Tests/GBlitz.Simulation.Tests.csproj" />
     <Project Path="tests/GBlitz.Tests/GBlitz.Tests.csproj" />
   </Folder>
 </Solution>

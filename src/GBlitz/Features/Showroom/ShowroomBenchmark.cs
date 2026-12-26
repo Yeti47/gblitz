@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GBlitz.CrossCutting.Diagnostics;
 using GBlitz.CrossCutting.Platform;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;

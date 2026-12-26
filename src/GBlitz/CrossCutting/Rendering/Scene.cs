@@ -1,28 +1,41 @@
 using System.Numerics;
+using GBlitz.CrossCutting.Rendering.Hud;
 
 namespace GBlitz.CrossCutting.Rendering;
 
 /// <summary>Everything needed to draw one frame.</summary>
-/// <param name="camera">The viewpoint.</param>
-/// <param name="model">The model to draw.</param>
-/// <param name="transforms">One model-to-world matrix per copy of the model (rotation and translation only).</param>
-/// <param name="shadowRadius">Radius around the origin in which shadows are drawn; smaller is sharper.</param>
-public readonly ref struct Scene(
-    Camera camera,
-    GpuModel model,
-    ReadOnlySpan<Matrix4x4> transforms,
-    float shadowRadius
-)
+public readonly ref struct Scene()
 {
     /// <summary>The viewpoint.</summary>
-    public Camera Camera { get; } = camera;
+    public required Camera Camera { get; init; }
 
-    /// <summary>The model to draw.</summary>
-    public GpuModel Model { get; } = model;
+    /// <summary>The models to draw.</summary>
+    public required ReadOnlySpan<SceneModel> Models { get; init; }
 
-    /// <summary>One model-to-world matrix per copy of the model.</summary>
-    public ReadOnlySpan<Matrix4x4> Transforms { get; } = transforms;
+    /// <summary>Model-to-world matrices, referred to by <see cref="Models"/>.</summary>
+    public required ReadOnlySpan<Matrix4x4> Transforms { get; init; }
 
-    /// <summary>Radius around the origin in which shadows are drawn.</summary>
-    public float ShadowRadius { get; } = shadowRadius;
+    /// <summary>Centre of the area in which shadows are drawn.</summary>
+    public Vector3 ShadowCenter { get; init; }
+
+    /// <summary>Radius of the area in which shadows are drawn; smaller is sharper.</summary>
+    public required float ShadowRadius { get; init; }
+
+    /// <summary>Height of the endless ground plane.</summary>
+    public float GroundHeight { get; init; } = -0.9f; // half a metre below a glider at the origin
+
+    /// <summary>How quickly things fade into the distance, per metre.</summary>
+    public float HazeDensity { get; init; } = 0.008f;
+
+    /// <summary>Distance at which things start to fade.</summary>
+    public float HazeStart { get; init; }
+
+    /// <summary>Text and shapes in front of everything.</summary>
+    public ReadOnlySpan<HudQuad> Hud { get; init; }
 }
+
+/// <summary>A model in a scene, drawn once per transform.</summary>
+/// <param name="Model">The model.</param>
+/// <param name="FirstTransform">Index of its first matrix in <see cref="Scene.Transforms"/>.</param>
+/// <param name="Copies">How many matrices belong to it.</param>
+public readonly record struct SceneModel(GpuModel Model, int FirstTransform, int Copies);

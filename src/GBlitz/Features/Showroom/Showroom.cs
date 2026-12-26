@@ -15,6 +15,7 @@ public sealed class Showroom : IDisposable
 
     private readonly ISceneRenderer _renderer;
     private readonly GpuModel _model;
+    private readonly SceneModel[] _models;
     private readonly StartingGrid _grid;
     private readonly float _shadowRadius;
 
@@ -36,6 +37,7 @@ public sealed class Showroom : IDisposable
         var started = Stopwatch.GetTimestamp();
         _model = uploader.Upload(loader.Load(options.Value.Model));
         _grid = new StartingGrid(options.Value.Gliders);
+        _models = [new SceneModel(_model, 0, options.Value.Gliders)];
         _shadowRadius = _grid.Radius + Margin;
         Camera = new OrbitCamera(9 + _grid.Radius * 1.6f);
         logger.LogInformation(
@@ -56,7 +58,16 @@ public sealed class Showroom : IDisposable
     public void Draw(in Frame frame, float seconds)
     {
         _grid.Update(seconds);
-        _renderer.Draw(frame, new Scene(Camera.Camera, _model, _grid.Transforms, _shadowRadius));
+        _renderer.Draw(
+            frame,
+            new Scene
+            {
+                Camera = Camera.Camera,
+                Models = _models,
+                Transforms = _grid.Transforms,
+                ShadowRadius = _shadowRadius,
+            }
+        );
     }
 
     /// <inheritdoc />

@@ -36,6 +36,8 @@ void main() {
     vec3 color = shade(inPosition, n, base.rgb, orm.b * material.metallicRoughness.x, roughness, orm.r, visibility);
     color += texture(emissiveMap, inUv).rgb * material.emissive.rgb;
 
+    color = applyHaze(color, inPosition);
+
     // reflections on glass stay visible however transparent it is
     float fresnel = pow(1.0 - abs(dot(n, normalize(scene.eye.xyz - inPosition))), 5.0);
     float alpha = base.a >= 1.0 ? 1.0 : mix(base.a, 1.0, fresnel);

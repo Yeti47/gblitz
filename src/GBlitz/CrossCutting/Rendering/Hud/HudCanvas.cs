@@ -1,0 +1,115 @@
+using System.Numerics;
+
+namespace GBlitz.CrossCutting.Rendering.Hud;
+
+/// <summary>Where a text is, relative to its position.</summary>
+public enum HudAlign
+{
+    /// <summary>Starts there.</summary>
+    Left,
+
+    /// <summary>Is centred there.</summary>
+    Center,
+
+    /// <summary>Ends there.</summary>
+    Right,
+}
+
+/// <summary>
+/// Collects what to draw in front of the scene. The canvas is always 1080 units high, whatever the resolution;
+/// its width depends on the window's shape. Never allocates after creation.
+/// </summary>
+/// <param name="font">The characters.</param>
+public sealed class HudCanvas(HudFont font)
+{
+    /// <summary>The most characters and bars in one frame.</summary>
+    public const int MaxQuads = 1024;
+
+    /// <summary>Height of the canvas.</summary>
+    public const float Height = 1080;
+
+    private readonly HudQuad[] _quads = new HudQuad[MaxQuads];
+    private int _count;
+    private float _scale;
+
+    /// <summary>Width of the canvas.</summary>
+    public float Width { get; private set; }
+
+    /// <summary>Everything added since <see cref="Clear"/>.</summary>
+    public ReadOnlySpan<HudQuad> Quads => _quads.AsSpan(0, _count);
+
+    /// <summary>Starts over, for a new frame.</summary>
+    /// <param name="pixelWidth">Width of the frame.</param>
+    /// <param name="pixelHeight">Height of the frame.</param>
+    public void Clear(uint pixelWidth, uint pixelHeight)
+    {
+        _count = 0;
+        _scale = pixelHeight / Height;
+        Width = pixelWidth / _scale;
+    }
+
+    /// <summary>Adds a line of text.</summary>
+    /// <param name="text">The text; ASCII only.</param>
+    /// <param name="x">Horizontal position.</param>
+    /// <param name="baseline">The line the letters stand on.</param>
+    /// <param name="size">Font size.</param>
+    /// <param name="color">Colour and opacity.</param>
+    /// <param name="align">Which part of the text is at <paramref name="x"/>.</param>
+    public void Text(
+        ReadOnlySpan<char> text,
+        float x,
+        float baseline,
+        float size,
+        Vector4 color,
+        HudAlign align = HudAlign.Left
+    )
+    {
+        x -= align switch
+        {
+            HudAlign.Center => font.Measure(text) * size / 2,
+            HudAlign.Right => font.Measure(text) * size,
+            _ => 0,
+        };
+        foreach (var character in text)
+        {
+            var glyph = font[character];
+            if (character != ' ')
+            {
+                var corner = new Vector2(x, baseline) + glyph.Offset * size;
+                Add(
+                    new Vector4(corner, glyph.Size.X * size, glyph.Size.Y * size),
+                    glyph.Uv,
+                    color,
+                    0
+                );
+            }
+
+            x += glyph.Advance * size;
+        }
+    }
+
+    /// <summary>Adds a filled bar, slanted like the font.</summary>
+    /// <param name="x">Left edge.</param>
+    /// <param name="y">Upper edge.</param>
+    /// <param name="width">Width.</param>
+    /// <param name="height">Height.</param>
+    /// <param name="color">Colour and opacity.</param>
+    public void Bar(float x, float y, float width, float height, Vector4 color)
+    {
+        const float slant = 0.21f; // the font leans by 12 degrees
+        Add(new Vector4(x, y, width, height), font.SolidUv, color, height * slant);
+    }
+
+    private void Add(Vector4 rectangle, Vector4 uv, Vector4 color, float slant)
+    {
+        if (_count < MaxQuads)
+        {
+            _quads[_count++] = new HudQuad(
+                rectangle * _scale,
+                uv,
+                color,
+                new Vector4(slant * _scale, 0, 0, 0)
+            );
+        }
+    }
+}

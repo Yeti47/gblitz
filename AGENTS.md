@@ -321,13 +321,17 @@ G-Blitz is a desktop game built directly on SDL3, without a game engine. In user
 ### Structure
 
 ```text
+/src/GBlitz.Simulation/                 # the rules: tracks, gliders, races (no SDL, no packages)
 /src/GBlitz/Program.cs
 /src/GBlitz/CrossCutting/Platform/      # SDL: window, GPU device, input, frame targets
 /src/GBlitz/CrossCutting/Rendering/     # materials, lighting, shaders, scene drawing
-/src/GBlitz/CrossCutting/Models/        # GLB loading
-/src/GBlitz/Features/Showroom/          # one folder per feature
-/src/GBlitz/Features/Showroom/ShowroomModule.cs
+/src/GBlitz/CrossCutting/Models/        # GLB loading, generated meshes
+/src/GBlitz/CrossCutting/Audio/         # music
+/src/GBlitz/Features/Race/              # one folder per feature
+/src/GBlitz/Features/Race/RaceModule.cs
+/src/GBlitz/Features/Showroom/
 /tests/GBlitz.Tests/                    # mirrors src/GBlitz
+/tests/GBlitz.Simulation.Tests/         # mirrors src/GBlitz.Simulation
 /assets/                                # game assets and the sources that generate them
 ```
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
 using GBlitz.CrossCutting.Platform;
+using GBlitz.CrossCutting.Rendering.Hud;
 using SDL;
 using static SDL.SDL3;
 
@@ -17,11 +18,11 @@ public interface ISceneRenderer
 
 /// <summary>
 /// Forward renderer: a shadow map for the sun, then the lit scene in HDR with 4x MSAA, then tone mapping to
-/// the frame's output.
+/// the frame's output, and the HUD on top.
 /// </summary>
 public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 {
-    /// <summary>The most copies of a model in one frame. F-Zero races have 30 machines.</summary>
+    /// <summary>The most models in one frame, counting every copy. F-Zero races have 30 machines.</summary>
     public const int MaxInstances = 64;
 
     // Late-morning sun from the front left; brightness relative to a sky of about 1.
@@ -30,42 +31,35 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     );
     private static readonly Vector4 SunColor = new(3.4f, 3.15f, 2.8f, 0);
 
+    // the haze has swallowed the ground well before its edge
+    private const float GroundHalfSize = 6000;
+
     private readonly SDL_GPUDevice* _device;
     private readonly Pipelines _pipelines;
     private readonly RenderTargets _targets;
-    private readonly SDL_GPUBuffer* _instances;
-    private readonly SDL_GPUTransferBuffer* _instanceStaging;
+    private readonly DynamicBuffer _instances;
+    private readonly DynamicBuffer _hudQuads;
+    private readonly SDL_GPUTexture* _hudAtlas;
     private readonly SDL_GPUSampler* _materialSampler;
     private readonly SDL_GPUSampler* _shadowSampler;
     private readonly SDL_GPUSampler* _screenSampler;
 
     /// <summary>Creates the pipelines and render targets.</summary>
     /// <param name="graphics">The GPU device.</param>
-    public SceneRenderer(GraphicsContext graphics)
+    /// <param name="font">The HUD's characters.</param>
+    public SceneRenderer(GraphicsContext graphics, HudFont font)
     {
         _device = graphics.Device;
         _pipelines = new Pipelines(graphics);
         _targets = new RenderTargets(graphics);
 
-        const uint instanceBytes = MaxInstances * 64; // a 4x4 float matrix each
-        var buffer = new SDL_GPUBufferCreateInfo
-        {
-            usage = SDL_GPUBufferUsageFlags.SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
-            size = instanceBytes,
-        };
-        _instances = SdlGuard.Check(
-            SDL_CreateGPUBuffer(_device, &buffer),
-            "create the instance buffer"
+        _instances = new DynamicBuffer(_device, MaxInstances * (uint)sizeof(Matrix4x4));
+        _hudQuads = new DynamicBuffer(_device, HudCanvas.MaxQuads * (uint)sizeof(HudQuad));
+        var upload = new GpuUpload(graphics);
+        _hudAtlas = upload.Texture(
+            GpuUpload.Decode(new ImageSource(font.Atlas, [], IsColor: false))
         );
-        var staging = new SDL_GPUTransferBufferCreateInfo
-        {
-            usage = SDL_GPUTransferBufferUsage.SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-            size = instanceBytes,
-        };
-        _instanceStaging = SdlGuard.Check(
-            SDL_CreateGPUTransferBuffer(_device, &staging),
-            "create the instance upload buffer"
-        );
+        upload.Submit();
 
         const SDL_GPUFilter linear = SDL_GPUFilter.SDL_GPU_FILTER_LINEAR;
         var material = new SDL_GPUSamplerCreateInfo
@@ -116,12 +110,13 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             nameof(scene)
         );
         _targets.Resize(frame.Width, frame.Height);
-        UploadInstances(frame.Commands, scene.Transforms);
+        _instances.Write(frame.Commands, scene.Transforms);
+        _hudQuads.Write(frame.Commands, scene.Hud);
 
-        var sun = SunViewProjection(scene.ShadowRadius);
+        var sun = SunViewProjection(scene.ShadowCenter, scene.ShadowRadius);
         DrawShadowMap(frame.Commands, scene, sun);
         DrawScene(frame, scene, sun);
-        ToneMap(frame);
+        FinishImage(frame, scene.Hud.Length);
     }
 
     /// <inheritdoc />
@@ -130,39 +125,24 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_ReleaseGPUSampler(_device, _materialSampler);
         SDL_ReleaseGPUSampler(_device, _shadowSampler);
         SDL_ReleaseGPUSampler(_device, _screenSampler);
-        SDL_ReleaseGPUTransferBuffer(_device, _instanceStaging);
-        SDL_ReleaseGPUBuffer(_device, _instances);
+        SDL_ReleaseGPUTexture(_device, _hudAtlas);
+        _instances.Dispose();
+        _hudQuads.Dispose();
         _targets.Dispose();
         _pipelines.Dispose();
     }
 
-    private static Matrix4x4 SunViewProjection(float radius) =>
-        Matrix4x4.CreateLookAt(SunDirection * radius * 2, Vector3.Zero, Vector3.UnitY)
-        * Matrix4x4.CreateOrthographic(radius * 2, radius * 2, radius * 0.5f, radius * 3.5f);
-
-    private void UploadInstances(SDL_GPUCommandBuffer* commands, ReadOnlySpan<Matrix4x4> transforms)
+    private static Matrix4x4 SunViewProjection(Vector3 center, float radius)
     {
-        if (transforms.IsEmpty)
-        {
-            return;
-        }
-
-        var bytes = MemoryMarshal.AsBytes(transforms);
-        // cycling hands out fresh memory while earlier frames still read the old one
-        var mapped = SDL_MapGPUTransferBuffer(_device, _instanceStaging, true);
-        SdlGuard.Check(mapped != 0, "write the instances");
-        bytes.CopyTo(new Span<byte>((void*)mapped, bytes.Length));
-        SDL_UnmapGPUTransferBuffer(_device, _instanceStaging);
-
-        var copy = SDL_BeginGPUCopyPass(commands);
-        var source = new SDL_GPUTransferBufferLocation { transfer_buffer = _instanceStaging };
-        var destination = new SDL_GPUBufferRegion
-        {
-            buffer = _instances,
-            size = (uint)bytes.Length,
-        };
-        SDL_UploadToGPUBuffer(copy, &source, &destination, true);
-        SDL_EndGPUCopyPass(copy);
+        // Moving in whole texels keeps the shadows' edges still while the area follows the camera.
+        var texel = radius * 2 / RenderTargets.ShadowMapSize;
+        var toSun = Matrix4x4.CreateLookAt(Vector3.Zero, -SunDirection, Vector3.UnitY);
+        var seen = Vector3.Transform(center, toSun);
+        seen.X = MathF.Round(seen.X / texel) * texel;
+        seen.Y = MathF.Round(seen.Y / texel) * texel;
+        return toSun
+            * Matrix4x4.CreateTranslation(-seen - Vector3.UnitZ * radius * 2)
+            * Matrix4x4.CreateOrthographic(radius * 2, radius * 2, radius * 0.5f, radius * 3.5f);
     }
 
     private void DrawShadowMap(SDL_GPUCommandBuffer* commands, in Scene scene, Matrix4x4 sun)
@@ -172,11 +152,14 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var pass = SDL_BeginGPURenderPass(commands, null, 0, &depth);
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Shadow);
         BindInstances(pass);
-        foreach (ref readonly var mesh in scene.Model.Meshes)
+        foreach (ref readonly var item in scene.Models)
         {
-            if (!mesh.IsTransparent)
+            foreach (ref readonly var mesh in item.Model.Meshes)
             {
-                DrawGeometry(pass, mesh, scene.Transforms.Length);
+                if (mesh.Pass is MeshPass.Opaque or MeshPass.Track)
+                {
+                    DrawGeometry(pass, mesh, item);
+                }
             }
         }
 
@@ -199,9 +182,19 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 scene.ShadowRadius * 2 / RenderTargets.ShadowMapSize,
                 0,
                 0
+            ),
+            new Vector4(scene.HazeDensity, scene.HazeStart, 0, 0)
+        );
+        var view = new ViewUniforms(
+            viewProjection,
+            new Vector4(
+                scene.Camera.Position.X,
+                scene.GroundHeight,
+                scene.Camera.Position.Z,
+                GroundHalfSize
             )
         );
-        SDL_PushGPUVertexUniformData(commands, 0, (nint)(&viewProjection), (uint)sizeof(Matrix4x4));
+        SDL_PushGPUVertexUniformData(commands, 0, (nint)(&view), (uint)sizeof(ViewUniforms));
         SDL_PushGPUFragmentUniformData(commands, 0, (nint)(&uniforms), (uint)sizeof(SceneUniforms));
 
         // the sky covers every pixel nothing else does, so the old colour needn't be cleared
@@ -216,7 +209,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         };
         var depth = DepthTarget(_targets.Depth, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
         var pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
-        DrawMeshes(commands, pass, scene, isTransparent: false);
+        DrawMeshes(commands, pass, scene, MeshPass.Opaque, _pipelines.Opaque);
+        DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track);
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -230,7 +224,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Sky);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
-        DrawMeshes(commands, pass, scene, isTransparent: true);
+        DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent);
+        DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow);
         SDL_EndGPURenderPass(pass);
     }
 
@@ -238,40 +233,42 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_GPUCommandBuffer* commands,
         SDL_GPURenderPass* pass,
         in Scene scene,
-        bool isTransparent
+        MeshPass meshPass,
+        SDL_GPUGraphicsPipeline* pipeline
     )
     {
-        SDL_BindGPUGraphicsPipeline(
-            pass,
-            isTransparent ? _pipelines.Transparent : _pipelines.Opaque
-        );
+        SDL_BindGPUGraphicsPipeline(pass, pipeline);
         BindInstances(pass);
         var samplers = stackalloc SDL_GPUTextureSamplerBinding[5];
-        foreach (ref readonly var mesh in scene.Model.Meshes)
+        foreach (ref readonly var item in scene.Models)
         {
-            if (mesh.IsTransparent != isTransparent)
+            foreach (ref readonly var mesh in item.Model.Meshes)
             {
-                continue;
-            }
+                if (mesh.Pass != meshPass)
+                {
+                    continue;
+                }
 
-            samplers[0] = new() { texture = mesh.BaseColor, sampler = _materialSampler };
-            samplers[1] = new() { texture = mesh.Normal, sampler = _materialSampler };
-            samplers[2] = new() { texture = mesh.Orm, sampler = _materialSampler };
-            samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
-            samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
-            SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-            var material = mesh.Material;
-            SDL_PushGPUFragmentUniformData(
-                commands,
-                1,
-                (nint)(&material),
-                (uint)sizeof(MaterialUniforms)
-            );
-            DrawGeometry(pass, mesh, scene.Transforms.Length);
+                samplers[0] = new() { texture = mesh.BaseColor, sampler = _materialSampler };
+                samplers[1] = new() { texture = mesh.Normal, sampler = _materialSampler };
+                samplers[2] = new() { texture = mesh.Orm, sampler = _materialSampler };
+                samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
+                samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
+                SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
+                var material = mesh.Material;
+                SDL_PushGPUFragmentUniformData(
+                    commands,
+                    1,
+                    (nint)(&material),
+                    (uint)sizeof(MaterialUniforms)
+                );
+                DrawGeometry(pass, mesh, item);
+            }
         }
     }
 
-    private void ToneMap(in Frame frame)
+    /// <summary>Tone mapping, then the HUD.</summary>
+    private void FinishImage(in Frame frame, int hudQuads)
     {
         var color = new SDL_GPUColorTargetInfo
         {
@@ -288,16 +285,32 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         };
         SDL_BindGPUFragmentSamplers(pass, 0, &hdr, 1);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        if (hudQuads > 0)
+        {
+            var screen = new Vector4(2f / frame.Width, 2f / frame.Height, 0, 0);
+            SDL_PushGPUVertexUniformData(frame.Commands, 0, (nint)(&screen), (uint)sizeof(Vector4));
+            SDL_BindGPUGraphicsPipeline(pass, _pipelines.Hud);
+            var quads = _hudQuads.Buffer;
+            SDL_BindGPUVertexStorageBuffers(pass, 0, &quads, 1);
+            var atlas = new SDL_GPUTextureSamplerBinding
+            {
+                texture = _hudAtlas,
+                sampler = _materialSampler,
+            };
+            SDL_BindGPUFragmentSamplers(pass, 0, &atlas, 1);
+            SDL_DrawGPUPrimitives(pass, 4, (uint)hudQuads, 0, 0);
+        }
+
         SDL_EndGPURenderPass(pass);
     }
 
     private void BindInstances(SDL_GPURenderPass* pass)
     {
-        var instances = _instances;
+        var instances = _instances.Buffer;
         SDL_BindGPUVertexStorageBuffers(pass, 0, &instances, 1);
     }
 
-    private static void DrawGeometry(SDL_GPURenderPass* pass, in GpuMesh mesh, int copies)
+    private static void DrawGeometry(SDL_GPURenderPass* pass, in GpuMesh mesh, in SceneModel item)
     {
         var vertices = new SDL_GPUBufferBinding { buffer = mesh.Vertices };
         var indices = new SDL_GPUBufferBinding { buffer = mesh.Indices };
@@ -307,7 +320,16 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             &indices,
             SDL_GPUIndexElementSize.SDL_GPU_INDEXELEMENTSIZE_32BIT
         );
-        SDL_DrawGPUIndexedPrimitives(pass, mesh.IndexCount, (uint)copies, 0, 0, 0);
+        // Vulkan's gl_InstanceIndex includes the first instance. Direct3D's SV_InstanceID doesn't: a port would have
+        // to pass it to the shader separately.
+        SDL_DrawGPUIndexedPrimitives(
+            pass,
+            mesh.IndexCount,
+            (uint)item.Copies,
+            0,
+            0,
+            (uint)item.FirstTransform
+        );
     }
 
     private static SDL_GPUDepthStencilTargetInfo DepthTarget(
@@ -333,6 +355,11 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 Eye,
         Vector4 SunDirection,
         Vector4 SunColor,
-        Vector4 ShadowTexel
+        Vector4 ShadowTexel,
+        Vector4 Haze
     );
+
+    /// <summary>Matches <c>View</c> in ground.vert; the other vertex shaders only read the matrix.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct ViewUniforms(Matrix4x4 ViewProjection, Vector4 Ground);
 }

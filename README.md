@@ -1,7 +1,9 @@
 # G-Blitz
 
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
-a game engine. Early days: so far there is one glider and a showroom to look at it.
+a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
+
+Early days: one glider, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -9,28 +11,69 @@ Needs the .NET SDK version from [`global.json`](global.json), `glslc` (package `
 Vulkan driver.
 
 ```bash
-dotnet run --project src/GBlitz -c Release                  # drag to look around, scroll to zoom, Escape to leave
-dotnet run --project src/GBlitz -c Release -- --gliders 30  # a full starting grid
+dotnet run --project src/GBlitz -c Release                           # race
+dotnet run --project src/GBlitz -c Release -- --demo true            # watch the autopilot
+dotnet run --project src/GBlitz -c Release -- showroom --gliders 30  # look at the gliders
 dotnet test
 ```
 
+Contributors: install [pre-commit](https://pre-commit.com) and run `pre-commit install` once per clone. It scans every
+commit for secrets.
+
+## Controls
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Steer | A / D or arrow keys | Left stick |
+| Accelerate, brake | W / S or arrow keys | A, B |
+| Slide left, right | Q, E | Left, right trigger |
+| **Charge, then release to jump** | Hold Space (or Q + E) | Hold both triggers |
+| **Hover, while in the air** | Hold Space again | Hold both triggers again |
+| Start over | R | Back |
+| Music on/off | M | |
+| Quit | Escape | |
+
+## Options
+
 | Option | Meaning |
 |---|---|
-| `--gliders <n>` | Number of gliders, up to 64 |
+| `--laps <n>` | Length of the race |
+| `--demo true` | The autopilot drives |
+| `--music <0-1>` | Volume of the music |
+| `--gliders <n>` | Showroom: number of gliders, up to 64 |
 | `--width <px>`, `--height <px>` | Window or image size |
 | `--vsync false` | Don't wait for the display |
 | `--seconds <s>` | Close by itself |
-| `--benchmark <frames>` | Measure drawing time offscreen, then exit |
+| `--benchmark <frames>` | Measure offscreen, then exit |
+| `--start <s>` | Skip this much of the race before measuring |
 | `--screenshot <file.png>` | Save the last benchmark frame |
 | `--gpu-debug true` | Use the Vulkan validation layers, if installed |
+
+## Structure
+
+```mermaid
+flowchart LR
+  Input[Keyboard, gamepad] --> Session
+  Autopilot --> Session
+  subgraph Simulation [GBlitz.Simulation: no SDL, no GPU]
+    TimeTrial --> Glider --> Track
+    Autopilot
+  end
+  Session[RaceSession] -->|120 fixed steps per second| TimeTrial
+  Session -->|interpolated pose| View[Camera, effects, HUD]
+  View --> Renderer
+```
+
+The same inputs always lead to exactly the same race, at any frame rate. Handling is tuned in `GliderTuning.cs`; the
+track is laid out in `FrostlineRing.cs`.
 
 ## How a frame is drawn
 
 ```mermaid
 flowchart LR
-  Showroom -->|Scene| Shadow[Sun shadow map]
+  Feature[Race or showroom] -->|Scene| Shadow[Sun shadow map]
   Shadow --> Lit[Lit scene, HDR, 4x MSAA]
-  Lit --> Tone[Tone mapping]
+  Lit --> Tone[Tone mapping, HUD]
   Tone --> Window
   Tone --> Offscreen[Offscreen image]
 ```

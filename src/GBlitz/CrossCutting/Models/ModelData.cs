@@ -58,6 +58,9 @@ public sealed record MaterialData
     /// <summary>Blended over what is behind it, and visible from both sides.</summary>
     public bool IsTransparent { get; init; }
 
+    /// <summary>What kind of surface it is.</summary>
+    public SurfaceKind Surface { get; init; }
+
     /// <summary>Base colour, sRGB.</summary>
     public ReadOnlyMemory<byte> BaseColorImage { get; init; }
 
@@ -69,4 +72,23 @@ public sealed record MaterialData
 
     /// <summary>Emitted light, sRGB.</summary>
     public ReadOnlyMemory<byte> EmissiveImage { get; init; }
+}
+
+/// <summary>Surfaces that are drawn differently.</summary>
+public enum SurfaceKind
+{
+    /// <summary>Lit, with the material's images.</summary>
+    Standard,
+
+    /// <summary>
+    /// A race track, with its markings. Texture coordinates are metres across (from the centre line) and along
+    /// (from the start line). The tangent holds half the track's width (X), and 1 where a jump is ahead (Y).
+    /// </summary>
+    Track,
+
+    /// <summary>
+    /// Light without a surface, in the base colour. It fades with the texture coordinate's Y, from 0 to 1. With an
+    /// X of 0, it is also soft towards the outline.
+    /// </summary>
+    Glow,
 }

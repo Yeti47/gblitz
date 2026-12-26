@@ -1,6 +1,6 @@
-using GBlitz.Features.Showroom;
+using GBlitz.CrossCutting.Diagnostics;
 
-namespace GBlitz.Tests.Features.Showroom;
+namespace GBlitz.Tests.CrossCutting.Diagnostics;
 
 public sealed class FrameTimingsTests
 {

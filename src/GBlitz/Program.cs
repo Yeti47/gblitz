@@ -1,44 +1,55 @@
+using GBlitz.CrossCutting.Audio;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
+using GBlitz.Features.Race;
 using GBlitz.Features.Showroom;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
+// "GBlitz showroom [options]" opens the showroom, "GBlitz [options]" starts a race
+var isShowroom = args is ["showroom", ..];
+var feature = isShowroom ? ShowroomOptions.SectionName : RaceOptions.SectionName;
 var configuration = new ConfigurationBuilder()
     .AddCommandLine(
-        args,
+        isShowroom ? args[1..] : args,
         new Dictionary<string, string>
         {
             ["--width"] = "Graphics:Width",
             ["--height"] = "Graphics:Height",
             ["--vsync"] = "Graphics:VSync",
             ["--gpu-debug"] = "Graphics:Debug",
+            ["--music"] = "Audio:MusicVolume",
+            ["--laps"] = "Race:Laps",
+            ["--demo"] = "Race:Demo",
+            ["--start"] = "Race:BenchmarkStart",
             ["--model"] = "Showroom:Model",
             ["--gliders"] = "Showroom:Gliders",
-            ["--seconds"] = "Showroom:Seconds",
-            ["--benchmark"] = "Showroom:BenchmarkFrames",
-            ["--screenshot"] = "Showroom:Screenshot",
+            ["--seconds"] = $"{feature}:Seconds",
+            ["--benchmark"] = $"{feature}:BenchmarkFrames",
+            ["--screenshot"] = $"{feature}:Screenshot",
         }
     )
     .Build();
-var isBenchmark = configuration.GetValue<int>("Showroom:BenchmarkFrames") > 0;
+var isOffscreen = configuration.GetValue<int>($"{feature}:BenchmarkFrames") > 0;
 
 using var services = new ServiceCollection()
     .AddLogging(logging => logging.AddSimpleConsole(console => console.SingleLine = true))
     .AddPlatform(configuration)
-    .Configure<GraphicsOptions>(graphics => graphics.Offscreen = isBenchmark)
+    .Configure<GraphicsOptions>(graphics => graphics.Offscreen = isOffscreen)
+    .AddAudio(configuration)
     .AddModels()
     .AddRendering()
+    .AddRace(configuration)
     .AddShowroom(configuration)
     .BuildServiceProvider();
 
-if (isBenchmark)
+if (isShowroom)
 {
-    services.GetRequiredService<ShowroomBenchmark>().Run();
+    services.RunShowroom();
 }
 else
 {
-    services.GetRequiredService<ShowroomViewer>().Run();
+    services.RunRace();
 }

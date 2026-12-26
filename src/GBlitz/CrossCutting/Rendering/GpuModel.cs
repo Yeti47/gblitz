@@ -52,7 +52,7 @@ internal readonly unsafe struct GpuMesh
     public required SDL_GPUTexture* Orm { get; init; }
     public required SDL_GPUTexture* Emissive { get; init; }
     public required MaterialUniforms Material { get; init; }
-    public required bool IsTransparent { get; init; }
+    public required MeshPass Pass { get; init; }
 }
 
 /// <summary>Matches <c>Material</c> in mesh.frag.</summary>
@@ -62,3 +62,12 @@ internal readonly record struct MaterialUniforms(
     Vector4 Emissive,
     Vector4 MetallicRoughness
 );
+
+/// <summary>When, and with which pipeline, a mesh is drawn.</summary>
+internal enum MeshPass
+{
+    Opaque,
+    Track,
+    Transparent,
+    Glow,
+}

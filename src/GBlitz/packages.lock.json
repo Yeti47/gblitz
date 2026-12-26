@@ -42,6 +42,15 @@
         "resolved": "2026.1217.0",
         "contentHash": "ogZgfnezomG3iKdpsnxAqZIEWON7PHo1/KQiEjjkA0Ko0Y5/xvtUF5T9oW/TbVrQ8iZotsMJfiWWFHUo7R10XA=="
       },
+      "ppy.SDL3_mixer-CS": {
+        "type": "Direct",
+        "requested": "[2026.1217.0, )",
+        "resolved": "2026.1217.0",
+        "contentHash": "oYdTTZlIhh4P+gx5NFhiuodhQA2tyyGM4TmaWlWCBELsUkRhm4T1jX2phj2vI0tUF/9rfiYSW/Nsqg2XWslseg==",
+        "dependencies": {
+          "ppy.SDL3-CS": "2026.1217.0"
+        }
+      },
       "SharpGLTF.Core": {
         "type": "Direct",
         "requested": "[1.0.7, )",
@@ -79,6 +88,9 @@
           "Microsoft.Extensions.Logging": "11.0.1",
           "Microsoft.Extensions.Options.ConfigurationExtensions": "11.0.1"
         }
+      },
+      "gblitz.simulation": {
+        "type": "Project"
       }
     }
   }
