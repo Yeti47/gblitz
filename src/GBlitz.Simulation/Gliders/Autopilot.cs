@@ -4,8 +4,8 @@ using GBlitz.Simulation.Tracks;
 namespace GBlitz.Simulation.Gliders;
 
 /// <summary>
-/// Drives a glider around the track: follows the centre line, brakes for bends, and jumps over whatever is in
-/// the way. Used to demonstrate and test tracks; a starting point for computer opponents.
+/// Drives a glider around the track: follows the centre line, brakes for bends, slides through the tight ones,
+/// and jumps over whatever is in the way. Used to demonstrate and test tracks; a starting point for computer opponents.
 /// </summary>
 /// <param name="track">The track.</param>
 /// <param name="tuning">What the glider is capable of.</param>
@@ -15,8 +15,9 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float LookaheadSeconds = 0.3f;
     private const float SteerGain = 3.5f;
 
-    // leaves some turning ability in reserve for corrections
-    private const float CorneringShare = 0.85f;
+    // turning ability relative to normal steering; a slide would allow 2
+    private const float SlideCornering = 1.3f;
+    private const float SlideThreshold = 0.75f;
     private const float TakeoffSeconds = 0.22f;
     private const float ObstacleClearance = 4; // half the glider's length, and a little more
 
@@ -41,12 +42,14 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         var pads = glider.IsAirborne
             ? glider.Velocity.Y < 0 && IsOverGap(glider)
             : ShouldCharge(glider, speed);
+        var slide =
+            pads || glider.IsAirborne ? 0 : SlideInto(_distance + speed * LookaheadSeconds, speed);
         return new GliderInput(
             steer,
             Throttle: speed < limit ? 1 : 0,
             Brake: speed > limit * 1.03f ? 1 : 0,
-            LeftTrigger: pads,
-            RightTrigger: pads
+            LeftTrigger: pads || slide < 0,
+            RightTrigger: pads || slide > 0
         );
     }
 
@@ -59,7 +62,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         for (var ahead = 0f; ahead < horizon; ahead += step)
         {
             var curvature = MathF.Abs(track.FrameAt(distance + ahead).Curvature);
-            var corner = tuning.TurnRate * CorneringShare / MathF.Max(curvature, 1e-4f);
+            var corner = tuning.TurnRate * SlideCornering / MathF.Max(curvature, 1e-4f);
             limit = MathF.Min(
                 limit,
                 MathF.Sqrt(corner * corner + 2 * tuning.Braking * 0.8f * ahead)
@@ -67,6 +70,14 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         }
 
         return limit;
+    }
+
+    /// <summary>-1 or 1 when the bend is too tight for steering alone, otherwise 0.</summary>
+    private int SlideInto(float distance, float speed)
+    {
+        var curvature = track.FrameAt(distance).Curvature;
+        var isTight = MathF.Abs(curvature) * speed > tuning.TurnRate * SlideThreshold;
+        return isTight ? MathF.Sign(curvature) : 0;
     }
 
     private bool ShouldCharge(Glider glider, float speed)

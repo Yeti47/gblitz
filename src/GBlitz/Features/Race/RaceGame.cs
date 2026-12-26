@@ -48,7 +48,8 @@ internal sealed class RaceGame(
                         user.Throttle,
                         user.Brake,
                         user.LeftTrigger,
-                        user.RightTrigger
+                        user.RightTrigger,
+                        user.Pitch
                     ),
                     elapsed.TotalSeconds
                 );

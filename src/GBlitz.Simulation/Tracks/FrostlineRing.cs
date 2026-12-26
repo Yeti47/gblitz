@@ -27,9 +27,11 @@ public static class FrostlineRing
                 new(690, 22, 390),
                 new(500, 17, 345),
                 new(330, 16, 335),
-                new(200, 14, 318),
-                new(142, 12, 255),
-                new(200, 9, 192),
+                new(228, 14, 333),
+                new(175, 13, 311),
+                new(152, 11.5f, 257),
+                new(175, 10, 203),
+                new(228, 8, 181),
                 new(330, 6, 180),
                 new(500, 5, 172),
                 // back around the south side, with a straight for the gap
@@ -50,6 +52,6 @@ public static class FrostlineRing
                 new(Distance: 1350, Lateral: -8.5f, Length: 5, Width: 9, Height: 2.2f),
                 new(Distance: 1350, Lateral: 8.5f, Length: 5, Width: 9, Height: 2.2f),
             ],
-            Gaps = [new(Start: 4290, Length: 55)],
+            Gaps = [new(Start: 4290, Length: 70)],
         };
 }

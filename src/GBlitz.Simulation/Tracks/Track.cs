@@ -8,6 +8,9 @@ public sealed class Track
     /// <summary>Height of the rails along both edges, above the surface.</summary>
     public const float RailHeight = 1.2f;
 
+    /// <summary>How thick the track is, below the surface.</summary>
+    public const float Thickness = 1;
+
     // Dense enough that straight lines between samples look and feel like a curve.
     private const float TargetSpacing = 2;
     private const int CurveSteps = 200;
@@ -18,9 +21,6 @@ public sealed class Track
 
     // Curvature and banking are averaged over this many metres, so they build up like a real corner entry.
     private const float SmoothingDistance = 60;
-
-    // How far below the surface something still counts as being on it, rather than having fallen past.
-    private const float CatchDepth = 1.5f;
 
     private readonly TrackFrame[] _frames;
     private readonly Obstacle[] _obstacles;
@@ -116,7 +116,7 @@ public sealed class Track
     /// Finds the surface a flying glider is above, anywhere on the track. This is what makes shortcuts work:
     /// it doesn't matter where the flight began.
     /// </summary>
-    /// <param name="point">The glider.</param>
+    /// <param name="point">The glider. Once it is below a surface, that one can't catch it any more.</param>
     /// <param name="location">Its location relative to the closest surface below.</param>
     /// <returns>False when there is nothing to land on.</returns>
     public bool TryFindBelow(Vector3 point, out TrackLocation location)
@@ -139,7 +139,7 @@ public sealed class Track
             if (
                 candidate.Frame.HasSurface
                 && MathF.Abs(candidate.Lateral) <= Layout.HalfWidth
-                && candidate.Height >= -CatchDepth
+                && candidate.Height >= 0
                 && (!found || candidate.Height < location.Height)
             )
             {

@@ -9,6 +9,7 @@ namespace GBlitz.CrossCutting.Platform;
 /// <param name="Brake">0 to 1.</param>
 /// <param name="LeftTrigger">The left shoulder trigger is held.</param>
 /// <param name="RightTrigger">The right shoulder trigger is held.</param>
+/// <param name="Pitch">-1 pushes the nose down, 1 pulls it up.</param>
 /// <param name="Restart">Restart was pressed.</param>
 /// <param name="ToggleMusic">The music key was pressed.</param>
 /// <param name="Quit">The window was closed or Escape was pressed.</param>
@@ -18,6 +19,7 @@ public readonly record struct PilotInput(
     float Brake,
     bool LeftTrigger,
     bool RightTrigger,
+    float Pitch,
     bool Restart,
     bool ToggleMusic,
     bool Quit
@@ -41,6 +43,7 @@ public interface IPilotInputReader
 public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
 {
     private const float StickDeadZone = 0.12f;
+    private const float PitchDeadZone = 0.35f; // steering hard also moves the stick a little up or down
     private const float TriggerThreshold = 0.35f;
 
     private SDL_Gamepad* _gamepad;
@@ -95,9 +98,13 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
         var brake = Digital(SDL_Scancode.SDL_SCANCODE_S, SDL_Scancode.SDL_SCANCODE_DOWN);
         var left = both || IsDown(SDL_Scancode.SDL_SCANCODE_Q);
         var right = both || IsDown(SDL_Scancode.SDL_SCANCODE_E);
+        // the brakes already pull the nose up in the air, so only down needs a key
+        var pitch = -Digital(SDL_Scancode.SDL_SCANCODE_LSHIFT, SDL_Scancode.SDL_SCANCODE_RSHIFT);
         if (_gamepad is not null)
         {
-            steer += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX));
+            // like a flight stick: forward is down
+            pitch += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY), PitchDeadZone);
+            steer += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX), StickDeadZone);
             throttle += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH) ? 1 : 0;
             brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ? 1 : 0;
             brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST) ? 1 : 0;
@@ -113,6 +120,7 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
             Math.Min(brake, 1),
             left,
             right,
+            pitch,
             restart,
             toggleMusic,
             quit
@@ -139,9 +147,9 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
         SDL_GetGamepadAxis(_gamepad, axis) / (float)short.MaxValue;
 
     /// <summary>Removes the dead zone. Squaring gives fine control around the middle.</summary>
-    private static float Stick(float value)
+    private static float Stick(float value, float deadZone)
     {
-        var amount = Math.Clamp((MathF.Abs(value) - StickDeadZone) / (1 - StickDeadZone), 0, 1);
+        var amount = Math.Clamp((MathF.Abs(value) - deadZone) / (1 - deadZone), 0, 1);
         return MathF.Sign(value) * float.Lerp(amount, amount * amount, 0.5f);
     }
 }

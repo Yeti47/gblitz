@@ -13,23 +13,27 @@ public sealed class Glider
     private const float HalfWidth = 2.2f;
     private const float HalfLength = 3;
     private const float BellyDepth = 0.39f;
+    private const float FinHeight = 0.6f;
 
     // Suspension: 14 rad/s settles within a third of a second. Slightly underdamped, for a visible dip.
     private const float SuspensionFrequency = 14;
     private const float SuspensionDamping = 0.75f;
 
     private const float FullSteerSpeed = 30; // below this, turning gets weaker
-    private const float AirGrip = 1.2f;
-    private const float AirLeveling = 1.5f;
+    private const float AirLeveling = 2.5f;
+    private const float NothingBelow = 1000;
+    private const float MinCarveSpeed = 1; // slower than this, there is no direction of travel to speak of
     private const float Bounce = 0.35f; // sideways speed kept after hitting something
+    private const float EdgeBounce = 0.12f;
     private const float ImpactLoss = 0.6f; // forward speed lost per sideways speed into a rail
-    private const float FallDepth = 30;
+    private const float FallDepth = 20;
     private const float RespawnSetback = 140; // a run-up for the gap that was missed
     private const float RespawnSpeed = 55;
 
     private readonly Track _track;
     private readonly GliderTuning _tuning;
     private float _yawRate;
+    private float _pitch;
     private float _safeDistance;
     private float _safeAltitude;
 
@@ -73,13 +77,24 @@ public sealed class Glider
     /// <summary>The hover-boosters are running.</summary>
     public bool IsHovering { get; private set; }
 
+    /// <summary>
+    /// How far it is into a slide, -1 (left) to 1 (right). In the air, the boosters under the opposite wing push it.
+    /// </summary>
+    public float Slide { get; private set; }
+
+    /// <summary>Away from the surface below. On the ground, this is the same as <see cref="Up"/>.</summary>
+    public Vector3 SurfaceUp { get; private set; } = Vector3.UnitY;
+
+    /// <summary>Height above the track, or a large number when there is none below.</summary>
+    public float Height { get; private set; }
+
     /// <summary>Charge of the boost pads, 0 to 1.</summary>
     public float PadCharge { get; private set; }
 
     /// <summary>What is left in the hover-boosters' tank, 0 to 1.</summary>
     public float HoverEnergy { get; private set; }
 
-    /// <summary>How hard the glider turns, -1 (left) to 1 (right).</summary>
+    /// <summary>How hard the glider turns, -1 (left) to 1 (right). Goes beyond that in a slide.</summary>
     public float Turning => _yawRate / _tuning.TurnRate;
 
     /// <summary>How often it fell off the track.</summary>
@@ -108,11 +123,14 @@ public sealed class Glider
         var liftSpeed = Vector3.Dot(Velocity, Up);
         var here = _track.Locate(Position, Distance);
         Orient(here.Frame.Up);
-        Turn(input, forwardSpeed, 1, seconds);
+        var travel = Forward * forwardSpeed + Right * sideSpeed;
 
-        forwardSpeed = Accelerate(input, forwardSpeed, 1, seconds);
-        sideSpeed += input.Slide * _tuning.SlideAcceleration * seconds;
-        sideSpeed *= MathF.Exp(-(input.Slide == 0 ? _tuning.Grip : _tuning.SlideGrip) * seconds);
+        UpdateSlide(input.Slide, seconds);
+        Turn(input.Steer, forwardSpeed, 1, seconds);
+        var grip = float.Lerp(_tuning.Grip, _tuning.SlideGrip, MathF.Abs(Slide));
+        travel = Carve(travel, Forward, Right, grip, seconds);
+        travel += Forward * (Accelerate(input, forwardSpeed, 1, seconds) - forwardSpeed);
+        travel -= Forward * BrakingLoss(input.Brake, forwardSpeed, seconds);
 
         var jump = UpdatePads(input, seconds);
         if (jump > 0)
@@ -127,15 +145,14 @@ public sealed class Glider
             liftSpeed += (spring - damping) * seconds;
         }
 
-        Velocity = Forward * forwardSpeed + Right * sideSpeed + Up * liftSpeed;
+        Velocity = travel + Up * liftSpeed;
         Position += Velocity * seconds;
         here = _track.Locate(Position, Distance);
         Distance = here.Distance;
         CollideWithTrack(here);
         if (jump > 0 || !here.Frame.HasSurface)
         {
-            IsAirborne = true;
-            PadCharge = 0;
+            TakeOff();
             return;
         }
 
@@ -144,41 +161,56 @@ public sealed class Glider
         _safeAltitude = Position.Y;
     }
 
+    private void TakeOff()
+    {
+        IsAirborne = true;
+        PadCharge = 0;
+        _pitch = MathF.Asin(Math.Clamp(Forward.Y, -1, 1));
+    }
+
     private void Fly(in GliderInput input, float seconds)
     {
         IsHovering = input.Pads && HoverEnergy > 0;
-        if (IsHovering)
-        {
-            HoverEnergy = MathF.Max(0, HoverEnergy - seconds / _tuning.HoverTime);
-        }
+        UpdateSlide(HoverEnergy > 0 ? input.Slide : 0, seconds);
+        var boosters = IsHovering ? 1 : MathF.Abs(Slide) / 2;
+        HoverEnergy = MathF.Max(0, HoverEnergy - boosters * seconds / _tuning.HoverTime);
 
-        Orient(
-            Vector3.Normalize(
-                Vector3.Lerp(Up, Vector3.UnitY, 1 - MathF.Exp(-AirLeveling * seconds))
-            )
-        );
-        var speed = Speed;
-        Turn(input, speed, _tuning.AirControl, seconds);
+        // there is nothing to brake against in the air: pulling the nose up is what slows down
+        var stick = Math.Clamp(input.Pitch + input.Brake, -1, 1);
+        var target = stick * (stick > 0 ? _tuning.MaxPullUp : _tuning.MaxDive);
+        _pitch += (target - _pitch) * (1 - MathF.Exp(-_tuning.PitchResponse * seconds));
+        var pull = Math.Clamp(_pitch / _tuning.MaxPullUp, 0, 1);
+        var dive = Math.Clamp(-_pitch / _tuning.MaxDive, 0, 1);
 
-        // Sideways and forward movement follow the nose; falling is left to gravity.
+        Turn(input.Steer, Speed, _tuning.AirTurn * (1 + _tuning.PullTurn * pull), seconds);
         var level = Vector3.Normalize(new Vector3(Forward.X, 0, Forward.Z));
-        var horizontal = new Vector3(Velocity.X, 0, Velocity.Z);
-        var along = Vector3.Dot(horizontal, level);
-        var across = horizontal - level * along;
-        along = Accelerate(input, along, _tuning.AirControl, seconds);
-        across *= MathF.Exp(-AirGrip * seconds);
+        AimNose(level, seconds);
 
-        var fall = Velocity.Y - _tuning.Gravity * (IsHovering ? _tuning.HoverGravity : 1) * seconds;
-        if (IsHovering && fall < -_tuning.HoverSinkSpeed)
-        {
-            // the boosters catch a fall within moments, but not instantly
-            fall = float.Lerp(fall, -_tuning.HoverSinkSpeed, 1 - MathF.Exp(-6 * seconds));
-        }
+        // Sideways and forward movement follow the nose's heading; up and down is a matter of forces.
+        var travel = new Vector3(Velocity.X, 0, Velocity.Z);
+        travel = Carve(
+            travel,
+            level,
+            Vector3.Cross(level, Vector3.UnitY),
+            _tuning.AirGrip,
+            seconds
+        );
+        var speed = Vector3.Dot(travel, level);
+        var change = Accelerate(input, speed, _tuning.AirThrust, seconds) - speed;
+        change +=
+            (_tuning.DiveAcceleration * dive - _tuning.PullDrag * pull * MathF.Max(0, speed))
+            * seconds;
+        travel += level * change;
 
-        Velocity = level * along + across + Vector3.UnitY * fall;
+        Velocity = travel + Vector3.UnitY * Fall(pull, dive, seconds);
+        var before = Position;
         Position += Velocity * seconds;
+        CollideWithGapEdges(before);
+        Height = NothingBelow;
         if (_track.TryFindBelow(Position, out var below))
         {
+            Height = below.Height;
+            SurfaceUp = below.Frame.Up;
             CollideWithTrack(below);
             if (below.Height <= _tuning.HoverHeight && Vector3.Dot(Velocity, below.Frame.Up) <= 0)
             {
@@ -191,11 +223,45 @@ public sealed class Glider
         }
     }
 
+    /// <summary>The vertical speed after this step.</summary>
+    private float Fall(float pull, float dive, float seconds)
+    {
+        var gravity = _tuning.Gravity;
+        gravity *= IsHovering
+            ? _tuning.HoverGravity
+            : float.Lerp(1, _tuning.SideBoostGravity, MathF.Abs(Slide));
+        if (Velocity.Y < 0)
+        {
+            // only while sinking: it stretches a flight, but doesn't make the jump higher
+            gravity *= 1 - _tuning.PullLift * pull;
+        }
+
+        var fall = Velocity.Y - (gravity + _tuning.DiveSink * dive) * seconds;
+        var limit = -_tuning.HoverSinkSpeed * (1 + 3 * dive);
+        if (IsHovering && fall < limit)
+        {
+            // the boosters catch a fall within moments, but not instantly
+            fall = float.Lerp(fall, limit, 1 - MathF.Exp(-6 * seconds));
+        }
+
+        return fall;
+    }
+
+    /// <summary>Points the nose along the heading, up or down by the pitch, and levels the wings over time.</summary>
+    private void AimNose(Vector3 heading, float seconds)
+    {
+        var (sin, cos) = MathF.SinCos(_pitch);
+        Forward = heading * cos + Vector3.UnitY * sin;
+        var up = Vector3.Lerp(Up, Vector3.UnitY, 1 - MathF.Exp(-AirLeveling * seconds));
+        Up = Vector3.Normalize(up - Forward * Vector3.Dot(up, Forward));
+    }
+
     private void Land(in TrackLocation surface)
     {
         IsAirborne = false;
         IsHovering = false;
         PadCharge = 0;
+        _pitch = 0;
         Distance = surface.Distance;
         Orient(surface.Frame.Up);
         KeepAboveSurface();
@@ -215,30 +281,59 @@ public sealed class Glider
         return PadCharge > 0 ? _tuning.JumpSpeed * float.Lerp(_tuning.MinJump, 1, PadCharge) : 0;
     }
 
-    private void Turn(in GliderInput input, float speed, float control, float seconds)
-    {
-        var target = Math.Clamp(input.Steer, -1, 1) * _tuning.TurnRate * control;
-        target *= Math.Clamp(speed / FullSteerSpeed, -1, 1);
-        if (input.Slide != 0 && input.Slide == MathF.Sign(input.Steer))
-        {
-            target *= _tuning.SlideTurn;
-        }
+    /// <summary>Eases in and out of a slide, like something with weight.</summary>
+    private void UpdateSlide(int direction, float seconds) =>
+        Slide += (direction - Slide) * (1 - MathF.Exp(-_tuning.SlideResponse * seconds));
 
-        _yawRate += (target - _yawRate) * (1 - MathF.Exp(-_tuning.SteerResponse * seconds));
+    private void Turn(float steer, float speed, float control, float seconds)
+    {
+        var target = Math.Clamp(steer, -1, 1) * _tuning.TurnRate * control;
+        target *= Math.Clamp(speed / FullSteerSpeed, -1, 1);
+        target *= 1 + (_tuning.SlideTurn - 1) * MathF.Max(0, Slide * MathF.Sign(steer));
+
+        var isEnding = MathF.Abs(target) < MathF.Abs(_yawRate) || target * _yawRate < 0;
+        var response = isEnding ? _tuning.SteerReturn : _tuning.SteerResponse;
+        _yawRate += (target - _yawRate) * (1 - MathF.Exp(-response * seconds));
         // turning about the up axis leads to the left, hence the minus
         var turn = Quaternion.CreateFromAxisAngle(Up, -_yawRate * seconds);
         Forward = Vector3.Normalize(Vector3.Transform(Forward, turn));
     }
 
-    private float Accelerate(in GliderInput input, float speed, float control, float seconds)
+    /// <summary>
+    /// Bends the direction of travel towards the nose. That alone costs no speed; a wide angle between the two
+    /// does. A slide pushes sideways on top.
+    /// </summary>
+    private Vector3 Carve(Vector3 travel, Vector3 nose, Vector3 right, float grip, float seconds)
+    {
+        travel += right * (Slide * _tuning.SlideAcceleration * seconds);
+        var keep = MathF.Exp(-grip * seconds);
+        var ahead = Vector3.Dot(travel, nose);
+        var aside = Vector3.Dot(travel, right);
+        if (ahead < MinCarveSpeed)
+        {
+            return nose * ahead + right * (aside * keep);
+        }
+
+        var slip = MathF.Atan2(aside, ahead);
+        var speed = travel.Length();
+        speed -=
+            speed * _tuning.SlipDrag * MathF.Max(0, MathF.Abs(slip) - _tuning.FreeSlip) * seconds;
+        var (sin, cos) = MathF.SinCos(slip * keep);
+        return (nose * cos + right * sin) * speed;
+    }
+
+    /// <summary>The forward speed after this step, from thrust and drag.</summary>
+    private float Accelerate(in GliderInput input, float speed, float share, float seconds)
     {
         var ratio = speed / _tuning.TopSpeed;
-        var thrust = Math.Clamp(input.Throttle, 0, 1) * _tuning.Acceleration * control;
-        speed += thrust * (1 - ratio * MathF.Abs(ratio)) * seconds;
-        speed -= speed * _tuning.Coasting * (1 - Math.Clamp(input.Throttle, 0, 1)) * seconds;
-        var braking = Math.Clamp(input.Brake, 0, 1) * _tuning.Braking * control * seconds;
-        return speed > 0 ? MathF.Max(0, speed - braking) : speed;
+        var throttle = Math.Clamp(input.Throttle, 0, 1);
+        speed += throttle * _tuning.Acceleration * share * (1 - ratio * MathF.Abs(ratio)) * seconds;
+        return speed - speed * _tuning.Coasting * (1 - throttle) * seconds;
     }
+
+    /// <summary>How much speed the brakes take away in this step. They stop the glider, but don't reverse it.</summary>
+    private float BrakingLoss(float brake, float speed, float seconds) =>
+        Math.Clamp(Math.Clamp(brake, 0, 1) * _tuning.Braking * seconds, 0, MathF.Max(0, speed));
 
     private void CollideWithTrack(in TrackLocation here)
     {
@@ -255,6 +350,29 @@ public sealed class Glider
         foreach (var obstacle in _track.Obstacles)
         {
             CollideWithObstacle(obstacle, here);
+        }
+    }
+
+    /// <summary>A jump that is too short ends at the front of the track on the other side.</summary>
+    private void CollideWithGapEdges(Vector3 before)
+    {
+        foreach (var gap in _track.Gaps)
+        {
+            var edge = _track.FrameAt(gap.End);
+            var offset = Position - edge.Position;
+            var reach = Vector3.Dot(offset, edge.Forward) + HalfLength;
+            var reachBefore = Vector3.Dot(before - edge.Position, edge.Forward) + HalfLength;
+            var height = Vector3.Dot(offset, edge.Up);
+            if (
+                reachBefore <= 0
+                && reach > 0
+                && height is < 0 and > -(Track.Thickness + FinHeight)
+                && MathF.Abs(Vector3.Dot(offset, edge.Right)) < _track.Layout.HalfWidth + HalfWidth
+            )
+            {
+                Position -= edge.Forward * reach;
+                Velocity -= edge.Forward * (Vector3.Dot(Velocity, edge.Forward) * (1 + EdgeBounce));
+            }
         }
     }
 
@@ -307,9 +425,12 @@ public sealed class Glider
     private void KeepAboveSurface()
     {
         var here = _track.Locate(Position, Distance);
+        Height = here.Height;
+        SurfaceUp = here.Frame.Up;
         var depth = BellyDepth + 0.05f - here.Height;
         if (depth > 0)
         {
+            Height += depth;
             Position += here.Frame.Up * depth;
             Velocity -= here.Frame.Up * MathF.Min(0, Vector3.Dot(Velocity, here.Frame.Up));
         }
@@ -333,7 +454,11 @@ public sealed class Glider
         IsAirborne = false;
         IsHovering = false;
         PadCharge = 0;
+        Slide = 0;
+        Height = _tuning.HoverHeight;
+        SurfaceUp = Up;
         _yawRate = 0;
+        _pitch = 0;
         _safeDistance = distance;
         _safeAltitude = Position.Y;
     }

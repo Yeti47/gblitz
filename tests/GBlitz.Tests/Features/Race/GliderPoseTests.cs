@@ -25,13 +25,47 @@ public sealed class GliderPoseTests
     }
 
     [Fact]
-    public void TurningRight_LeansRight()
+    public void Lean_IsToTheRight()
     {
-        var pose = new GliderPose(Vector3.Zero, Quaternion.Identity, 100, Turning: 1, 0, 0, 0);
+        var pose = new GliderPose
+        {
+            Position = Vector3.Zero,
+            Rotation = Quaternion.Identity,
+            Lean = 0.4f,
+        };
 
         var up = Vector3.TransformNormal(Vector3.UnitY, pose.Transform);
 
         Assert.True(up.X < -0.2f, "the canopy tilts towards the pilot's right, which is -X");
+    }
+
+    [Fact]
+    public void AirSlide_FiresTheBoostersUnderTheOppositeWing()
+    {
+        var left = SlideInTheAir(new GliderInput(LeftTrigger: true));
+        var right = SlideInTheAir(new GliderInput(RightTrigger: true));
+
+        Assert.True(left.Lean < 0 && left.RightBoost > 0.5f && left.LeftBoost == 0, $"{left}");
+        Assert.True(right.Lean > 0 && right.LeftBoost > 0.5f && right.RightBoost == 0, $"{right}");
+    }
+
+    private static GliderPose SlideInTheAir(GliderInput input)
+    {
+        const float step = 1 / 120f;
+        var glider = new Glider(new Track(FrostlineRing.Layout), new GliderTuning());
+        for (var i = 0; i < 100; i++)
+        {
+            glider.Step(new GliderInput(LeftTrigger: true, RightTrigger: true), step);
+        }
+
+        glider.Step(default, step); // releasing both triggers jumps
+        for (var i = 0; i < 40; i++)
+        {
+            glider.Step(input, step);
+        }
+
+        Assert.True(glider.IsAirborne);
+        return GliderPose.Of(glider);
     }
 
     private static void AssertClose(Vector3 expected, Vector3 actual) =>

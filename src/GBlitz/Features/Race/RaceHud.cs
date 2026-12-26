@@ -70,18 +70,19 @@ internal sealed class RaceHud(HudCanvas canvas)
         const float top = 984;
         var glider = race.Glider;
         const float x = Margin;
+        var isBoosting = glider.IsHovering || (glider.IsAirborne && MathF.Abs(glider.Slide) > 0.2f);
         var isFull = glider.PadCharge >= 1;
         canvas.Text(isFull ? "RELEASE!" : "JUMP", x, top - 10, 24, isFull ? Amber : Muted);
         canvas.Bar(x, top, width, 16, Shade);
         canvas.Bar(x, top, width * glider.PadCharge, 16, isFull ? Amber : Ice);
-        canvas.Text("HOVER", x - 6, top + 50, 24, glider.IsHovering ? White : Muted);
+        canvas.Text("HOVER", x - 6, top + 50, 24, isBoosting ? White : Muted);
         canvas.Bar(x + 92, top + 34, width - 92, 12, Shade);
         canvas.Bar(
             x + 92,
             top + 34,
             (width - 92) * glider.HoverEnergy,
             12,
-            glider.IsHovering ? White : Ice
+            isBoosting ? White : Ice
         );
     }
 
@@ -114,16 +115,17 @@ internal sealed class RaceHud(HudCanvas canvas)
 
         if (race.Phase != RacePhase.Finished && race.Time.TotalSeconds < HintSeconds)
         {
-            canvas.Text(
-                hasGamepad
-                    ? "HOLD BOTH TRIGGERS TO CHARGE, RELEASE TO JUMP, HOLD AGAIN TO HOVER"
-                    : "HOLD SPACE TO CHARGE, RELEASE TO JUMP, HOLD AGAIN TO HOVER",
-                center,
-                190,
-                30,
-                White,
-                HudAlign.Center
-            );
+            var (jump, fly) = hasGamepad
+                ? (
+                    "HOLD BOTH TRIGGERS TO CHARGE, RELEASE TO JUMP",
+                    "IN THE AIR: BOTH TRIGGERS HOVER, STICK MOVES THE NOSE"
+                )
+                : (
+                    "HOLD SPACE TO CHARGE, RELEASE TO JUMP",
+                    "IN THE AIR: SPACE HOVERS, SHIFT NOSE DOWN, S NOSE UP"
+                );
+            canvas.Text(jump, center, 170, 30, White, HudAlign.Center);
+            canvas.Text(fly, center, 212, 30, White, HudAlign.Center);
         }
     }
 

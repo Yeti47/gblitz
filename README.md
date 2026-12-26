@@ -26,9 +26,11 @@ commit for secrets.
 |---|---|---|
 | Steer | A / D or arrow keys | Left stick |
 | Accelerate, brake | W / S or arrow keys | A, B |
-| Slide left, right | Q, E | Left, right trigger |
+| Slide left, right (in the air: side boosters) | Q, E | Left, right trigger |
 | **Charge, then release to jump** | Hold Space (or Q + E) | Hold both triggers |
 | **Hover, while in the air** | Hold Space again | Hold both triggers again |
+| **Nose down, in the air:** faster, lands sooner | Shift | Stick forward |
+| **Nose up, in the air:** slower, turns tighter | S or arrow down | Stick back, or B |
 | Start over | R | Back |
 | Music on/off | M | |
 | Quit | Escape | |

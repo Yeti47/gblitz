@@ -12,7 +12,6 @@ internal sealed class TrackModel(Track track)
     public const float GroundHeight = -12;
 
     private const float SegmentLength = 2; // as fine as the track itself
-    private const float Thickness = 1;
     private const float RailWidth = 0.5f;
     private const float WarningDistance = 130; // almost a second at full speed: time to charge the pads
     private const float PillarSpacing = 60;
@@ -71,8 +70,8 @@ internal sealed class TrackModel(Track track)
                 _structure,
                 from,
                 to,
-                new(-_halfWidth, -Thickness),
-                new(_halfWidth, -Thickness),
+                new(-_halfWidth, -Track.Thickness),
+                new(_halfWidth, -Track.Thickness),
                 -from.Up
             );
             foreach (var side in (ReadOnlySpan<float>)[-1, 1])
@@ -85,7 +84,7 @@ internal sealed class TrackModel(Track track)
                     _structure,
                     from,
                     to,
-                    new(outer, -Thickness),
+                    new(outer, -Track.Thickness),
                     new(outer, top),
                     from.Right * side
                 );
@@ -93,8 +92,8 @@ internal sealed class TrackModel(Track track)
                     _structure,
                     from,
                     to,
-                    new(inner, -Thickness),
-                    new(outer, -Thickness),
+                    new(inner, -Track.Thickness),
+                    new(outer, -Track.Thickness),
                     -from.Up
                 );
                 Extrude(_lights, from, to, new(inner, top), new(outer, top), from.Up);
@@ -152,7 +151,7 @@ internal sealed class TrackModel(Track track)
             var frame = track.FrameAt(distance);
             if (frame.HasSurface)
             {
-                var top = frame.Position.Y - Thickness;
+                var top = frame.Position.Y - Track.Thickness;
                 var turn = MathF.Atan2(frame.Forward.X, frame.Forward.Z);
                 var foot = new Vector3(frame.Position.X, 0, frame.Position.Z);
                 _structure.Box(
@@ -185,7 +184,7 @@ internal sealed class TrackModel(Track track)
 
         foreach (var gap in track.Layout.Gaps)
         {
-            var low = new Vector3(-_halfWidth, -Thickness, -0.4f);
+            var low = new Vector3(-_halfWidth, -Track.Thickness, -0.4f);
             var high = new Vector3(_halfWidth, 0.05f, 0.4f);
             _warnings.Box(low, high, PlaceAt(gap.Start, 0));
             _warnings.Box(low, high, PlaceAt(gap.End, 0));
@@ -198,12 +197,12 @@ internal sealed class TrackModel(Track track)
         var place = PlaceAt(2, 0);
         var x = _halfWidth + RailWidth;
         _structure.Box(
-            new Vector3(-x - 1.4f, -Thickness, -0.9f),
+            new Vector3(-x - 1.4f, -Track.Thickness, -0.9f),
             new Vector3(-x, height, 0.9f),
             place
         );
         _structure.Box(
-            new Vector3(x, -Thickness, -0.9f),
+            new Vector3(x, -Track.Thickness, -0.9f),
             new Vector3(x + 1.4f, height, 0.9f),
             place
         );

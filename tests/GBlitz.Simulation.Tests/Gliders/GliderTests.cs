@@ -186,6 +186,135 @@ public sealed class GliderTests
     }
 
     [Fact]
+    public void Gap_CannotBeDrivenOver_EvenAtTopSpeed()
+    {
+        var track = new Track(FrostlineRing.Layout);
+        var gap = Assert.Single(track.Layout.Gaps);
+        var glider = new Glider(track, Tuning, gap.Start - 900);
+        var pilot = new Autopilot(track, Tuning);
+        var speed = 0f;
+        for (
+            var i = 0;
+            i < 30 * 120 && glider.Falls == 0 && track.Difference(gap.End, glider.Distance) < 20;
+            i++
+        )
+        {
+            speed = glider.IsAirborne ? speed : glider.Speed;
+            glider.Step(
+                pilot.Decide(glider) with
+                {
+                    LeftTrigger = false,
+                    RightTrigger = false,
+                    Throttle = 1,
+                },
+                Step
+            );
+        }
+
+        Assert.True(speed > 150, $"only {speed} m/s at the edge");
+        Assert.Equal(1, glider.Falls);
+    }
+
+    [Fact]
+    public void Slide_TurnsTighterThanSteering()
+    {
+        var steering = HeadingAfter(new GliderInput(Steer: 1, Throttle: 1), out _);
+        var sliding = HeadingAfter(
+            new GliderInput(Steer: 1, Throttle: 1, RightTrigger: true),
+            out _
+        );
+
+        Assert.True(sliding > steering * 1.3f, $"{sliding} rad sliding, {steering} rad steering");
+    }
+
+    [Fact]
+    public void Slide_CarriesTheGliderOn_WithTheNoseInTheTurn()
+    {
+        HeadingAfter(new GliderInput(Steer: 1, Throttle: 1), out var steering);
+        HeadingAfter(new GliderInput(Steer: 1, Throttle: 1, RightTrigger: true), out var sliding);
+
+        Assert.InRange(steering, 0.08f, 0.25f);
+        Assert.InRange(sliding, steering * 1.5f, 0.7f);
+    }
+
+    [Fact]
+    public void Slide_BuildsUpAndEndsGradually()
+    {
+        var (_, glider) = Create(Plain);
+        Run(glider, new GliderInput(Throttle: 1), 1);
+
+        glider.Step(new GliderInput(Throttle: 1, LeftTrigger: true), Step);
+        Assert.InRange(glider.Slide, -0.1f, -0.01f);
+        Run(glider, new GliderInput(Throttle: 1, LeftTrigger: true), 0.6f);
+        Assert.InRange(glider.Slide, -1, -0.9f);
+        Run(glider, new GliderInput(Throttle: 1), 0.1f);
+        Assert.InRange(glider.Slide, -0.8f, -0.3f);
+    }
+
+    [Fact]
+    public void Hairpin_CanBeTakenFast_WithoutTouchingTheRails()
+    {
+        var track = new Track(FrostlineRing.Layout);
+        var entry = NearestDistance(track, new Vector3(500, 17, 345));
+        var exit = NearestDistance(track, new Vector3(500, 5, 172));
+        var glider = new Glider(track, Tuning, entry - 700);
+        var pilot = new Autopilot(track, Tuning);
+        var slowest = float.MaxValue;
+        var widest = 0f;
+        while (track.Difference(glider.Distance, exit) > 0)
+        {
+            glider.Step(pilot.Decide(glider), Step);
+            if (track.Difference(entry, glider.Distance) > 0)
+            {
+                slowest = MathF.Min(slowest, glider.Speed);
+                widest = MathF.Max(
+                    widest,
+                    MathF.Abs(track.Locate(glider.Position, glider.Distance).Lateral)
+                );
+            }
+        }
+
+        var log = $"slowest {slowest * 3.6f:F0} km/h, up to {widest:F1} m off the centre line";
+        TestContext.Current.TestOutputHelper?.WriteLine(log);
+        Assert.True(slowest > 80 && widest < track.Layout.HalfWidth - 3, log);
+    }
+
+    [Fact]
+    public void NoseDown_IsFasterAndLandsSooner_NoseUp_IsSlowerAndLandsLater()
+    {
+        var dive = Jump(new GliderInput(Throttle: 1, Pitch: -1));
+        var level = Jump(new GliderInput(Throttle: 1));
+        var pull = Jump(new GliderInput(Throttle: 1, Pitch: 1));
+
+        TestContext.Current.TestOutputHelper?.WriteLine($"dive {dive}, level {level}, pull {pull}");
+        Assert.True(dive.Seconds < level.Seconds * 0.9f && level.Seconds < pull.Seconds * 0.95f);
+        Assert.True(dive.Speed > level.Speed + 5 && level.Speed > pull.Speed + 15);
+        Assert.True(dive.Nose < -0.25f && pull.Nose > 0.25f);
+    }
+
+    [Fact]
+    public void Brake_PullsTheNoseUpInTheAir()
+    {
+        Assert.Equal(Jump(new GliderInput(Pitch: 1)), Jump(new GliderInput(Brake: 1)));
+    }
+
+    [Fact]
+    public void AirSlide_TurnsTighter_AndUsesHalfTheTankOfAHover()
+    {
+        var steering = Jump(new GliderInput(Steer: 1, Throttle: 1));
+        var sliding = Jump(new GliderInput(Steer: 1, Throttle: 1, RightTrigger: true));
+        var hovering = Jump(new GliderInput(Throttle: 1, LeftTrigger: true, RightTrigger: true));
+
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"steering {steering}, sliding {sliding}, hovering {hovering}"
+        );
+        Assert.True(sliding.Heading > steering.Heading * 1.3f);
+        Assert.Equal(1, steering.Energy);
+        Assert.InRange(sliding.Energy, 0.4f, 0.85f);
+        Assert.True(sliding.Seconds > steering.Seconds && sliding.Seconds < hovering.Seconds);
+    }
+
+    [Fact]
     public void Hairpin_CanBeFlownAcross()
     {
         var track = new Track(FrostlineRing.Layout);
@@ -258,6 +387,52 @@ public sealed class GliderTests
             glider.Step(input, Step);
         }
     }
+
+    /// <summary>Radians the direction of travel has turned to the right after a second of this input.</summary>
+    private static float HeadingAfter(GliderInput input, out float slip)
+    {
+        var (_, glider) = Create(Plain with { HalfWidth = 300 });
+        Run(glider, new GliderInput(Throttle: 1), 3);
+        Run(glider, input, 1);
+        var travel = Vector3.Normalize(glider.Velocity);
+        slip = MathF.Acos(Math.Clamp(Vector3.Dot(travel, glider.Forward), -1, 1));
+        return MathF.Atan2(-travel.X, travel.Z);
+    }
+
+    /// <summary>A full jump at speed, with this input from takeoff to landing.</summary>
+    private static Flight Jump(GliderInput input)
+    {
+        var (_, glider) = Create(Plain with { HalfWidth = 300 });
+        Run(glider, new GliderInput(Throttle: 1), 3);
+        Run(
+            glider,
+            new GliderInput(Throttle: 1, LeftTrigger: true, RightTrigger: true),
+            Tuning.ChargeTime + 0.1f
+        );
+        glider.Step(new GliderInput(Throttle: 1), Step);
+        var flight = new Flight();
+        while (glider.IsAirborne && flight.Seconds < 10)
+        {
+            flight = new Flight(
+                flight.Seconds + Step,
+                glider.Speed,
+                MathF.Asin(glider.Forward.Y),
+                MathF.Atan2(-glider.Forward.X, glider.Forward.Z),
+                glider.HoverEnergy
+            );
+            glider.Step(input, Step);
+        }
+
+        return flight;
+    }
+
+    private readonly record struct Flight(
+        float Seconds,
+        float Speed,
+        float Nose,
+        float Heading,
+        float Energy
+    );
 
     private static float PeakHeight(Track track, Glider glider, out float airtime)
     {

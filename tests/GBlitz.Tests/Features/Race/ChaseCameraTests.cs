@@ -40,6 +40,7 @@ public sealed class ChaseCameraTests
         {
             Position = new Vector3(500, 40, 0),
             Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI),
+            Travel = -Vector3.UnitZ,
         };
 
         camera.Update(turned, 1 / 60f);
@@ -57,5 +58,11 @@ public sealed class ChaseCameraTests
     }
 
     private static GliderPose Pose(float time) =>
-        new(new Vector3(0, 1, time * 100), Quaternion.Identity, Speed: 100, 0, 0, 0, 0);
+        new()
+        {
+            Position = new Vector3(0, 1, time * 100),
+            Rotation = Quaternion.Identity,
+            Travel = Vector3.UnitZ,
+            Speed = 100,
+        };
 }

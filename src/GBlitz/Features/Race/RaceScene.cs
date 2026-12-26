@@ -23,6 +23,7 @@ internal sealed class RaceScene : IDisposable
     private readonly Track _track;
     private readonly ISceneRenderer _renderer;
     private readonly GliderEffects _effects;
+    private readonly GroundClearance _clearance;
     private readonly GpuModel _landscape;
     private readonly GpuModel _glider;
     private readonly GpuModel _flame;
@@ -47,6 +48,7 @@ internal sealed class RaceScene : IDisposable
         _renderer = renderer;
         var glider = loader.Load(GliderModel);
         _effects = new GliderEffects(glider.Sockets);
+        _clearance = new GroundClearance(glider);
         _glider = uploader.Upload(glider);
         _landscape = uploader.Upload(new TrackModel(track).Build());
         _flame = uploader.Upload(GliderEffects.Cone(JetColor));
@@ -83,9 +85,9 @@ internal sealed class RaceScene : IDisposable
     )
     {
         var pose = session.Pose;
-        _transforms[1] = pose.Transform;
+        _transforms[1] = _clearance.Place(pose);
         _transforms[2] = session.Race.Glider.IsAirborne ? LandingMarker(pose.Position) : default;
-        _effects.Write(pose, _transforms.AsSpan(3));
+        _effects.Write(_transforms[1], pose.PadCharge, _transforms.AsSpan(3));
         _renderer.Draw(
             frame,
             new Scene

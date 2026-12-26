@@ -11,28 +11,29 @@ internal sealed class GliderEffects
     private const float JetLength = 2.6f;
     private const float PadRadius = 0.36f;
     private const float ChargeLength = 0.5f;
-    private const float HoverLength = 2.2f;
+    private const float BoostLength = 2.2f;
     private const float Response = 12;
 
     private readonly Matrix4x4[] _jets;
-    private readonly Matrix4x4[] _pads;
+    private readonly Pad[] _pads;
     private float _thrust;
-    private float _hover;
+    private float _left;
+    private float _right;
     private float _time;
 
     /// <summary>Finds the jets and pads.</summary>
     /// <param name="sockets">The glider's sockets; +Z is where the thrust goes.</param>
     public GliderEffects(IReadOnlyDictionary<string, Matrix4x4> sockets)
     {
-        _jets = Named("Jet_");
-        _pads = Named("Pad_");
+        _jets = [.. Named("Jet_").Select(socket => socket.Value)];
+        _pads = [.. Named("Pad_").Select(socket => new Pad(socket.Value, SideOf(socket.Value)))];
 
-        Matrix4x4[] Named(string prefix) =>
-            [
-                .. sockets
-                    .Where(socket => socket.Key.StartsWith(prefix, StringComparison.Ordinal))
-                    .Select(socket => socket.Value),
-            ];
+        IEnumerable<KeyValuePair<string, Matrix4x4>> Named(string prefix) =>
+            sockets.Where(socket => socket.Key.StartsWith(prefix, StringComparison.Ordinal));
+
+        // +X is the pilot's left; pads in the middle belong to both sides
+        static int SideOf(in Matrix4x4 socket) =>
+            MathF.Abs(socket.M41) < 0.1f ? 0 : -MathF.Sign(socket.M41);
     }
 
     /// <summary>Number of flames.</summary>
@@ -100,16 +101,17 @@ internal sealed class GliderEffects
     {
         var share = 1 - MathF.Exp(-Response * seconds);
         _thrust = float.Lerp(_thrust, throttle, share);
-        _hover = float.Lerp(_hover, pose.Hover, share);
+        _left = float.Lerp(_left, pose.LeftBoost, share);
+        _right = float.Lerp(_right, pose.RightBoost, share);
         _time += seconds;
     }
 
     /// <summary>Places the lights: first the jets, then the pads.</summary>
-    /// <param name="pose">The glider.</param>
+    /// <param name="glider">The glider's model-to-world matrix.</param>
+    /// <param name="padCharge">Charge of the pads, 0 to 1.</param>
     /// <param name="transforms">Room for all of them.</param>
-    public void Write(in GliderPose pose, Span<Matrix4x4> transforms)
+    public void Write(in Matrix4x4 glider, float padCharge, Span<Matrix4x4> transforms)
     {
-        var glider = pose.Transform;
         for (var i = 0; i < _jets.Length; i++)
         {
             var flicker =
@@ -118,14 +120,20 @@ internal sealed class GliderEffects
             transforms[i] = Matrix4x4.CreateScale(JetRadius, JetRadius, length) * _jets[i] * glider;
         }
 
-        var padLength = ChargeLength * pose.PadCharge + HoverLength * _hover;
         for (var i = 0; i < _pads.Length; i++)
         {
+            var boost = _pads[i].Side switch
+            {
+                < 0 => _left,
+                > 0 => _right,
+                _ => MathF.Min(_left, _right),
+            };
+            var length = ChargeLength * padCharge + BoostLength * boost;
             var pulse = 1 + 0.12f * MathF.Sin(_time * 55 + i * 1.3f);
             // a scale of 0 makes them disappear
-            var radius = padLength > 0.01f ? PadRadius : 0;
+            var radius = length > 0.02f ? PadRadius : 0;
             transforms[_jets.Length + i] =
-                Matrix4x4.CreateScale(radius, radius, padLength * pulse) * _pads[i] * glider;
+                Matrix4x4.CreateScale(radius, radius, length * pulse) * _pads[i].Socket * glider;
         }
     }
 
@@ -143,4 +151,8 @@ internal sealed class GliderEffects
             ],
             new Dictionary<string, Matrix4x4>()
         );
+
+    /// <param name="Socket">Where it is.</param>
+    /// <param name="Side">-1 is left, 1 is right, 0 is in the middle.</param>
+    private readonly record struct Pad(Matrix4x4 Socket, int Side);
 }

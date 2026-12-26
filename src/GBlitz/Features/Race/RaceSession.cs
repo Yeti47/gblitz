@@ -1,3 +1,4 @@
+using System.Numerics;
 using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Races;
 using GBlitz.Simulation.Tracks;
@@ -16,10 +17,12 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
 {
     // After a long pause, continue where we were instead of catching up. Also when a computer is too slow.
     private const double MaxFrameSeconds = 0.1;
+    private const float LandingResponse = 9; // per second
 
     private readonly Autopilot _autopilot = new(track, tuning);
     private GliderPose _previous;
     private GliderPose _current;
+    private Quaternion _landing = Quaternion.Identity;
     private double _pending;
     private bool _isStarted;
 
@@ -38,6 +41,7 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
     {
         Race = new TimeTrial(track, tuning, laps);
         _isStarted = false;
+        _landing = Quaternion.Identity;
         _pending = 0;
     }
 
@@ -62,14 +66,38 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
             }
 
             var falls = Race.Glider.Falls;
+            var wasAirborne = Race.Glider.IsAirborne;
             Race.Step(input);
             Throttle = Race.Phase == RacePhase.Finished ? 0 : input.Throttle;
             _previous = _current;
-            _current = GliderPose.Of(Race.Glider);
+            _current = Settle(GliderPose.Of(Race.Glider), wasAirborne);
             if (Race.Glider.Falls != falls)
             {
+                _landing = Quaternion.Identity;
+                _current = GliderPose.Of(Race.Glider);
                 _previous = _current; // put back on the track: don't glide there
             }
         }
+    }
+
+    /// <summary>
+    /// The physics line a glider up with the track the moment it lands. Shows it as a quick, smooth movement instead.
+    /// </summary>
+    private GliderPose Settle(in GliderPose pose, bool wasAirborne)
+    {
+        if (Race.Glider.IsAirborne)
+        {
+            _landing = Quaternion.Identity;
+            return pose;
+        }
+
+        if (wasAirborne)
+        {
+            _landing = _current.Rotation * Quaternion.Inverse(pose.Rotation);
+        }
+
+        var share = 1 - MathF.Exp(-LandingResponse * TimeTrial.StepSeconds);
+        _landing = Quaternion.Slerp(_landing, Quaternion.Identity, share);
+        return pose with { Rotation = _landing * pose.Rotation };
     }
 }

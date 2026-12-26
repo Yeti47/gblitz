@@ -8,6 +8,9 @@ internal sealed class ChaseCamera
 {
     private const float FullSpeed = 160;
     private const float TurnResponse = 7; // per second, like the ones below
+
+    // Looking partly where the glider goes, not only where it points, shows the nose turning into a slide.
+    private const float TravelShare = 0.55f;
     private const float RollResponse = 5;
     private const float ClimbResponse = 5;
     private const float MaxClimbLag = 2.5f;
@@ -50,7 +53,8 @@ internal sealed class ChaseCamera
     {
         var isCut = Vector3.Distance(_position, pose.Position) > CutDistance;
         _position = pose.Position;
-        _forward = Vector3.Normalize(Vector3.Lerp(_forward, pose.Forward, Share(TurnResponse)));
+        var heading = Vector3.Lerp(pose.Forward, pose.Travel, TravelShare);
+        _forward = Vector3.Normalize(Vector3.Lerp(_forward, heading, Share(TurnResponse)));
         _up = Vector3.Normalize(Vector3.Lerp(_up, pose.Up, Share(RollResponse)));
         _altitude = float.Lerp(_altitude, _position.Y, Share(ClimbResponse));
         _altitude = Math.Clamp(_altitude, _position.Y - MaxClimbLag, _position.Y + MaxClimbLag);
