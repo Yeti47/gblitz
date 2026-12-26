@@ -11,6 +11,8 @@ namespace GBlitz.CrossCutting.Platform;
 /// <param name="RightTrigger">The right shoulder trigger is held.</param>
 /// <param name="Pitch">-1 pushes the nose down, 1 pulls it up.</param>
 /// <param name="Turbo">The turbo button is held.</param>
+/// <param name="CameraStep">-1 to move the camera closer, 1 to move it away, 0 to leave it.</param>
+/// <param name="CycleCamera">The key for the next camera setting was pressed.</param>
 /// <param name="Restart">Restart was pressed.</param>
 /// <param name="ToggleMusic">The music key was pressed.</param>
 /// <param name="Quit">The window was closed or Escape was pressed.</param>
@@ -22,6 +24,8 @@ public readonly record struct PilotInput(
     bool RightTrigger,
     float Pitch,
     bool Turbo,
+    int CameraStep,
+    bool CycleCamera,
     bool Restart,
     bool ToggleMusic,
     bool Quit
@@ -48,7 +52,12 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
     private const float PitchDeadZone = 0.35f; // steering hard also moves the stick a little up or down
     private const float TriggerThreshold = 0.35f;
 
+    // Lower than the threshold above, or a trembling finger would count as pressing twice.
+    private const float TriggerRelease = 0.22f;
+
     private SDL_Gamepad* _gamepad;
+    private bool _isLeftPulled;
+    private bool _isRightPulled;
 
     /// <summary>Starts reading.</summary>
     /// <param name="graphics">SDL has to be running before its events can be read.</param>
@@ -63,6 +72,8 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
     {
         var restart = false;
         var toggleMusic = false;
+        var cameraStep = 0;
+        var cycleCamera = false;
         var quit = false;
         SDL_Event e;
         while (SDL_PollEvent(&e))
@@ -76,9 +87,16 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
                     quit |= e.key.key == SDL_Keycode.SDLK_ESCAPE;
                     restart |= e.key.key == SDL_Keycode.SDLK_R;
                     toggleMusic |= e.key.key == SDL_Keycode.SDLK_M;
+                    cycleCamera |= e.key.key == SDL_Keycode.SDLK_C;
                     break;
                 case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN:
                     restart |= e.gbutton.Button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK;
+                    cameraStep += e.gbutton.Button switch
+                    {
+                        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => -1,
+                        SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => 1,
+                        _ => 0,
+                    };
                     break;
                 // also sent at startup, for gamepads that were already connected
                 case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED when _gamepad is null:
@@ -112,8 +130,13 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
             brake += IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST) ? 1 : 0;
             turbo |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST);
             turbo |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH);
-            left |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TriggerThreshold;
-            right |= Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TriggerThreshold;
+            _isLeftPulled = IsPulled(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER, _isLeftPulled);
+            _isRightPulled = IsPulled(
+                SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER,
+                _isRightPulled
+            );
+            left |= _isLeftPulled;
+            right |= _isRightPulled;
             left |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
             right |= IsDown(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
         }
@@ -126,6 +149,8 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
             right,
             pitch,
             turbo,
+            cameraStep,
+            cycleCamera,
             restart,
             toggleMusic,
             quit
@@ -150,6 +175,9 @@ public sealed unsafe class SdlPilotInputReader : IPilotInputReader, IDisposable
 
     private float Axis(SDL_GamepadAxis axis) =>
         SDL_GetGamepadAxis(_gamepad, axis) / (float)short.MaxValue;
+
+    private bool IsPulled(SDL_GamepadAxis trigger, bool wasPulled) =>
+        Axis(trigger) > (wasPulled ? TriggerRelease : TriggerThreshold);
 
     /// <summary>Removes the dead zone. Squaring gives fine control around the middle.</summary>
     private static float Stick(float value, float deadZone)

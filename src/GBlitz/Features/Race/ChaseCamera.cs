@@ -3,6 +3,19 @@ using GBlitz.CrossCutting.Rendering;
 
 namespace GBlitz.Features.Race;
 
+/// <summary>How far the camera is from the glider.</summary>
+internal enum CameraSetting
+{
+    /// <summary>Right behind it.</summary>
+    Close,
+
+    /// <summary>The default.</summary>
+    Normal,
+
+    /// <summary>With an overview of the track.</summary>
+    Far,
+}
+
 /// <summary>
 /// Follows the glider from behind, and makes forces visible: it falls back when the glider accelerates, closes in
 /// when it brakes, is pushed outwards in bends, and shakes with speed and collisions.
@@ -24,13 +37,19 @@ internal sealed class ChaseCamera
     // Looking partly where the glider goes, not only where it points, shows the nose turning into a slide.
     private const float TravelShare = 0.55f;
 
-    private const float Distance = 6.9f;
+    // behind and above the glider, by setting
+    private static readonly Vector2[] Offsets =
+    [
+        new(6.2f, 2.5f),
+        new(8.6f, 3.25f),
+        new(12.8f, 4.6f),
+    ];
+    private const float SettingResponse = 7;
     private const float ExtraDistance = 1; // at full speed
     private const float LookAhead = 16;
 
     // closer to the ground at speed, where it rushes by faster
-    private const float Height = 2.7f;
-    private const float FullSpeedHeight = 2.15f;
+    private const float FullSpeedHeight = 0.8f; // relative to standing still
     private const float MinFieldOfView = 58 * MathF.PI / 180;
     private const float MaxFieldOfView = 84 * MathF.PI / 180;
 
@@ -43,6 +62,9 @@ internal sealed class ChaseCamera
     private const float RollPerSway = 0.32f;
     private const float ShiftPerSway = 1.7f;
 
+    // A dash leaves the camera behind for a moment, so it is the glider that visibly moves.
+    private const float DashCatchUp = 6; // per second
+
     private const float SpeedShake = 0.02f; // metres, at full speed
     private const float HitShake = 0.5f;
     private const float HitFade = 1.7f; // per second
@@ -50,6 +72,8 @@ internal sealed class ChaseCamera
     private Vector3 _position;
     private Vector3 _forward = Vector3.UnitZ;
     private Vector3 _up = Vector3.UnitY;
+    private Vector2 _offset = Offsets[(int)CameraSetting.Normal];
+    private float _dashLag;
     private float _altitude;
     private float _speedShare;
     private float _usualSpeed;
@@ -61,15 +85,18 @@ internal sealed class ChaseCamera
     /// <summary>The last update moved it to a completely different place.</summary>
     public bool WasCut { get; private set; }
 
+    /// <summary>How far away it is.</summary>
+    public CameraSetting Setting { get; private set; } = CameraSetting.Normal;
+
     /// <summary>The current viewpoint.</summary>
     public Camera Camera
     {
         get
         {
             var right = Vector3.Cross(_forward, _up);
-            var anchor = _position with { Y = _altitude };
-            var distance = Distance + ExtraDistance * _speedShare + DistancePerSurge * _surge;
-            var height = float.Lerp(Height, FullSpeedHeight, _speedShare);
+            var anchor = _position with { Y = _altitude } - right * _dashLag;
+            var distance = _offset.X + ExtraDistance * _speedShare + DistancePerSurge * _surge;
+            var height = _offset.Y * float.Lerp(1, FullSpeedHeight, _speedShare);
 
             // Shaking the target more than the position turns the view, which is what being thrown around feels like.
             var shake =
@@ -89,6 +116,14 @@ internal sealed class ChaseCamera
             };
         }
     }
+
+    /// <summary>Changes the setting. Stays where it is at either end.</summary>
+    /// <param name="step">-1 for closer, 1 for farther away.</param>
+    public void Move(int step) =>
+        Setting = (CameraSetting)Math.Clamp((int)Setting + step, 0, Offsets.Length - 1);
+
+    /// <summary>Changes to the next setting, and from the last one back to the first.</summary>
+    public void Cycle() => Setting = (CameraSetting)(((int)Setting + 1) % Offsets.Length);
 
     /// <summary>Shakes the view.</summary>
     /// <param name="strength">0 to 1.</param>
@@ -112,6 +147,8 @@ internal sealed class ChaseCamera
             Share(3)
         );
         _sway = float.Lerp(_sway, pose.Lean, Share(SwayResponse));
+        _offset = Vector2.Lerp(_offset, Offsets[(int)Setting], Share(SettingResponse));
+        _dashLag = (_dashLag + pose.SideSpeed * seconds) * (1 - Share(DashCatchUp));
 
         _usualSpeed = float.Lerp(_usualSpeed, pose.Speed, Share(SurgeResponse));
         // smoothed once more, so that a collision's sudden loss of speed doesn't make the view jump

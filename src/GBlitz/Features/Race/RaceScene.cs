@@ -137,7 +137,8 @@ internal sealed class RaceScene : IDisposable
         var pose = session.Pose;
         _transforms[1] = _clearance.Place(pose);
         _transforms[2] = session.Race.Glider.IsAirborne ? LandingMarker(pose.Position) : default;
-        _effects.Write(_transforms[1], pose.PadCharge, _transforms.AsSpan(3));
+        var cameraDistance = Vector3.Distance(view.Camera.Position, pose.Position);
+        _effects.Write(_transforms[1], pose.PadCharge, cameraDistance, _transforms.AsSpan(3));
         _ice.Write(view.Camera.Position, pose.Travel, pose.Speed, _transforms.AsSpan(_firstIce));
         _sparks.Write(session.Race.Glider.Velocity, _transforms.AsSpan(_firstSpark));
         _explosion.Write(

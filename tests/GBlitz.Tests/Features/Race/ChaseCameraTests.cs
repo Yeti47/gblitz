@@ -73,6 +73,55 @@ public sealed class ChaseCameraTests
     }
 
     [Fact]
+    public void Settings_ChangeTheDistance_AndStopAtBothEnds()
+    {
+        var camera = new ChaseCamera();
+        camera.Move(-1);
+        camera.Move(-1);
+        Assert.Equal(CameraSetting.Close, camera.Setting);
+        var close = Behind(camera);
+
+        camera.Move(1);
+        var normal = Behind(camera);
+
+        camera.Move(1);
+        camera.Move(1);
+        Assert.Equal(CameraSetting.Far, camera.Setting);
+        var far = Behind(camera);
+
+        Assert.True(close + 1.5f < normal && normal + 2.5f < far, $"{close}, {normal}, {far}");
+        camera.Cycle();
+        Assert.Equal(CameraSetting.Close, camera.Setting);
+
+        static float Behind(ChaseCamera camera)
+        {
+            Follow(camera, framesPerSecond: 60, seconds: 2);
+            return 200 - camera.Camera.Position.Z; // where Pose is after 2 seconds
+        }
+    }
+
+    [Fact]
+    public void Dash_LeavesTheCameraBehind_ForAMoment()
+    {
+        var camera = new ChaseCamera();
+        Follow(camera, framesPerSecond: 60, seconds: 1);
+        for (var i = 1; i <= 12; i++)
+        {
+            camera.Update(Pose(1 + i / 60f) with { SideSpeed = 25 }, 1 / 60f);
+        }
+
+        // the pose itself stays in the middle, so all of this is lag; left is +X
+        Assert.InRange(camera.Camera.Position.X, 1.5f, 4.5f);
+
+        for (var i = 13; i <= 100; i++)
+        {
+            camera.Update(Pose(1 + i / 60f), 1 / 60f);
+        }
+
+        Assert.InRange(camera.Camera.Position.X, -0.1f, 0.1f);
+    }
+
+    [Fact]
     public void Hit_ShakesTheView_AndFades()
     {
         var camera = new ChaseCamera();

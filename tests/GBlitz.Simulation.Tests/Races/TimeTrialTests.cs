@@ -37,6 +37,7 @@ public sealed class TimeTrialTests
         Assert.True(race.Glider.Falls == 0, log);
         Assert.True(race.Glider.ImpactCount == 9, log); // three landings per lap, and nothing else
         Assert.Equal(1, race.Glider.Hull.Health);
+        Assert.Equal(0, race.Glider.SideThrust.Uses);
         Assert.InRange(race.BestLap!.Value.TotalSeconds, 25, 60);
         Assert.Equal(race.Time, race.LapTimes.Aggregate(TimeSpan.Zero, (sum, lap) => sum + lap));
         TestContext.Current.TestOutputHelper?.WriteLine(log);

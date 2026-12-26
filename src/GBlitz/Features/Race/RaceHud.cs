@@ -49,6 +49,19 @@ internal sealed class RaceHud(HudCanvas canvas)
         DrawMessage(session.Race, hasGamepad);
     }
 
+    /// <summary>Adds the name of the camera setting, for when it has just been changed.</summary>
+    /// <param name="setting">The setting.</param>
+    public void DrawCameraSetting(CameraSetting setting)
+    {
+        var text = setting switch
+        {
+            CameraSetting.Close => "CAMERA: CLOSE",
+            CameraSetting.Far => "CAMERA: FAR",
+            _ => "CAMERA: NORMAL",
+        };
+        canvas.Text(text, canvas.Width / 2, 1020, 34, White, HudAlign.Center);
+    }
+
     private void DrawTimes(TimeTrial race)
     {
         Span<char> text = stackalloc char[32];
@@ -188,17 +201,20 @@ internal sealed class RaceHud(HudCanvas canvas)
             && race.Time.TotalSeconds < HintSeconds
         )
         {
-            var (jump, fly) = hasGamepad
+            var (jump, fly, dash) = hasGamepad
                 ? (
                     "HOLD BOTH TRIGGERS TO CHARGE, RELEASE TO JUMP",
-                    "IN THE AIR: BOTH TRIGGERS HOVER, STICK MOVES THE NOSE"
+                    "IN THE AIR: BOTH TRIGGERS HOVER, STICK MOVES THE NOSE",
+                    "TAP ONE TRIGGER TWICE: SIDE THRUST"
                 )
                 : (
                     "HOLD SPACE TO CHARGE, RELEASE TO JUMP",
-                    "IN THE AIR: SPACE HOVERS, SHIFT NOSE DOWN, S NOSE UP"
+                    "IN THE AIR: SPACE HOVERS, SHIFT NOSE DOWN, S NOSE UP",
+                    "TAP Q OR E TWICE: SIDE THRUST"
                 );
             canvas.Text(jump, center, 170, 30, White, HudAlign.Center);
             canvas.Text(fly, center, 212, 30, White, HudAlign.Center);
+            canvas.Text(dash, center, 254, 30, White, HudAlign.Center);
         }
     }
 

@@ -49,6 +49,31 @@ public sealed class GliderPoseTests
         Assert.True(right.Lean > 0 && right.LeftBoost > 0.5f && right.RightBoost == 0, $"{right}");
     }
 
+    [Fact]
+    public void Dash_FlashesTheOppositeWingsBoosters_AndKeepsTheDirectionOfTravel()
+    {
+        const float step = 1 / 120f;
+        var glider = new Glider(new Track(FrostlineRing.Layout), new GliderTuning());
+        for (var i = 0; i < 200; i++)
+        {
+            glider.Step(new GliderInput(Throttle: 1), step);
+        }
+
+        foreach (var isPressed in (bool[])[true, false, true])
+        {
+            for (var i = 0; i < 6; i++)
+            {
+                glider.Step(new GliderInput(Throttle: 1, LeftTrigger: isPressed), step);
+            }
+        }
+
+        var pose = GliderPose.Of(glider);
+
+        Assert.True(pose.RightBoost > 1 && pose.LeftBoost == 0, $"{pose}");
+        Assert.True(pose.Lean < 0 && pose.SideSpeed < -10, $"{pose}");
+        Assert.True(Vector3.Dot(pose.Travel, pose.Forward) > 0.99f);
+    }
+
     private static GliderPose SlideInTheAir(GliderInput input)
     {
         const float step = 1 / 120f;

@@ -130,4 +130,13 @@ public sealed record GliderTuning
 
     /// <summary>Share of the full health that one burst costs.</summary>
     public float TurboCost { get; init; } = 0.12f;
+
+    /// <summary>How far a side thrust moves the glider, in metres.</summary>
+    public float SideThrustDistance { get; init; } = 3.2f;
+
+    /// <summary>How long that takes.</summary>
+    public float SideThrustTime { get; init; } = 0.35f;
+
+    /// <summary>Shortest time between the end of one side thrust and the next.</summary>
+    public float SideThrustPause { get; init; } = 0.35f;
 }

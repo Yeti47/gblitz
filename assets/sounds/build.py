@@ -139,3 +139,8 @@ roar = noise(1.7, band(55, 900, 1.3)) + 0.55 * noise(1.7, band(900, 7000, 1)) * 
 howl = sum(sweep(t, 150 * n, 330 * n, 3.5) / n for n in (1, 2, 3, 5))
 kick = 2.2 * sweep(t, 170, 38, 13) * np.exp(-8 * t)
 shot("turbo", np.tanh(0.8 * (roar + 0.55 * howl) * envelope + kick), 0.9)
+
+# Side thrust: a short, hard burst of the boosters, rushing past.
+t = times(0.45)
+whoosh = noise(0.45, band(260, 5200, 1)) * (1 - np.exp(-220 * t)) * np.exp(-9 * t)
+shot("side_thrust", np.tanh(1.1 * whoosh + 1.3 * sweep(t, 420, 85, 11) * np.exp(-10 * t)), 0.85)

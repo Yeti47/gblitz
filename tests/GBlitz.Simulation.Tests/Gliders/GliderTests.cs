@@ -236,6 +236,50 @@ public sealed class GliderTests
         Assert.InRange(glider.Speed, before - 5, before + 10);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SideThrust_MovesTheGliderAside_WithoutChangingItsSpeedOrCourse(bool isFlying)
+    {
+        var (_, glider) = Create(Plain);
+        Run(glider, new GliderInput(Throttle: 1), 3);
+        if (isFlying)
+        {
+            Run(glider, Pads with { Throttle = 1 }, Tuning.ChargeTime);
+            Run(glider, new GliderInput(Throttle: 1), 0.1f);
+            Assert.True(glider.IsAirborne);
+        }
+
+        var reference = glider.Speed;
+        var lateral = -glider.Position.X; // the straight runs along +Z, so right is -X
+        DoubleTapRight(glider);
+        Run(glider, new GliderInput(Throttle: 1), Tuning.SideThrustTime);
+
+        Assert.Equal(1, glider.SideThrust.Uses);
+        // the taps themselves also slide a little
+        var way = -glider.Position.X - lateral;
+        Assert.InRange(way, Tuning.SideThrustDistance * 0.9f, Tuning.SideThrustDistance + 2);
+        Assert.InRange(glider.Speed, reference - 3, reference + 20);
+        Assert.Equal(Vector3.Zero, glider.SideVelocity);
+        Assert.Equal(1, glider.Hull.Health);
+        Assert.True(glider.Forward.Z > 0.999f);
+    }
+
+    [Fact]
+    public void SideThrust_IntoARail_IsACollision_AndEndsThere()
+    {
+        var track = new Track(Plain);
+        var glider = new Glider(track, Tuning, distance: 100, lateral: 9);
+        Run(glider, new GliderInput(Throttle: 1), 1);
+
+        DoubleTapRight(glider);
+        Run(glider, new GliderInput(Throttle: 1), 0.1f);
+
+        Assert.False(glider.SideThrust.IsActive);
+        Assert.Equal(ImpactKind.Rail, glider.LastImpact.Kind);
+        Assert.InRange(glider.Hull.Health, 0.8f, 0.99f);
+    }
+
     [Fact]
     public void Obstacle_StopsAGliderOnTheGround_ButNotOneInTheAir()
     {
@@ -477,6 +521,14 @@ public sealed class GliderTests
     {
         var track = new Track(layout);
         return (track, new Glider(track, Tuning));
+    }
+
+    private static void DoubleTapRight(Glider glider)
+    {
+        var press = new GliderInput(Throttle: 1, RightTrigger: true);
+        Run(glider, press, 0.05f);
+        Run(glider, new GliderInput(Throttle: 1), 0.05f);
+        Run(glider, press, 0.05f);
     }
 
     private static void Run(Glider glider, GliderInput input, float seconds)

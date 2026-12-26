@@ -81,5 +81,15 @@ internal sealed class RaceGame(
         {
             audio.ToggleMusic();
         }
+
+        if (user.CameraStep != 0)
+        {
+            view.MoveCamera(user.CameraStep);
+        }
+
+        if (user.CycleCamera)
+        {
+            view.CycleCamera();
+        }
     }
 }

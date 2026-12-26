@@ -35,6 +35,7 @@ internal sealed class RaceAudio
     private readonly int _explosion;
     private readonly int _alarm;
     private readonly int _turbo;
+    private readonly int _sideThrust;
 
     private ImpactWatcher _impacts;
     private Levels _levels;
@@ -43,6 +44,7 @@ internal sealed class RaceAudio
     private bool _wasAirborne;
     private bool _wasDestroyed;
     private int _turboUses;
+    private int _dashes;
     private int _scrapedSide;
 
     /// <summary>Loads the sounds.</summary>
@@ -67,6 +69,7 @@ internal sealed class RaceAudio
         _explosion = sounds.AddEffect("sounds/explosion.wav");
         _alarm = sounds.AddEffect("sounds/alarm.wav");
         _turbo = sounds.AddEffect("sounds/turbo.wav");
+        _sideThrust = sounds.AddEffect("sounds/side_thrust.wav");
     }
 
     /// <summary>Starts the music.</summary>
@@ -99,8 +102,8 @@ internal sealed class RaceAudio
             Power: hull.IsDestroyed ? 0 : 1,
             Speed: Math.Clamp(pose.Speed / FullSpeed, 0, 1.3f),
             Throttle: session.Throttle,
-            Left: pose.LeftBoost,
-            Right: pose.RightBoost,
+            Left: MathF.Min(1, pose.LeftBoost),
+            Right: MathF.Min(1, pose.RightBoost),
             Charge: pose.PadCharge,
             Scrape: glider.Scraping != 0 ? Math.Clamp(pose.Speed / 60, 0, 1) : 0,
             Air: glider.IsAirborne ? 1 : 0,
@@ -120,6 +123,13 @@ internal sealed class RaceAudio
         }
 
         _turboUses = glider.Turbo.Uses;
+        if (glider.SideThrust.Uses > _dashes)
+        {
+            // from the wing whose boosters fire
+            _sounds.Play(_sideThrust, 0.55f, Vary(0.07f), -glider.SideThrust.Direction * SidePan);
+        }
+
+        _dashes = glider.SideThrust.Uses;
         _wasAirborne = glider.IsAirborne;
         _sinceImpact += seconds;
         if (_impacts.TryGetNew(glider, out var impact) && _sinceImpact > MinImpactInterval)

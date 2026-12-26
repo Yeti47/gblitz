@@ -32,6 +32,8 @@ commit for secrets.
 | **Nose down, in the air:** faster, lands sooner | Shift | Stick forward |
 | **Nose up, in the air:** slower, turns tighter | S or arrow down | Stick back, or B |
 | **Turbo, from lap 2:** a short boost for some health | F | X or Y |
+| **Side thrust:** a quick dash to one side | Tap Q or E twice | Tap a trigger twice |
+| Camera closer, farther away | C (next setting) | D-pad up, down |
 | Start over | R | Back |
 | Music on/off | M | |
 | Quit | Escape | |

@@ -52,6 +52,7 @@ public sealed class Glider
         HoverEnergy = 1;
         Hull = new Hull(tuning.Durability);
         Turbo = new Turbo(tuning);
+        SideThrust = new SideThrust(tuning);
         PlaceOnTrack(track.Wrap(distance), lateral, speed: 0);
     }
 
@@ -108,6 +109,15 @@ public sealed class Glider
     /// <summary>Its turbo.</summary>
     public Turbo Turbo { get; }
 
+    /// <summary>Its side thrust.</summary>
+    public SideThrust SideThrust { get; }
+
+    /// <summary>
+    /// The part of <see cref="Velocity"/> that comes from the side thrust. Kept apart from the rest, so that a dash moves
+    /// the glider aside without changing its speed or its course.
+    /// </summary>
+    public Vector3 SideVelocity { get; private set; }
+
     /// <summary>How many times it hit something. When this changes, there is a new <see cref="LastImpact"/>.</summary>
     public int ImpactCount { get; private set; }
 
@@ -133,6 +143,8 @@ public sealed class Glider
         }
 
         Turbo.Update(input.Turbo, Hull, seconds);
+        SideThrust.Update(input, seconds);
+        Velocity -= SideVelocity; // added again below, in the glider's new direction
 
         if (IsAirborne)
         {
@@ -161,6 +173,7 @@ public sealed class Glider
         Slide = 0;
         _yawRate = 0;
         Turbo.Stop();
+        EndSideThrust();
         Velocity *= MathF.Exp(-WreckDrag * seconds);
         Position += Velocity * seconds;
     }
@@ -195,7 +208,8 @@ public sealed class Glider
             liftSpeed += (spring - damping) * seconds;
         }
 
-        Velocity = travel + Up * liftSpeed;
+        SideVelocity = Right * SideThrust.Speed;
+        Velocity = travel + Up * liftSpeed + SideVelocity;
         Position += Velocity * seconds;
         here = _track.Locate(Position, Distance);
         Distance = here.Distance;
@@ -252,7 +266,8 @@ public sealed class Glider
             * seconds;
         travel += level * change;
 
-        Velocity = travel + Vector3.UnitY * Fall(pull, dive, seconds);
+        SideVelocity = Vector3.Cross(level, Vector3.UnitY) * SideThrust.Speed;
+        Velocity = travel + Vector3.UnitY * Fall(pull, dive, seconds) + SideVelocity;
         var before = Position;
         Position += Velocity * seconds;
         CollideWithGapEdges(before);
@@ -441,6 +456,7 @@ public sealed class Glider
                     HalfLength
                 );
                 Velocity -= edge.Forward * (Vector3.Dot(Velocity, edge.Forward) * (1 + EdgeBounce));
+                EndSideThrust();
             }
         }
     }
@@ -456,6 +472,7 @@ public sealed class Glider
 
         Report(ImpactKind.Rail, impact, -outward, HalfWidth);
         Velocity -= outward * impact * (1 + Bounce);
+        EndSideThrust();
         Velocity -= Forward * MathF.Min(impact * ImpactLoss, MathF.Max(0, Speed) * 0.5f);
 
         // turn the nose along the rail, so holding the throttle leads out of the collision
@@ -490,7 +507,15 @@ public sealed class Glider
         {
             Report(ImpactKind.Obstacle, impact, away, HalfWidth);
             Velocity += away * impact * (1 + Bounce);
+            EndSideThrust();
         }
+    }
+
+    /// <summary>After a collision, its speed has become part of the bounce.</summary>
+    private void EndSideThrust()
+    {
+        SideThrust.Stop();
+        SideVelocity = Vector3.Zero;
     }
 
     private void Report(
@@ -547,6 +572,7 @@ public sealed class Glider
         _yawRate = 0;
         _pitch = 0;
         Turbo.Stop();
+        EndSideThrust();
         _safeDistance = distance;
         _safeAltitude = Position.Y;
     }

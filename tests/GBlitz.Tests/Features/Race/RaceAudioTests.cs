@@ -93,6 +93,17 @@ public sealed class RaceAudioTests
     }
 
     [Fact]
+    public void SideThrust_IsHeardFromTheOppositeWing()
+    {
+        Play(new GliderInput(LeftTrigger: true), 0.05f);
+        Play(default, 0.05f);
+        Play(new GliderInput(LeftTrigger: true), 0.5f);
+
+        Assert.Equal(["side_thrust"], _sounds.Played);
+        Assert.True(_sounds.LastPan > 0.3f);
+    }
+
+    [Fact]
     public void Pause_SilencesEverything()
     {
         Play(new GliderInput(Throttle: 1), 2);

@@ -10,9 +10,13 @@ internal sealed class GliderEffects
     private const float JetLength = 2.6f;
     private const float TurboRadius = 0.4f;
     private const float TurboLength = 6.5f;
+    private const float CameraClearance = 4.2f; // from the glider's centre to its jets, and some space in front of the lens
     private const float PadRadius = 0.36f;
     private const float ChargeLength = 0.5f;
     private const float BoostLength = 2.2f;
+
+    // per second; lights up at once and fades more slowly
+    private const float Ignition = 45;
     private const float Response = 12;
 
     private readonly Matrix4x4[] _jets;
@@ -54,20 +58,27 @@ internal sealed class GliderEffects
     /// <param name="seconds">Time since the last update.</param>
     public void Update(in GliderPose pose, float throttle, bool isTurbo, float seconds)
     {
-        var share = 1 - MathF.Exp(-Response * seconds);
-        _thrust = float.Lerp(_thrust, throttle, share);
-        _turbo = float.Lerp(_turbo, isTurbo ? 1 : 0, share);
-        _left = float.Lerp(_left, pose.LeftBoost, share);
-        _right = float.Lerp(_right, pose.RightBoost, share);
+        var (rise, fall) = (1 - MathF.Exp(-Ignition * seconds), 1 - MathF.Exp(-Response * seconds));
+        _thrust = float.Lerp(_thrust, throttle, fall);
+        _turbo = float.Lerp(_turbo, isTurbo ? 1 : 0, fall);
+        _left = float.Lerp(_left, pose.LeftBoost, pose.LeftBoost > _left ? rise : fall);
+        _right = float.Lerp(_right, pose.RightBoost, pose.RightBoost > _right ? rise : fall);
         _time += seconds;
     }
 
     /// <summary>Places the lights: first the jets, then the pads, then the turbo's flames.</summary>
     /// <param name="glider">The glider's model-to-world matrix.</param>
     /// <param name="padCharge">Charge of the pads, 0 to 1.</param>
+    /// <param name="cameraDistance">Distance to the camera. The turbo's flames end before they reach it.</param>
     /// <param name="transforms">Room for all of them.</param>
-    public void Write(in Matrix4x4 glider, float padCharge, Span<Matrix4x4> transforms)
+    public void Write(
+        in Matrix4x4 glider,
+        float padCharge,
+        float cameraDistance,
+        Span<Matrix4x4> transforms
+    )
     {
+        var turboLength = Math.Clamp(cameraDistance - CameraClearance, 0, TurboLength);
         for (var i = 0; i < _jets.Length; i++)
         {
             var flicker =
@@ -77,7 +88,7 @@ internal sealed class GliderEffects
 
             var radius = _turbo > 0.02f ? TurboRadius * MathF.Sqrt(_turbo) : 0;
             transforms[_jets.Length + _pads.Length + i] =
-                Matrix4x4.CreateScale(radius, radius, TurboLength * _turbo * flicker)
+                Matrix4x4.CreateScale(radius, radius, turboLength * _turbo * flicker)
                 * _jets[i]
                 * glider;
         }
