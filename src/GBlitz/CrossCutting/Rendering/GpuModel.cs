@@ -1,0 +1,64 @@
+using System.Numerics;
+using System.Runtime.InteropServices;
+using GBlitz.CrossCutting.Platform;
+using SDL;
+using static SDL.SDL3;
+
+namespace GBlitz.CrossCutting.Rendering;
+
+/// <summary>A model in GPU memory. Whoever uploads it disposes it.</summary>
+public sealed unsafe class GpuModel : IDisposable
+{
+    private readonly GraphicsContext _graphics;
+    private readonly GpuMesh[] _meshes;
+
+    internal GpuModel(GraphicsContext graphics, GpuMesh[] meshes, long textureBytes)
+    {
+        _graphics = graphics;
+        _meshes = meshes;
+        TextureBytes = textureBytes;
+    }
+
+    /// <summary>GPU memory taken by the textures, including mipmaps.</summary>
+    public long TextureBytes { get; }
+
+    /// <summary>Triangles in one copy.</summary>
+    public long Triangles => _meshes.Sum(mesh => mesh.IndexCount / 3L);
+
+    internal ReadOnlySpan<GpuMesh> Meshes => _meshes;
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        foreach (var mesh in _meshes)
+        {
+            SDL_ReleaseGPUBuffer(_graphics.Device, mesh.Vertices);
+            SDL_ReleaseGPUBuffer(_graphics.Device, mesh.Indices);
+            SDL_ReleaseGPUTexture(_graphics.Device, mesh.BaseColor);
+            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Normal);
+            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Orm);
+            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Emissive);
+        }
+    }
+}
+
+internal readonly unsafe struct GpuMesh
+{
+    public required SDL_GPUBuffer* Vertices { get; init; }
+    public required SDL_GPUBuffer* Indices { get; init; }
+    public required uint IndexCount { get; init; }
+    public required SDL_GPUTexture* BaseColor { get; init; }
+    public required SDL_GPUTexture* Normal { get; init; }
+    public required SDL_GPUTexture* Orm { get; init; }
+    public required SDL_GPUTexture* Emissive { get; init; }
+    public required MaterialUniforms Material { get; init; }
+    public required bool IsTransparent { get; init; }
+}
+
+/// <summary>Matches <c>Material</c> in mesh.frag.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal readonly record struct MaterialUniforms(
+    Vector4 BaseColor,
+    Vector4 Emissive,
+    Vector4 MetallicRoughness
+);

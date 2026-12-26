@@ -1,0 +1,18 @@
+<Project>
+  <!-- Exact versions only (AGENTS.md §3). -->
+  <ItemGroup Label="Game">
+    <!-- SDL3 bindings from the osu! team; includes the native SDL library for every desktop platform -->
+    <PackageVersion Include="ppy.SDL3-CS" Version="2026.1217.0" />
+    <PackageVersion Include="SharpGLTF.Core" Version="1.0.7" />
+    <PackageVersion Include="Microsoft.Extensions.Configuration.CommandLine" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="11.0.1" />
+    <PackageVersion
+      Include="Microsoft.Extensions.Options.ConfigurationExtensions"
+      Version="11.0.1"
+    />
+  </ItemGroup>
+  <ItemGroup Label="Tests">
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>
