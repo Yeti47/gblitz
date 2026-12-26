@@ -22,6 +22,9 @@ public sealed record TrackLayout
 
     /// <summary>Things in the way, to be avoided or jumped over.</summary>
     public IReadOnlyList<Obstacle> Obstacles { get; init; } = [];
+
+    /// <summary>Stretches that restore a glider's health.</summary>
+    public IReadOnlyList<RechargeStrip> RechargeStrips { get; init; } = [];
 }
 
 /// <summary>A hole across the whole width of the track.</summary>
@@ -46,3 +49,10 @@ public readonly record struct Obstacle(
     float Width,
     float Height
 );
+
+/// <summary>A lane on the surface that restores the health of gliders driving on it.</summary>
+/// <param name="Start">Where it begins, in metres from the start line.</param>
+/// <param name="Length">Size along the track.</param>
+/// <param name="Lateral">Its centre across the track; positive is right.</param>
+/// <param name="Width">Size across the track.</param>
+public readonly record struct RechargeStrip(float Start, float Length, float Lateral, float Width);

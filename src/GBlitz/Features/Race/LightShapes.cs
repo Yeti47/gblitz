@@ -32,6 +32,31 @@ internal static class LightShapes
         return Light(mesh, color);
     }
 
+    /// <summary>A round glow, 1 m in radius and facing +Z, brightest in its middle. Covers what is behind it, like fire.</summary>
+    /// <param name="color">Colour, in linear HDR.</param>
+    /// <returns>The model.</returns>
+    public static ModelData Disc(Vector3 color)
+    {
+        const int sides = 32;
+        var mesh = new MeshBuilder();
+        var middle = mesh.Add(
+            new Vertex(Vector3.Zero, Vector3.UnitZ, Vector4.UnitW, Vector2.UnitX)
+        );
+        for (var i = 0; i <= sides; i++)
+        {
+            var (sin, cos) = MathF.SinCos(i * MathF.Tau / sides);
+            var edge = mesh.Add(
+                new Vertex(new Vector3(cos, sin, 0), Vector3.UnitZ, Vector4.UnitW, Vector2.One)
+            );
+            if (i < sides)
+            {
+                mesh.Triangle(middle, edge, edge + 1);
+            }
+        }
+
+        return Light(mesh, color, opacity: 0.8f);
+    }
+
     /// <summary>A flat ring of light around the origin, facing +Y.</summary>
     /// <param name="color">Colour, in linear HDR.</param>
     /// <param name="inner">Inner radius.</param>
@@ -107,7 +132,7 @@ internal static class LightShapes
             * Matrix4x4.CreateWorld(center, -direction, helper);
     }
 
-    private static ModelData Light(MeshBuilder mesh, Vector3 color) =>
+    private static ModelData Light(MeshBuilder mesh, Vector3 color, float opacity = 0) =>
         new(
             [
                 mesh.Build(
@@ -115,7 +140,7 @@ internal static class LightShapes
                     new MaterialData
                     {
                         Surface = SurfaceKind.Glow,
-                        BaseColor = new Vector4(color, 1),
+                        BaseColor = new Vector4(color, opacity),
                     }
                 ),
             ],

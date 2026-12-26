@@ -171,6 +171,57 @@ public sealed class GliderTests
     }
 
     [Fact]
+    public void RechargeStrip_RestoresHealth_OnlyInItsLane()
+    {
+        var layout = Plain with
+        {
+            RechargeStrips = [new(Start: 0, Length: 500, Lateral: 8, Width: 6)],
+        };
+        var track = new Track(layout);
+        var beside = new Glider(track, Tuning, distance: 100);
+        var onStrip = new Glider(track, Tuning, distance: 100, lateral: 8);
+        foreach (var glider in (Glider[])[beside, onStrip])
+        {
+            glider.Hull.Hit(ImpactKind.Rail, Tuning.Durability * 0.4f);
+            Run(glider, new GliderInput(Throttle: 1), 1);
+        }
+
+        Assert.Equal(0.6f, beside.Hull.Health, tolerance: 0.001f);
+        Assert.True(onStrip.Hull.Health > 0.85f);
+    }
+
+    [Fact]
+    public void LeaningOnARail_WearsTheHullDown_ButStandingNextToItDoesNot()
+    {
+        var (_, driving) = Create(Plain);
+        var (_, standing) = Create(Plain);
+
+        Run(driving, new GliderInput(Throttle: 1), 2);
+        Run(driving, new GliderInput(Steer: 1, Throttle: 1), 4);
+        Run(standing, new GliderInput(Steer: 1), 4);
+
+        Assert.InRange(driving.Hull.Health, 0.2f, 0.95f);
+        Assert.Equal(1, standing.Hull.Health);
+    }
+
+    [Fact]
+    public void DestroyedGlider_ComesToRest_WhateverThePilotDoes()
+    {
+        var (_, glider) = Create(Plain);
+        Run(glider, new GliderInput(Throttle: 1), 4);
+        for (var i = 0; i < 3; i++)
+        {
+            glider.Hull.Hit(ImpactKind.Obstacle, 1000);
+        }
+
+        var place = glider.Position;
+        Run(glider, new GliderInput(Throttle: 1), 3);
+
+        Assert.True(glider.Velocity.Length() < 0.1f);
+        Assert.InRange(Vector3.Distance(place, glider.Position), 5, 45);
+    }
+
+    [Fact]
     public void Obstacle_StopsAGliderOnTheGround_ButNotOneInTheAir()
     {
         var wall = Plain with

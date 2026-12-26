@@ -25,6 +25,7 @@ public sealed class Track
     private readonly TrackFrame[] _frames;
     private readonly Obstacle[] _obstacles;
     private readonly TrackGap[] _gaps;
+    private readonly RechargeStrip[] _rechargeStrips;
     private readonly float _spacing;
 
     /// <summary>Builds the track.</summary>
@@ -42,6 +43,7 @@ public sealed class Track
         Layout = layout;
         _obstacles = [.. layout.Obstacles];
         _gaps = [.. layout.Gaps];
+        _rechargeStrips = [.. layout.RechargeStrips];
         var points = Resample(layout.Points, out var length);
         Length = length;
         _spacing = length / points.Length;
@@ -68,6 +70,25 @@ public sealed class Track
         var position = Wrap(distance) / _spacing;
         var index = (int)position;
         return Between(index % _frames.Length, position - index);
+    }
+
+    /// <summary>Whether a place is on one of the layout's recharge strips.</summary>
+    /// <param name="place">The place; its height doesn't matter.</param>
+    /// <returns>True if it is.</returns>
+    public bool IsOnRechargeStrip(in TrackLocation place)
+    {
+        foreach (var strip in _rechargeStrips)
+        {
+            if (
+                Wrap(place.Distance - strip.Start) <= strip.Length
+                && MathF.Abs(place.Lateral - strip.Lateral) <= strip.Width / 2
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Brings a distance into the range of one lap.</summary>

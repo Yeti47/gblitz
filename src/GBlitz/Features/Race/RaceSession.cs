@@ -68,7 +68,7 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
             var falls = Race.Glider.Falls;
             var wasAirborne = Race.Glider.IsAirborne;
             Race.Step(input);
-            Throttle = Race.Phase == RacePhase.Finished ? 0 : input.Throttle;
+            Throttle = Race.Phase is RacePhase.Countdown or RacePhase.Racing ? input.Throttle : 0;
             _previous = _current;
             _current = Settle(GliderPose.Of(Race.Glider), wasAirborne);
             if (Race.Glider.Falls != falls)

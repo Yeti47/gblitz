@@ -24,10 +24,12 @@ internal sealed class RaceView(
 
     private readonly ChaseCamera _camera = new();
     private readonly RaceHud _hud = new(canvas);
+    private readonly HealthGauge _health = new();
     private readonly float _exposure = ExposureSeconds * Math.Clamp(options.Value.MotionBlur, 0, 1);
     private ImpactWatcher _impacts;
     private RaceCameraView _view;
     private bool _wasAirborne;
+    private bool _wasDestroyed;
 
     /// <summary>The race.</summary>
     public RaceSession Session => session;
@@ -44,13 +46,15 @@ internal sealed class RaceView(
         ShowEvents(session.Race.Glider);
 
         var elapsed = (float)seconds;
+        _health.Update(session.Race.Glider.Hull, elapsed);
         var previous = _camera.Camera;
         _camera.Update(session.Pose, elapsed);
         var isContinuous = elapsed > 0 && !_camera.WasCut;
         _view = new RaceCameraView(
             _camera.Camera,
             previous,
-            isContinuous ? _exposure / elapsed : 0
+            isContinuous ? _exposure / elapsed : 0,
+            _health.Alarm
         );
         scene.Update(session, elapsed);
     }
@@ -60,7 +64,7 @@ internal sealed class RaceView(
     /// <param name="hasGamepad">Explain the gamepad's controls instead of the keyboard's.</param>
     public void Draw(in Frame frame, bool hasGamepad)
     {
-        _hud.Draw(session, frame.Width, frame.Height, hasGamepad);
+        _hud.Draw(session, _health, frame.Width, frame.Height, hasGamepad);
         scene.Draw(frame, session, _view, canvas.Quads);
     }
 
@@ -86,5 +90,12 @@ internal sealed class RaceView(
         }
 
         _wasAirborne = glider.IsAirborne;
+        if (glider.Hull.IsDestroyed && !_wasDestroyed)
+        {
+            _camera.Hit(1);
+            scene.Explode(glider);
+        }
+
+        _wasDestroyed = glider.Hull.IsDestroyed;
     }
 }

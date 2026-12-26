@@ -118,19 +118,31 @@ internal sealed class TrackModel(Track track)
 
     private void AddSurface(in TrackFrame from, float start, in TrackFrame to, float end)
     {
-        var a = _surface.Add(SurfaceVertex(from, start, -_halfWidth));
-        var b = _surface.Add(SurfaceVertex(from, start, _halfWidth));
-        var c = _surface.Add(SurfaceVertex(to, end, _halfWidth));
-        var d = _surface.Add(SurfaceVertex(to, end, -_halfWidth));
+        var strip = StripAt((start + end) / 2);
+        var a = _surface.Add(SurfaceVertex(from, start, -_halfWidth, strip));
+        var b = _surface.Add(SurfaceVertex(from, start, _halfWidth, strip));
+        var c = _surface.Add(SurfaceVertex(to, end, _halfWidth, strip));
+        var d = _surface.Add(SurfaceVertex(to, end, -_halfWidth, strip));
         _surface.Triangle(a, b, c);
         _surface.Triangle(a, c, d);
     }
 
-    private Vertex SurfaceVertex(in TrackFrame frame, float distance, float lateral) =>
+    /// <summary>The recharge strip at a distance, or one without a width.</summary>
+    private RechargeStrip StripAt(float distance) =>
+        track.Layout.RechargeStrips.FirstOrDefault(strip =>
+            track.Wrap(distance - strip.Start) <= strip.Length
+        );
+
+    private Vertex SurfaceVertex(
+        in TrackFrame frame,
+        float distance,
+        float lateral,
+        in RechargeStrip strip
+    ) =>
         new(
             frame.Position + frame.Right * lateral,
             frame.Up,
-            new Vector4(_halfWidth, IsJumpAhead(distance) ? 1 : 0, 0, 1),
+            new Vector4(_halfWidth, IsJumpAhead(distance) ? 1 : 0, strip.Lateral, strip.Width / 2),
             new Vector2(lateral, distance)
         );
 

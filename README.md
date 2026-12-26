@@ -35,6 +35,12 @@ commit for secrets.
 | Music on/off | M | |
 | Quit | Escape | |
 
+## Health
+
+Hitting rails and obstacles damages your glider, the more the harder the hit, and so does scraping along a rail.
+Landings are harmless. At zero the glider is destroyed and the race is over. The green lane behind the start line
+restores health for as long as you are on it, so going slower gives you more.
+
 ## Options
 
 | Option | Meaning |

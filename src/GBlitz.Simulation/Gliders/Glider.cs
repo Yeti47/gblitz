@@ -31,6 +31,7 @@ public sealed class Glider
     private const float FallDepth = 20;
     private const float RespawnSetback = 140; // a run-up for the gap that was missed
     private const float RespawnSpeed = 55;
+    private const float WreckDrag = 4; // per second: comes to rest within a second, and before leaving the track far behind
 
     private readonly Track _track;
     private readonly GliderTuning _tuning;
@@ -49,6 +50,7 @@ public sealed class Glider
         _track = track;
         _tuning = tuning;
         HoverEnergy = 1;
+        Hull = new Hull(tuning.Durability);
         PlaceOnTrack(track.Wrap(distance), lateral, speed: 0);
     }
 
@@ -99,6 +101,9 @@ public sealed class Glider
     /// <summary>How hard the glider turns, -1 (left) to 1 (right). Goes beyond that in a slide.</summary>
     public float Turning => _yawRate / _tuning.TurnRate;
 
+    /// <summary>Its health.</summary>
+    public Hull Hull { get; }
+
     /// <summary>How many times it hit something. When this changes, there is a new <see cref="LastImpact"/>.</summary>
     public int ImpactCount { get; private set; }
 
@@ -117,6 +122,12 @@ public sealed class Glider
     public void Step(in GliderInput input, float seconds)
     {
         Scraping = 0;
+        if (Hull.IsDestroyed)
+        {
+            Drift(seconds);
+            return;
+        }
+
         if (IsAirborne)
         {
             Fly(input, seconds);
@@ -125,6 +136,26 @@ public sealed class Glider
         {
             Drive(input, seconds);
         }
+
+        if (Scraping != 0)
+        {
+            Hull.Scrape(Speed, seconds);
+        }
+
+        var isOnStrip = !IsAirborne && _track.IsOnRechargeStrip(_track.Locate(Position, Distance));
+        Hull.Recharge(isOnStrip, seconds);
+    }
+
+    /// <summary>What is left of a destroyed glider: no controls, no collisions, and soon no speed.</summary>
+    private void Drift(float seconds)
+    {
+        IsAirborne = false;
+        IsHovering = false;
+        PadCharge = 0;
+        Slide = 0;
+        _yawRate = 0;
+        Velocity *= MathF.Exp(-WreckDrag * seconds);
+        Position += Velocity * seconds;
     }
 
     private void Drive(in GliderInput input, float seconds)
@@ -457,6 +488,7 @@ public sealed class Glider
         {
             ImpactCount++;
             LastImpact = new Impact(kind, speed, Position - away * distance, away);
+            Hull.Hit(kind, speed);
         }
     }
 

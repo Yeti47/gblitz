@@ -291,7 +291,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             inverse,
             scene.Shutter > 0 ? scene.PreviousCamera.ViewProjection(aspectRatio) : default,
             new Vector4(scene.Camera.Position, 1),
-            new Vector4(scene.Shutter, MaxBlur, scene.Vignette, 0)
+            new Vector4(scene.Shutter, MaxBlur, scene.Vignette, scene.Alarm)
         );
         SDL_PushGPUFragmentUniformData(
             frame.Commands,

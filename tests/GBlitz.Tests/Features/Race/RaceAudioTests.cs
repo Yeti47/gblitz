@@ -66,6 +66,23 @@ public sealed class RaceAudioTests
     }
 
     [Fact]
+    public void CriticalHealth_SoundsTheAlarm_UntilTheGliderExplodes()
+    {
+        var hull = _session.Race.Glider.Hull;
+        hull.Hit(ImpactKind.Rail, 1000);
+        hull.Hit(ImpactKind.Rail, 1000);
+        Play(default, 2);
+        Assert.InRange(_sounds.Played.Count(name => name == "alarm"), 2, 3);
+
+        hull.Hit(ImpactKind.Rail, 1000);
+        _sounds.Played.Clear();
+        Play(new GliderInput(Throttle: 1), 2);
+
+        Assert.Equal(["explosion"], _sounds.Played);
+        Assert.All(_sounds.Loops.Values, loop => Assert.Equal(0, loop.Volume, tolerance: 0.001f));
+    }
+
+    [Fact]
     public void Pause_SilencesEverything()
     {
         Play(new GliderInput(Throttle: 1), 2);

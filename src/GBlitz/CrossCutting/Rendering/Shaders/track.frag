@@ -4,7 +4,8 @@
 layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
-layout(location = 2) centroid in vec4 inTrack; // x: half the track's width, y: 1 where a jump is coming up
+layout(location = 2) centroid in vec4 inTrack; // x: half the track's width, y: 1 where a jump is coming up,
+                                               // z, w: centre and half width of a recharge strip, w is 0 without one
 layout(location = 3) centroid in vec2 inUv;    // metres from the centre line, metres from the start line
 layout(location = 0) out vec4 outColor;
 
@@ -39,6 +40,14 @@ void main() {
     // ticks along both edges: something close by to see the speed against
     float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
     albedo = mix(albedo, vec3(0.55, 0.70, 0.85), tick);
+    if (inTrack.w > 0.0) {
+        // recharge strip: a green lane with chevrons in driving direction
+        float beside = across - inTrack.z, inside = clamp((inTrack.w - abs(beside)) / pixel.x + 0.5, 0.0, 1.0);
+        float chevron = line(repeat(along + abs(beside) * 0.8, 6.0), 0.8, pixel.x + pixel.y) * step(abs(beside), inTrack.w - 0.7);
+        float border = line(abs(beside) - inTrack.w + 0.2, 0.2, pixel.x);
+        albedo = mix(albedo, vec3(0.02, 0.10, 0.06), inside);
+        glow = mix(glow, vec3(0.05, 1.0, 0.35) * (0.10 + 0.9 * mix(0.27, chevron, coarse) + 1.8 * border), inside);
+    }
     // chequered start line
     float start = step(abs(along - 2.0), 2.0);
     float cheque = mod(floor(along) + floor(across + 100.0), 2.0);

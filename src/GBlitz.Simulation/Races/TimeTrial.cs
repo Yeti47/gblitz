@@ -14,6 +14,9 @@ public enum RacePhase
 
     /// <summary>All laps are done.</summary>
     Finished,
+
+    /// <summary>The glider was destroyed before the finish.</summary>
+    Destroyed,
 }
 
 /// <summary>
@@ -62,7 +65,7 @@ public sealed class TimeTrial
     public int Countdown =>
         Phase == RacePhase.Countdown ? (CountdownSteps - _step + StepRate - 1) / StepRate : 0;
 
-    /// <summary>Time since the start signal; stops at the finish.</summary>
+    /// <summary>Time since the start signal; stops at the finish, or when the glider is destroyed.</summary>
     public TimeSpan Time { get; private set; }
 
     /// <summary>Time since the current lap began.</summary>
@@ -96,11 +99,19 @@ public sealed class TimeTrial
                 if (_timer.Laps.Count >= Laps)
                 {
                     Phase = RacePhase.Finished;
+                    Glider.Hull.IsProtected = true;
+                }
+                else if (Glider.Hull.IsDestroyed)
+                {
+                    Phase = RacePhase.Destroyed;
                 }
 
                 break;
             case RacePhase.Finished:
                 Glider.Step(new GliderInput(input.Steer, Brake: 0.3f), StepSeconds);
+                break;
+            case RacePhase.Destroyed:
+                Glider.Step(default, StepSeconds);
                 break;
         }
     }

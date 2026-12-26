@@ -53,5 +53,7 @@ public static class FrostlineRing
                 new(Distance: 1350, Lateral: 8.5f, Length: 5, Width: 9, Height: 2.2f),
             ],
             Gaps = [new(Start: 4290, Length: 70)],
+            // off the ideal line, along the right-hand rail, and over in time for the first obstacle
+            RechargeStrips = [new(Start: 40, Length: 190, Lateral: 8.5f, Width: 6)],
         };
 }

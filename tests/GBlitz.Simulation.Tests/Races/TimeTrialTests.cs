@@ -36,9 +36,44 @@ public sealed class TimeTrialTests
         Assert.Equal(3, race.LapTimes.Count);
         Assert.True(race.Glider.Falls == 0, log);
         Assert.True(race.Glider.ImpactCount == 9, log); // three landings per lap, and nothing else
+        Assert.Equal(1, race.Glider.Hull.Health);
         Assert.InRange(race.BestLap!.Value.TotalSeconds, 25, 60);
         Assert.Equal(race.Time, race.LapTimes.Aggregate(TimeSpan.Zero, (sum, lap) => sum + lap));
         TestContext.Current.TestOutputHelper?.WriteLine(log);
+    }
+
+    [Fact]
+    public void DestroyedGlider_EndsTheRace_AndStopsTheClock()
+    {
+        var race = new TimeTrial(Track, Tuning);
+        for (var i = 0; i < 120 * TimeTrial.StepRate && race.Phase != RacePhase.Destroyed; i++)
+        {
+            // a pilot who never lets go of anything
+            race.Step(new GliderInput(Steer: 1, Throttle: 1));
+        }
+
+        Assert.Equal(RacePhase.Destroyed, race.Phase);
+        TestContext.Current.TestOutputHelper?.WriteLine($"after {race.Time}");
+        var time = race.Time;
+
+        race.Step(new GliderInput(Throttle: 1));
+
+        Assert.Equal(time, race.Time);
+        Assert.Equal(RacePhase.Destroyed, race.Phase);
+    }
+
+    [Fact]
+    public void FinishedRace_CannotBeLostAnymore()
+    {
+        var race = Drive(out _);
+
+        for (var i = 0; i < 10 * TimeTrial.StepRate; i++)
+        {
+            race.Step(new GliderInput(Steer: 1));
+        }
+
+        Assert.Equal(RacePhase.Finished, race.Phase);
+        Assert.Equal(1, race.Glider.Hull.Health);
     }
 
     [Fact]

@@ -41,6 +41,9 @@ public readonly ref struct Scene()
     /// <summary>How much darker the corners are, from 0 to 1.</summary>
     public float Vignette { get; init; }
 
+    /// <summary>How red the edges of the picture are, from 0 to 1.</summary>
+    public float Alarm { get; init; }
+
     /// <summary>Text and shapes in front of everything.</summary>
     public ReadOnlySpan<HudQuad> Hud { get; init; }
 }

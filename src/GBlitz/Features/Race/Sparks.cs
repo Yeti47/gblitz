@@ -11,6 +11,7 @@ internal sealed class Sparks
 
     private const float Gravity = 20;
     private const float ScrapingRate = 110; // per second
+    private const float DamageRate = 16; // likewise, while the health is critical
     private const float HardHit = 35; // m/s
     private const float Width = 0.05f;
     private const float LengthPerSpeed = 0.03f;
@@ -19,6 +20,7 @@ internal sealed class Sparks
     private readonly Random _random = new(11);
     private int _next;
     private float _due;
+    private float _damageDue;
 
     /// <summary>Throws sparks from a collision.</summary>
     /// <param name="impact">The collision.</param>
@@ -29,6 +31,17 @@ internal sealed class Sparks
         for (var i = 0; i < amount; i++)
         {
             Throw(impact.Position, impact.Away, velocity, spread: 13);
+        }
+    }
+
+    /// <summary>Throws as many sparks as there can be, for a glider that is destroyed.</summary>
+    /// <param name="position">Where it is.</param>
+    /// <param name="velocity">Its velocity.</param>
+    public void Explode(Vector3 position, Vector3 velocity)
+    {
+        for (var i = 0; i < Count; i++)
+        {
+            Throw(position, Vector3.UnitY, velocity, spread: 24);
         }
     }
 
@@ -47,6 +60,12 @@ internal sealed class Sparks
 
         var isScraping = glider.Scraping != 0 && glider.Speed > 15;
         _due = isScraping ? MathF.Min(_due + ScrapingRate * seconds, 10) : 0;
+        _damageDue = glider.Hull.IsCritical ? MathF.Min(_damageDue + DamageRate * seconds, 5) : 0;
+        for (; _damageDue >= 1; _damageDue--)
+        {
+            Throw(glider.Position - glider.Forward * 1.5f, glider.Up, glider.Velocity, spread: 4);
+        }
+
         for (; _due >= 1; _due--)
         {
             var side = glider.Right * glider.Scraping;

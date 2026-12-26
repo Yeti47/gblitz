@@ -4,7 +4,7 @@ layout(set = 3, binding = 0) uniform Finish {
     mat4 inverseViewProjection;
     mat4 previousViewProjection;
     vec4 eye;
-    vec4 blur; // x: exposure time / time since the previous frame, y: longest blur (share of the height), z: vignette
+    vec4 blur; // x: exposure time / time since the previous frame, y: longest blur (share of the height), z: vignette, w: alarm
 } finish;
 layout(location = 0) in vec2 inNdc;
 layout(location = 0) out vec4 outColor;
@@ -54,6 +54,7 @@ void main() {
     vec4 center = texelFetch(hdr, ivec2(gl_FragCoord.xy), 0);
     vec3 color = finish.blur.x > 0.0 && center.a >= 0.0 ? blurred(center) : center.rgb;
     color *= 1.0 - finish.blur.z * smoothstep(0.5, 1.9, dot(inNdc, inNdc));
+    color = mix(color, vec3(0.75, 0.02, 0.01), finish.blur.w * smoothstep(0.35, 2.0, dot(inNdc, inNdc)));
     vec3 c = neutral(color);
     // the swapchain is not an sRGB format, so encode here
     outColor = vec4(mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)), 1.0);

@@ -3,6 +3,11 @@ namespace GBlitz.Simulation.Gliders;
 /// <summary>How a glider handles. Units are metres, seconds and radians unless stated otherwise.</summary>
 public sealed record GliderTuning
 {
+    /// <summary>
+    /// How much the hull withstands: the sum of all impact speeds, in m/s, that destroys an undamaged glider.
+    /// </summary>
+    public float Durability { get; init; } = 250;
+
     /// <summary>Speed at which thrust and drag cancel out. 160 m/s are 576 km/h.</summary>
     public float TopSpeed { get; init; } = 160;
 

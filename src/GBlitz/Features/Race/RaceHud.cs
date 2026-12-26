@@ -1,14 +1,17 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Races;
 
 namespace GBlitz.Features.Race;
 
-/// <summary>Speed, times, and the state of the boost pads.</summary>
+/// <summary>Health, speed, times, and the state of the boost pads.</summary>
 /// <param name="canvas">Where it is drawn.</param>
 internal sealed class RaceHud(HudCanvas canvas)
 {
     private const float Margin = 56;
+    private const float GaugeWidth = 380;
+    private const float HalfHealth = 0.5f;
     private const float KilometresPerHour = 3.6f;
     private const double GoSeconds = 1;
     private const double HintSeconds = 9;
@@ -17,18 +20,28 @@ internal sealed class RaceHud(HudCanvas canvas)
     private static readonly Vector4 Muted = new(0.72f, 0.84f, 0.95f, 1);
     private static readonly Vector4 Ice = new(0.35f, 0.85f, 1, 1);
     private static readonly Vector4 Amber = new(1, 0.62f, 0.15f, 1);
+    private static readonly Vector4 Red = new(1, 0.22f, 0.16f, 1);
+    private static readonly Vector4 Green = new(0.25f, 1, 0.5f, 1);
     private static readonly Vector4 Shade = new(0.02f, 0.05f, 0.09f, 0.55f);
 
     /// <summary>Puts everything on the canvas.</summary>
     /// <param name="session">The race.</param>
+    /// <param name="health">The glider's health.</param>
     /// <param name="width">Width of the frame in pixels.</param>
     /// <param name="height">Height of the frame in pixels.</param>
     /// <param name="hasGamepad">Explain the gamepad's controls instead of the keyboard's.</param>
-    public void Draw(RaceSession session, uint width, uint height, bool hasGamepad)
+    public void Draw(
+        RaceSession session,
+        HealthGauge health,
+        uint width,
+        uint height,
+        bool hasGamepad
+    )
     {
         canvas.Clear(width, height);
         DrawTimes(session.Race);
         DrawSpeed(session.Pose.Speed);
+        DrawHealth(session.Race.Glider.Hull, health);
         DrawPads(session.Race);
         DrawMessage(session.Race, hasGamepad);
     }
@@ -64,9 +77,31 @@ internal sealed class RaceHud(HudCanvas canvas)
         canvas.Text("KM/H", canvas.Width - Margin, 1020, 30, Muted, HudAlign.Right);
     }
 
+    private void DrawHealth(Hull hull, HealthGauge health)
+    {
+        const float x = Margin;
+        const float top = 906;
+        const float height = 26;
+        var color =
+            hull.IsRecharging ? Green
+            : hull.IsCritical || hull.IsDestroyed ? Red
+            : health.Health < HalfHealth ? Amber
+            : Ice;
+        canvas.Text(
+            hull.IsRecharging ? "RECHARGING" : "HEALTH",
+            x + 4,
+            top - 10,
+            24,
+            color == Ice ? Muted : color
+        );
+        canvas.Bar(x, top, GaugeWidth, height, Shade);
+        canvas.Bar(x, top, GaugeWidth * health.Recent, height, White);
+        canvas.Bar(x, top, GaugeWidth * health.Health, height, color);
+    }
+
     private void DrawPads(TimeTrial race)
     {
-        const float width = 380;
+        const float width = GaugeWidth;
         const float top = 984;
         var glider = race.Glider;
         const float x = Margin;
@@ -102,18 +137,18 @@ internal sealed class RaceHud(HudCanvas canvas)
             case RacePhase.Finished:
                 canvas.Text("FINISH", center, 400, 170, White, HudAlign.Center);
                 canvas.Text(Format(race.Time, text), center, 500, 90, Ice, HudAlign.Center);
-                canvas.Text(
-                    hasGamepad ? "BACK: RACE AGAIN" : "R: RACE AGAIN",
-                    center,
-                    570,
-                    34,
-                    Muted,
-                    HudAlign.Center
-                );
+                DrawRestartHint(570, hasGamepad);
+                break;
+            case RacePhase.Destroyed:
+                canvas.Text("DESTROYED", center, 400, 170, Red, HudAlign.Center);
+                DrawRestartHint(480, hasGamepad);
                 break;
         }
 
-        if (race.Phase != RacePhase.Finished && race.Time.TotalSeconds < HintSeconds)
+        if (
+            race.Phase is RacePhase.Countdown or RacePhase.Racing
+            && race.Time.TotalSeconds < HintSeconds
+        )
         {
             var (jump, fly) = hasGamepad
                 ? (
@@ -128,6 +163,16 @@ internal sealed class RaceHud(HudCanvas canvas)
             canvas.Text(fly, center, 212, 30, White, HudAlign.Center);
         }
     }
+
+    private void DrawRestartHint(float baseline, bool hasGamepad) =>
+        canvas.Text(
+            hasGamepad ? "BACK: RACE AGAIN" : "R: RACE AGAIN",
+            canvas.Width / 2,
+            baseline,
+            34,
+            White,
+            HudAlign.Center
+        );
 
     private static ReadOnlySpan<char> Format(TimeSpan time, Span<char> buffer)
     {

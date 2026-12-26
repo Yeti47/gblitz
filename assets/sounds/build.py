@@ -114,3 +114,20 @@ def crash(seconds, modes, thump, decay, brightness):
 
 shot("impact_light", crash(0.6, (512, 787, 1243, 1931, 2677), 130, 13, 0.8), 0.7)
 shot("impact_heavy", crash(1.3, (173, 291, 437, 702, 1117, 1663, 2391), 105, 5.5, 1.1), 0.9)
+
+# --- Health. New sounds go to the end: every sound uses up random numbers, so this keeps the ones above unchanged.
+# Recharging: a bright chord that shimmers.
+t = times(2)
+chord = sum(tone(t, f) * (1 + 0.5 * tone(t, r)) / (f / 392) ** 0.6 for f, r in ((392, 5), (588, 6.5), (784, 8), (1176, 9.5), (1568, 11)))
+loop("recharge", chord + 0.25 * noise(2, band(2500, 8000, 1)) * (1 + 0.5 * tone(t, 8)), 0.13)
+
+# Explosion: a blast, debris crackling behind it, and a long rumble.
+t = times(2.4)
+blast = noise(2.4, band(60, 6000, 1.2)) * np.exp(-7 * t) + 1.5 * sweep(t, 95, 27, 6) * np.exp(-3 * t)
+debris = noise(2.4, band(700, 6000, 0.8)) * (noise(2.4, band(12, 60)) > 1.3) * np.exp(-2.4 * t) * (1 - np.exp(-9 * t))
+shot("explosion", np.tanh(1.6 * blast + 0.5 * debris + 0.7 * noise(2.4, band(35, 260, 1)) * np.exp(-2.2 * t)), 0.9)
+
+# Alarm: two short, soft beeps.
+t = times(0.3)
+beeps = np.sin(2 * np.pi * 880 * t) + 0.3 * np.sin(2 * np.pi * 1760 * t)
+shot("alarm", beeps * np.clip(np.minimum((t % 0.15) / 0.004, (0.09 - t % 0.15) / 0.03), 0, 1), 0.5)

@@ -1,3 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The rules of the game. No packages and no SDL: it has to run anywhere, and always the same way. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="GBlitz.Simulation.Tests" />
+    <InternalsVisibleTo Include="GBlitz.Tests" />
+  </ItemGroup>
 </Project>
