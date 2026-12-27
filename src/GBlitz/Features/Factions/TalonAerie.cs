@@ -30,7 +30,7 @@ internal sealed class TalonAerie
     // where the tiles change, from the middle to the edge
     private static readonly float[] Tiles = [0, 5.2f, 5.5f, 8.4f, 11.6f, 14.4f, 15.2f, Radius];
 
-    // Frost, night, fire, thunder, spirit, and wind. All of them are in the back, where the camera sees them.
+    // Frost, night, fire, thunder, spirit, and light. All of them are in the back, where the camera sees them.
     private static readonly (float Angle, Vector3 Color)[] Talons =
     [
         (-112, new(0.35f, 1.5f, 3.6f)),
@@ -38,7 +38,7 @@ internal sealed class TalonAerie
         (-166, new(3.6f, 1.0f, 0.15f)),
         (166, new(3.3f, 2.6f, 0.3f)),
         (139, new(1.9f, 0.9f, 3.8f)),
-        (112, new(1.6f, 2.1f, 2.0f)),
+        (112, new(3.0f, 2.6f, 1.8f)),
     ];
 
     private readonly MeshBuilder _stone = new();

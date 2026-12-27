@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
 
-Early days: five gliders, one track, and a time trial over three laps.
+Early days: six gliders, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -59,6 +59,7 @@ While choosing and tuning a glider:
 | **Raging Phoenix** | Sprinter | Top speed, turbo | Acceleration, control in the air |
 | **Sparking Kestrel** | Daredevil | Turbo, acceleration | Control in the air, grip |
 | **Phantom Crane** | Swordmaster | Grip, durability, acceleration | Top speed, control in the air, turbo |
+| **Valkyrie Swan** | Guardian | Durability, control in the air | Turbo, top speed, acceleration, grip |
 
 Every glider belongs to a faction, which has its own theme, crest, story, and home. The selection shows a glider at the
 home of its faction. So far there is one:

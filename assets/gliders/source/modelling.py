@@ -129,9 +129,10 @@ GLASS = (.012, .05, .075, 1)                        # tint of the canopy, unless
 class Fuselage:
     """A hull with an open cockpit. w: widest half width and zc: its height; wr/zr: canopy rim; H: height of the canopy above it;
     zb/wb: height and half width of the belly. All are curves over f; can_f and can_r are where the glass begins and ends.
-    engine: height and radius of a jet in the rear wall, which stays open there. Without one, the wall is closed."""
-    def __init__(s, stations, can_f, can_r, w, zc, wr, zr, H, zb, wb, engine=None):
-        s.engine = engine
+    engine: height and radius of a jet in the rear wall, which stays open there. Without one, the wall is closed.
+    cuts: stations where the texture is cut. A hull that bends a lot needs them, or its texture would overlap itself."""
+    def __init__(s, stations, can_f, can_r, w, zc, wr, zr, H, zb, wb, engine=None, cuts=()):
+        s.engine, s.cuts = engine, cuts
         s.stations, s.can_f, s.can_r = stations, can_f, can_r
         s.w, s.zc, s.wr, s.zr, s.H, s.zb, s.wb = w, zc, wr, zr, H, zb, wb
     def half(s, f):
@@ -163,7 +164,7 @@ class Fuselage:
         def hull_part(i, j):
             jj = j if j < HALF else R-1-j
             return 'belly' if jj >= K+SH+1 else 'hull'
-        ids = B.grid(rings, hull_part, closed=True, flip=False, skip=opening, seam_cols=(K+SH+1, R-K-SH-1))
+        ids = B.grid(rings, hull_part, closed=True, flip=False, skip=opening, seam_cols=(K+SH+1, R-K-SH-1), seam_rows=[s.stations.index(f) for f in s.cuts])
         B.cap(ids[0], 'trim', True)
         if s.engine:
             z, r = s.engine; wall = []

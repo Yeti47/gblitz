@@ -48,9 +48,10 @@ def font(sz):
     return ImageFont.load_default(sz)
 def text(t, sz=220):
     F = font(sz); b = F.getbbox(t); im = Image.new('L', (b[2]-b[0]+20, b[3]-b[1]+20)); ImageDraw.Draw(im).text((10-b[0], 10-b[1]), t, 255, F); return np.asarray(im, np.float32)/255
-def calligraphy(t, sz=260):
-    """Japanese characters, from top to bottom. Needs the Noto CJK fonts (index 0 of the collection is Japanese)."""
-    F = ImageFont.truetype('/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc', sz, index=0); im = Image.new('L', (sz+40, (sz+20)*len(t)+20)); d = ImageDraw.Draw(im)
+CJK, RUNIC = '/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc', '/usr/share/fonts/noto/NotoSansRunic-Regular.ttf'
+def calligraphy(t, sz=260, path=CJK):
+    """Characters from top to bottom. Japanese and runes need the Noto fonts (index 0 of the CJK collection is Japanese)."""
+    F = ImageFont.truetype(path, sz, index=0); im = Image.new('L', (sz+40, (sz+20)*len(t)+20)); d = ImageDraw.Draw(im)
     for k, c in enumerate(t): d.text((20+sz/2, 10+(k+.5)*(sz+20)), c, 255, F, anchor='mm')
     return np.asarray(im, np.float32)/255
 # second digit of a start number, as polygons in a 900 x 520 image
@@ -60,13 +61,16 @@ DIGITS = {
     3: [(470, 20), (770, 20), (810, 60), (810, 225), (775, 260), (810, 295), (810, 460), (770, 500), (470, 500), (470, 400), (700, 400), (700, 310), (530, 310), (530, 210), (700, 210), (700, 120), (470, 120)],
     4: [(470, 20), (580, 20), (580, 240), (700, 240), (700, 20), (810, 20), (810, 500), (700, 500), (700, 345), (510, 345), (470, 305)],
     5: [(470, 20), (810, 20), (810, 120), (580, 120), (580, 215), (770, 215), (810, 255), (810, 460), (770, 500), (470, 500), (470, 400), (700, 400), (700, 315), (470, 315)],
+    6: [(510, 20), (810, 20), (810, 120), (580, 120), (580, 215), (770, 215), (810, 255), (810, 460), (770, 500), (510, 500), (470, 460), (470, 60)],
 }
 def number(n):
     """A start number like 01, slanted."""
     im = Image.new('L', (900, 520)); d = ImageDraw.Draw(im); sl = lambda pts: [(X+(520-Y)*.28, Y) for X, Y in pts]
     d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
     d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
-    d.polygon(sl(DIGITS[n]), 255); return np.asarray(im, np.float32)/255
+    d.polygon(sl(DIGITS[n]), 255)
+    if n == 6: d.polygon(sl([(580, 310), (700, 310), (700, 405), (580, 405)]), 0)
+    return np.asarray(im, np.float32)/255
 def stamp(img, a, b, ca, cb, height, stretch=1.):
     """a: reading direction, b: up (metres)."""
     H, L = img.shape; wd = height*L/H*stretch; X = ((a-ca)/wd+.5)*(L-1); Y = (.5-(b-cb)/height)*(H-1); ok = (X > 0) & (X < L-1) & (Y > 0) & (Y < H-1)

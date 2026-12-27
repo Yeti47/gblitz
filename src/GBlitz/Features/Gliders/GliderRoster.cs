@@ -111,9 +111,33 @@ public static class GliderRoster
             Accent = new Vector3(0.68f, 0.56f, 1),
         };
 
+    /// <summary>
+    /// A swan that carries the armour of a valkyrie. Shrugs off almost anything and feels at home in the air, but takes its
+    /// time everywhere else.
+    /// </summary>
+    public static GliderDesign ValkyrieSwan { get; } =
+        new()
+        {
+            Name = "Valkyrie Swan",
+            Faction = TalonFederation.Faction,
+            Character = "Guardian",
+            Description = "Shrugs off every blow and rules the air, but never hurries.",
+            Model = "gliders/glider_06.glb",
+            Stats = new GliderStats(
+                Durability: 8,
+                MaxSpeed: 4,
+                Turbo: 3,
+                Aerodynamics: 7,
+                Acceleration: 4,
+                Grip: 4
+            ),
+            JetColor = new Vector3(4.6f, 3.7f, 2.3f),
+            Accent = new Vector3(1, 0.93f, 0.72f),
+        };
+
     /// <summary>Every glider, in the order in which they are offered.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =
-    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane];
+    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane, ValkyrieSwan];
 
     /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
     /// <param name="name">The name, in upper or lower case.</param>

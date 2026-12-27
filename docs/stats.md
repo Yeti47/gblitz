@@ -52,6 +52,7 @@ The stats of every glider add up to 30.
 | Raging Phoenix | 5.5 | 8 | 6.5 | 3 | 2.5 | 4.5 |
 | Sparking Kestrel | 4 | 6 | 8 | 2 | 7 | 3 |
 | Phantom Crane | 6 | 3 | 4 | 3 | 6 | 8 |
+| Valkyrie Swan | 8 | 4 | 3 | 7 | 4 | 4 |
 
 They are defined in `GliderRoster`.
 
