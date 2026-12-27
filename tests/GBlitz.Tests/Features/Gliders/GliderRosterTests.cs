@@ -30,6 +30,7 @@ public sealed class GliderRosterTests
         {
             "Sparking Kestrel" => 4,
             "Phantom Crane" or "LD-900" => 2,
+            "Pump & Dump" => 1,
             _ => 3,
         };
         Assert.Equal((jets, 6), (effects.Jets, effects.Pads));
@@ -66,7 +67,7 @@ public sealed class GliderRosterTests
         var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
 
         Assert.Contains(
-            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan, Money Maker, The Mecha Rig, LD-900, LD-900 Premium Pro, Union Buster",
+            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan, Money Maker, The Mecha Rig, LD-900, LD-900 Premium Pro, Union Buster, Pump & Dump",
             error.Message
         );
     }

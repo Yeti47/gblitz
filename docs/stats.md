@@ -58,6 +58,7 @@ The stats of every glider add up to 30.
 | LD-900 | 4 | 6 | 7.5 | 4.5 | 4 | 4 |
 | LD-900 Premium Pro | 5 | 7 | 7 | 3 | 3 | 5 |
 | Union Buster | 9 | 4 | 6 | 1.5 | 2.5 | 7 |
+| Pump & Dump | 3.5 | 2 | 5 | 5.5 | 8 | 6 |
 
 They are defined in `GliderRoster`.
 

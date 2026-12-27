@@ -249,6 +249,30 @@ public static class GliderRoster
             Accent = new Vector3(0.38f, 0.60f, 1.0f),
         };
 
+    /// <summary>
+    /// A bronze dart with a single, far too large booster, and a chart on its wings that goes up on the left and down on the
+    /// right. Nothing gets going faster, and nothing has a lower top speed.
+    /// </summary>
+    public static GliderDesign PumpAndDump { get; } =
+        new()
+        {
+            Name = "Pump & Dump",
+            Faction = LucrumDynamics.Faction,
+            Character = "Speculator",
+            Description = "Takes off like a hot tip, and peaks just as early.",
+            Model = "gliders/glider_12.glb",
+            Stats = new GliderStats(
+                Durability: 3.5f,
+                MaxSpeed: 2,
+                Turbo: 5,
+                Aerodynamics: 5.5f,
+                Acceleration: 8,
+                Grip: 6
+            ),
+            JetColor = new Vector3(5.8f, 2.1f, 0.35f),
+            Accent = new Vector3(0.96f, 0.60f, 0.34f),
+        };
+
     /// <summary>How many gliders a faction has once it is complete.</summary>
     public const int FactionSize = 6;
 
@@ -256,7 +280,7 @@ public static class GliderRoster
     public static IReadOnlyList<IReadOnlyList<GliderDesign>> Factions { get; } =
     [
         [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane, ValkyrieSwan],
-        [MoneyMaker, MechaRig, Ld900, Ld900PremiumPro, UnionBuster],
+        [MoneyMaker, MechaRig, Ld900, Ld900PremiumPro, UnionBuster, PumpAndDump],
     ];
 
     /// <summary>Every glider, one faction after the other.</summary>
