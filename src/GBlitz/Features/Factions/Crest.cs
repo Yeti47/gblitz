@@ -2,57 +2,45 @@ using System.Numerics;
 
 namespace GBlitz.Features.Factions;
 
-/// <summary>A faction's sign, made of strokes like a drawing. Shown in menus, and as light on the floor.</summary>
-/// <param name="Strokes">The strokes, within -1 to 1. X points to the right and Y down.</param>
-public sealed record Crest(IReadOnlyList<CrestStroke> Strokes);
+/// <summary>A faction's sign. Menus show it as a drawing, and the faction's home as simple shapes of light.</summary>
+/// <param name="Name">Name of its folder in <c>assets/factions</c>.</param>
+/// <param name="Shade">Its dark tone, as shown on screen (sRGB). The light one is the faction's accent.</param>
+/// <param name="Shapes">The simple shapes, within -1 to 1. X points to the right and Y down.</param>
+public sealed record Crest(string Name, Vector3 Shade, IReadOnlyList<CrestShape> Shapes);
 
-/// <summary>A curved stroke that gets thinner towards its end.</summary>
-/// <param name="Points">Points along the stroke.</param>
-/// <param name="Width">Its width at the start.</param>
-/// <param name="EndWidth">Its width at the end.</param>
-public sealed record CrestStroke(IReadOnlyList<Vector2> Points, float Width, float EndWidth)
+/// <summary>The area between two edges.</summary>
+/// <param name="First">Points along one edge.</param>
+/// <param name="Second">As many points along the other edge, in the same direction.</param>
+public sealed record CrestShape(IReadOnlyList<Vector2> First, IReadOnlyList<Vector2> Second)
 {
     private const int Segments = 14;
 
-    /// <summary>A smooth stroke.</summary>
-    /// <param name="start">Where it starts.</param>
-    /// <param name="bend">Where it is drawn to on its way.</param>
-    /// <param name="end">Where it ends.</param>
-    /// <param name="width">Its width at the start.</param>
-    /// <param name="endWidth">Its width at the end.</param>
-    /// <returns>The stroke.</returns>
-    public static CrestStroke Curve(
-        Vector2 start,
-        Vector2 bend,
-        Vector2 end,
-        float width,
-        float endWidth
-    ) =>
-        new(
-            [
-                .. Enumerable
-                    .Range(0, Segments + 1)
-                    .Select(i => (float)i / Segments)
-                    .Select(t =>
-                        Vector2.Lerp(Vector2.Lerp(start, bend, t), Vector2.Lerp(bend, end, t), t)
-                    ),
-            ],
-            width,
-            endWidth
-        );
+    /// <summary>The area between two curves.</summary>
+    /// <param name="first">Where the first curve starts, where it is drawn to on its way, and where it ends.</param>
+    /// <param name="second">The same for the second curve.</param>
+    /// <returns>The shape.</returns>
+    public static CrestShape Between(
+        (Vector2 Start, Vector2 Bend, Vector2 End) first,
+        (Vector2 Start, Vector2 Bend, Vector2 End) second
+    ) => new(Curve(first), Curve(second));
 
-    /// <summary>The stroke's two edges at one of its points.</summary>
-    /// <param name="index">The point's index.</param>
-    /// <param name="border">How much wider than usual the stroke is on either side.</param>
-    /// <returns>A point on each edge.</returns>
-    public (Vector2 Left, Vector2 Right) EdgesAt(int index, float border = 0)
-    {
-        var last = Points.Count - 1;
-        var along = Vector2.Normalize(
-            Points[Math.Min(index + 1, last)] - Points[Math.Max(index - 1, 0)]
-        );
-        var width = float.Lerp(Width, EndWidth, (float)index / last);
-        var side = new Vector2(-along.Y, along.X) * (width / 2 + border);
-        return (Points[index] - side, Points[index] + side);
-    }
+    /// <summary>The same shape on the other side.</summary>
+    /// <returns>The shape, with left and right swapped.</returns>
+    public CrestShape Mirror() => new([.. First.Select(Flip)], [.. Second.Select(Flip)]);
+
+    private static Vector2 Flip(Vector2 point) => point with { X = -point.X };
+
+    private static Vector2[] Curve((Vector2 Start, Vector2 Bend, Vector2 End) curve) =>
+        [
+            .. Enumerable
+                .Range(0, Segments + 1)
+                .Select(i => (float)i / Segments)
+                .Select(t =>
+                    Vector2.Lerp(
+                        Vector2.Lerp(curve.Start, curve.Bend, t),
+                        Vector2.Lerp(curve.Bend, curve.End, t),
+                        t
+                    )
+                ),
+        ];
 }

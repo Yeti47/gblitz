@@ -32,13 +32,20 @@ public sealed class FactionTests
     public void Crest_StaysWithinItsSquare() =>
         Assert.All(
             Factions
-                .SelectMany(faction => faction.Crest.Strokes)
-                .SelectMany(stroke => stroke.Points),
+                .SelectMany(faction => faction.Crest.Shapes)
+                .SelectMany(shape => shape.First.Concat(shape.Second)),
             point =>
             {
                 Assert.InRange(point.X, -1, 1);
                 Assert.InRange(point.Y, -1, 1);
             }
+        );
+
+    [Fact]
+    public void Crest_IsInTheAtlas() =>
+        // an outline, a dark tone, and a light one
+        Assert.All(Factions, faction =>
+            Assert.Equal(3, Font.Crest(faction.Crest.Name).Layers.Length)
         );
 
     [Fact]

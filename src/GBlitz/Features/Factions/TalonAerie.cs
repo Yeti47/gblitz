@@ -12,7 +12,7 @@ internal sealed class TalonAerie
     private const float Radius = 16.5f; // leaves some space around the gliders
     private const float Thickness = 1.3f;
     private const int Sectors = 48;
-    private const float CrestRadius = 4.6f;
+    private const float CrestRadius = 3.95f; // the tips of the wings stay inside the light
     private const float LightRadius = 5.35f; // around the crest
     private const float LightHeight = 0.015f; // above the floor, or both would flicker
 
@@ -161,13 +161,16 @@ internal sealed class TalonAerie
 
     private void AddCrest(Crest crest)
     {
-        foreach (var stroke in crest.Strokes)
+        foreach (var (first, second) in crest.Shapes)
         {
-            for (var i = 0; i < stroke.Points.Count - 1; i++)
+            for (var i = 0; i < first.Count - 1; i++)
             {
-                var (left, right) = stroke.EdgesAt(i);
-                var (nextLeft, nextRight) = stroke.EdgesAt(i + 1);
-                AddLight(OnFloor(left), OnFloor(right), OnFloor(nextRight), OnFloor(nextLeft));
+                AddLight(
+                    OnFloor(first[i]),
+                    OnFloor(second[i]),
+                    OnFloor(second[i + 1]),
+                    OnFloor(first[i + 1])
+                );
             }
         }
 

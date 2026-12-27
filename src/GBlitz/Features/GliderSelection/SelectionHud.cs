@@ -21,7 +21,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
     private const float RowHeight = 66;
     private const float BarHeight = 12;
     private const int StatCount = 6;
-    private const float CrestSize = 46; // half of its width
+    private const float CrestHeight = 132;
 
     private static readonly Vector4 White = new(0.96f, 0.98f, 1, 1);
     private static readonly Vector4 Muted = new(0.72f, 0.80f, 0.88f, 1);
@@ -111,31 +111,16 @@ internal sealed class SelectionHud(HudCanvas canvas)
     /// <summary>The faction's crest, name, and motto.</summary>
     private void DrawFaction(Faction faction)
     {
-        const float textLeft = Margin + 2 * CrestSize + 26;
+        const float textLeft = Margin + CrestHeight + 22;
         var accent = new Vector4(faction.Accent, 1);
-        DrawCrest(faction.Crest, new Vector2(Margin + CrestSize, 218), Ink, 0.07f);
-        DrawCrest(faction.Crest, new Vector2(Margin + CrestSize, 218), accent, 0);
-        canvas.Text(Upper(faction.Name), textLeft, 212, 44, accent);
-        canvas.Text(Upper(faction.Motto), textLeft, 250, 25, White);
-    }
-
-    private void DrawCrest(Crest crest, Vector2 center, Vector4 color, float border)
-    {
-        for (var i = 0; i < crest.Strokes.Count; i++)
-        {
-            var stroke = crest.Strokes[i];
-            for (var j = 0; j < stroke.Points.Count - 1; j++)
-            {
-                var (left, right) = stroke.EdgesAt(j, border);
-                var (nextLeft, nextRight) = stroke.EdgesAt(j + 1, border);
-                var (a, b) = (center + left * CrestSize, center + right * CrestSize);
-                var (c, d) = (center + nextLeft * CrestSize, center + nextRight * CrestSize);
-                canvas.Quad(a, b, c, d, color);
-                // the lines are only there for their smooth edges
-                canvas.Line(a, c, 2, color);
-                canvas.Line(b, d, 2, color);
-            }
-        }
+        canvas.Crest(
+            faction.Crest.Name,
+            new Vector2(Margin + CrestHeight / 2, 228), // about as wide as it is high
+            CrestHeight,
+            [Ink, new Vector4(faction.Crest.Shade, 1), accent]
+        );
+        canvas.Text(Upper(faction.Name), textLeft, 220, 44, accent);
+        canvas.Text(Upper(faction.Motto), textLeft, 258, 25, White);
     }
 
     private void DrawPanel(GliderSelection selection, Vector4 accent, float refusal)

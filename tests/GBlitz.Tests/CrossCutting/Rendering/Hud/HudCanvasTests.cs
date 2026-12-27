@@ -25,6 +25,37 @@ public sealed class HudCanvasTests
         Assert.Equal((small.Top * 2, small.Bottom * 2), (large.Top, large.Bottom));
     }
 
+    [Fact]
+    public void Crest_StacksItsLayers_AroundItsMiddle()
+    {
+        var canvas = new HudCanvas(Font);
+        canvas.Clear(1920, 1080);
+        Vector4[] colors = [Vector4.UnitX, Vector4.UnitY, Vector4.UnitZ];
+
+        canvas.Crest("talon_federation", new Vector2(300, 200), 100, colors);
+
+        var layers = canvas.Quads.ToArray();
+        Assert.Equal(colors, layers.Select(layer => layer.Color));
+        Assert.Equal(3, layers.Select(layer => layer.Uv).Distinct().Count());
+        Assert.All(layers, layer =>
+        {
+            Assert.Equal(300, (layer.Top.X + layer.Bottom.Z) / 2, tolerance: 0.01f);
+            Assert.Equal(200, (layer.Top.Y + layer.Bottom.W) / 2, tolerance: 0.01f);
+        });
+    }
+
+    [Fact]
+    public void Crest_Unknown_SaysWhatToDo()
+    {
+        var canvas = new HudCanvas(Font);
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            canvas.Crest("nobody", Vector2.Zero, 100, [])
+        );
+
+        Assert.Contains("build.py", error.Message);
+    }
+
     [Theory]
     [InlineData(1920, 1080, 1920, 1080)]
     [InlineData(2560, 1080, 2560, 1080)]

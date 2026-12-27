@@ -99,6 +99,29 @@ public sealed class HudCanvas(HudFont font)
         }
     }
 
+    /// <summary>Adds a crest.</summary>
+    /// <param name="name">Name of its folder in <c>assets/factions</c>.</param>
+    /// <param name="center">Its middle.</param>
+    /// <param name="height">Its height.</param>
+    /// <param name="colors">The colours of its outline, its dark tone, and its light tone.</param>
+    public void Crest(string name, Vector2 center, float height, ReadOnlySpan<Vector4> colors)
+    {
+        var crest = font.Crest(name);
+        var half = crest.Size * height / 2;
+        for (var i = 0; i < crest.Layers.Length; i++)
+        {
+            Add(
+                center - half,
+                center + new Vector2(half.X, -half.Y),
+                center + new Vector2(-half.X, half.Y),
+                center + half,
+                crest.Layers[i],
+                colors[i],
+                hasRim: i == 0 // the others would darken the layers below them
+            );
+        }
+    }
+
     /// <summary>Adds a filled bar, slanted like the font.</summary>
     /// <param name="x">Left edge.</param>
     /// <param name="y">Upper edge.</param>
@@ -164,7 +187,8 @@ public sealed class HudCanvas(HudFont font)
         Vector2 bottomRight,
         Vector4 uv,
         Vector4 color,
-        bool isSmooth = false
+        bool isSmooth = false,
+        bool hasRim = true
     )
     {
         if (_count < MaxQuads)
@@ -174,7 +198,7 @@ public sealed class HudCanvas(HudFont font)
                 new Vector4(bottomLeft, bottomRight.X, bottomRight.Y) * _scale,
                 uv,
                 color,
-                new Vector4(isSmooth ? 1 : 0, 0, 0, 0)
+                new Vector4(isSmooth ? 1 : 0, hasRim ? 0 : 1, 0, 0)
             );
         }
     }
