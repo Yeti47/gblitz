@@ -138,4 +138,14 @@ flowchart LR
   Tone --> Offscreen[Offscreen image]
 ```
 
+The gliders' 4K images are stored as PNG files. While loading, a compute shader compresses them into the formats that the
+GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all six
+gliders in the selection, the game uses about 1.3 GB of graphics memory instead of 3.6 GB.
+
+```mermaid
+flowchart LR
+  Png[PNG in the .glb file] -->|decoded, several at once| Pixels
+  Pixels -->|one after the other| Mipmaps --> Compute[compress.comp] --> Texture[BC7 or BC5 texture]
+```
+
 Conventions for contributors, human or not, are in [`AGENTS.md`](AGENTS.md).

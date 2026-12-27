@@ -138,6 +138,18 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Tonemap);
     }
 
+    /// <summary>Reads a compiled shader.</summary>
+    /// <param name="name">Name of its source file.</param>
+    /// <returns>The code, as SPIR-V.</returns>
+    public static byte[] ReadShader(string name)
+    {
+        using var stream = typeof(Pipelines).Assembly.GetManifestResourceStream($"{name}.spv")
+            ?? throw new InvalidOperationException($"Shader '{name}' is not embedded in the game.");
+        var code = new byte[stream.Length];
+        stream.ReadExactly(code);
+        return code;
+    }
+
     private SDL_GPUGraphicsPipeline* Create(
         string vertexShader,
         ShaderResources vertexResources,
@@ -275,10 +287,7 @@ internal sealed unsafe class Pipelines : IDisposable
         ShaderResources resources
     )
     {
-        using var stream = typeof(Pipelines).Assembly.GetManifestResourceStream($"{name}.spv")
-            ?? throw new InvalidOperationException($"Shader '{name}' is not embedded in the game.");
-        var code = new byte[stream.Length];
-        stream.ReadExactly(code);
+        var code = ReadShader(name);
         fixed (byte* codePointer = code)
         fixed (byte* entryPoint = "main\0"u8)
         {

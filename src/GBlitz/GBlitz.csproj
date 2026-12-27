@@ -48,7 +48,7 @@
 
   <!-- GLSL -> SPIR-V, embedded as "<name>.spv". Needs glslc (package "shaderc", or the Vulkan SDK). -->
   <ItemGroup>
-    <Shader Include="CrossCutting/Rendering/Shaders/*.vert;CrossCutting/Rendering/Shaders/*.frag" />
+    <Shader Include="CrossCutting/Rendering/Shaders/*.vert;CrossCutting/Rendering/Shaders/*.frag;CrossCutting/Rendering/Shaders/*.comp" />
     <ShaderInclude Include="CrossCutting/Rendering/Shaders/*.glsl" />
   </ItemGroup>
   <Target

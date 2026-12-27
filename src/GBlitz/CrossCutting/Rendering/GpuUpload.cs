@@ -16,9 +16,9 @@ internal sealed unsafe class GpuUpload
     private readonly SDL_GPUCopyPass* _copy;
     private readonly List<nint> _needMipmaps = [];
 
-    public GpuUpload(GraphicsContext graphics)
+    public GpuUpload(SDL_GPUDevice* device)
     {
-        _device = graphics.Device;
+        _device = device;
         _commands = SdlGuard.Check(SDL_AcquireGPUCommandBuffer(_device), "start an upload");
         _copy = SDL_BeginGPUCopyPass(_commands);
     }
@@ -28,7 +28,7 @@ internal sealed unsafe class GpuUpload
     {
         if (source.File.IsEmpty)
         {
-            return new DecodedImage(source.Fallback, 1, 1, source.IsColor);
+            return new DecodedImage(source.Fallback, 1, 1, source.Kind);
         }
 
         fixed (byte* file = source.File.Span)
@@ -51,12 +51,7 @@ internal sealed unsafe class GpuUpload
                 ).CopyTo(pixels.AsSpan(y * rowBytes));
             }
 
-            var image = new DecodedImage(
-                pixels,
-                (uint)surface->w,
-                (uint)surface->h,
-                source.IsColor
-            );
+            var image = new DecodedImage(pixels, (uint)surface->w, (uint)surface->h, source.Kind);
             SDL_DestroySurface(surface);
             return image;
         }
@@ -65,22 +60,7 @@ internal sealed unsafe class GpuUpload
     /// <summary>Creates a texture, with mipmaps.</summary>
     public SDL_GPUTexture* Texture(DecodedImage image)
     {
-        var info = new SDL_GPUTextureCreateInfo
-        {
-            type = SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D,
-            format = image.IsColor
-                ? SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
-                : SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
-            // the GPU renders the mipmaps, hence also a colour target
-            usage =
-                SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER
-                | SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
-            width = image.Width,
-            height = image.Height,
-            layer_count_or_depth = 1,
-            num_levels = image.MipLevels,
-        };
-        var texture = SdlGuard.Check(SDL_CreateGPUTexture(_device, &info), "create a texture");
+        var texture = CreateTexture(_device, image);
         if (image.MipLevels > 1)
         {
             _needMipmaps.Add((nint)texture);
@@ -98,6 +78,28 @@ internal sealed unsafe class GpuUpload
         SDL_UploadToGPUTexture(_copy, &source, &destination, false);
         SDL_ReleaseGPUTransferBuffer(_device, staging); // freed once the copy is done
         return texture;
+    }
+
+    /// <summary>Creates an empty, uncompressed texture that fits an image and its mipmaps.</summary>
+    public static SDL_GPUTexture* CreateTexture(SDL_GPUDevice* device, DecodedImage image)
+    {
+        var info = new SDL_GPUTextureCreateInfo
+        {
+            type = SDL_GPUTextureType.SDL_GPU_TEXTURETYPE_2D,
+            format =
+                image.Kind == ImageKind.Color
+                    ? SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB
+                    : SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+            // the GPU renders the mipmaps, hence also a colour target
+            usage =
+                SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER
+                | SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
+            width = image.Width,
+            height = image.Height,
+            layer_count_or_depth = 1,
+            num_levels = image.MipLevels,
+        };
+        return SdlGuard.Check(SDL_CreateGPUTexture(device, &info), "create a texture");
     }
 
     /// <summary>Creates a buffer.</summary>
@@ -148,15 +150,28 @@ internal sealed unsafe class GpuUpload
     }
 }
 
+/// <summary>What the channels of an image mean. The values match the formats in compress.comp.</summary>
+internal enum ImageKind
+{
+    /// <summary>Independent values.</summary>
+    Data = 0,
+
+    /// <summary>A colour, sRGB.</summary>
+    Color = 1,
+
+    /// <summary>A direction. Only X and Y count, because Z follows from them.</summary>
+    Normal = 2,
+}
+
 /// <summary>A PNG file, and the pixel to use instead if there is none.</summary>
 internal readonly record struct ImageSource(
     ReadOnlyMemory<byte> File,
     byte[] Fallback,
-    bool IsColor
+    ImageKind Kind
 );
 
 /// <summary>Pixels ready for the GPU.</summary>
-internal readonly record struct DecodedImage(byte[] Pixels, uint Width, uint Height, bool IsColor)
+internal readonly record struct DecodedImage(byte[] Pixels, uint Width, uint Height, ImageKind Kind)
 {
     public uint MipLevels => (uint)BitOperations.Log2(Math.Max(Width, Height)) + 1;
 }

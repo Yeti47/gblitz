@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using SDL;
@@ -8,7 +9,7 @@ namespace GBlitz.CrossCutting.Rendering;
 /// <summary>Copies models from main memory to the GPU.</summary>
 public interface IModelUploader
 {
-    /// <summary>Uploads a model. Slow (decodes images): do it while loading, not during a race.</summary>
+    /// <summary>Uploads a model. Slow (decodes and compresses images): do it while loading, not during a race.</summary>
     /// <param name="model">The model.</param>
     /// <returns>The uploaded model; the caller disposes it.</returns>
     GpuModel Upload(ModelData model);
@@ -16,44 +17,65 @@ public interface IModelUploader
 
 /// <inheritdoc />
 /// <param name="graphics">The GPU device.</param>
-public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploader
+public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploader, IDisposable
 {
     // Stand-ins for missing images: neutral when multiplied, and a normal pointing straight out.
     private static readonly byte[] White = [255, 255, 255, 255];
     private static readonly byte[] FlatNormal = [128, 128, 255, 255];
 
+    private readonly TextureCompressor _compressor = new(graphics);
+
     /// <inheritdoc />
     public GpuModel Upload(ModelData model)
     {
-        // Decoding a 4K PNG takes far longer than uploading it, so decode all of them at once.
-        var images = model
-            .Meshes.SelectMany(mesh =>
-                new[]
-                {
-                    new ImageSource(mesh.Material.BaseColorImage, White, IsColor: true),
-                    new ImageSource(mesh.Material.NormalImage, FlatNormal, IsColor: false),
-                    new ImageSource(mesh.Material.OrmImage, White, IsColor: false),
-                    new ImageSource(mesh.Material.EmissiveImage, White, IsColor: true),
-                }
-            )
-            .AsParallel()
-            .AsOrdered()
-            .Select(GpuUpload.Decode)
-            .ToArray();
+        var upload = new GpuUpload(graphics.Device);
+        var textures = new List<nint>();
+        var textureBytes = 0L;
+        // Decoding a 4K PNG takes far longer than compressing it, so decode several at once, and take each when it is ready.
+        foreach (
+            var image in model
+                .Meshes.SelectMany(mesh =>
+                    new[]
+                    {
+                        new ImageSource(mesh.Material.BaseColorImage, White, ImageKind.Color),
+                        new ImageSource(mesh.Material.NormalImage, FlatNormal, ImageKind.Normal),
+                        new ImageSource(mesh.Material.OrmImage, White, ImageKind.Data),
+                        new ImageSource(mesh.Material.EmissiveImage, White, ImageKind.Color),
+                    }
+                )
+                .AsParallel()
+                .AsOrdered()
+                .WithMergeOptions(ParallelMergeOptions.NotBuffered)
+                .Select(GpuUpload.Decode)
+        )
+        {
+            // stand-ins are smaller than the smallest block of a compressed texture
+            if (_compressor.IsSupported && image.MipLevels > 1)
+            {
+                var (texture, bytes) = _compressor.Compress(image);
+                textures.Add(texture);
+                textureBytes += bytes;
+            }
+            else
+            {
+                textures.Add((nint)upload.Texture(image));
+                // a full mip chain adds a third
+                textureBytes += image.Pixels.LongLength * (image.MipLevels > 1 ? 4 : 3) / 3;
+            }
+        }
 
-        var upload = new GpuUpload(graphics);
-        var textures = images.Select(image => (nint)upload.Texture(image)).ToArray();
         var meshes = model
-            .Meshes.Select((mesh, i) => CreateMesh(upload, mesh, textures.AsSpan(i * 4, 4)))
+            .Meshes.Select(
+                (mesh, i) =>
+                    CreateMesh(upload, mesh, CollectionsMarshal.AsSpan(textures).Slice(i * 4, 4))
+            )
             .ToArray();
         upload.Submit();
-
-        // a full mip chain adds a third
-        var textureBytes = images.Sum(image =>
-            image.Pixels.LongLength * (image.MipLevels > 1 ? 4 : 3) / 3
-        );
         return new GpuModel(graphics, meshes, textureBytes);
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _compressor.Dispose();
 
     private static GpuMesh CreateMesh(GpuUpload upload, MeshData mesh, ReadOnlySpan<nint> textures)
     {

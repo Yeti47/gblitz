@@ -57,9 +57,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 
         _instances = new DynamicBuffer(_device, MaxInstances * (uint)sizeof(Matrix4x4));
         _hudQuads = new DynamicBuffer(_device, HudCanvas.MaxQuads * (uint)sizeof(HudQuad));
-        var upload = new GpuUpload(graphics);
+        var upload = new GpuUpload(graphics.Device);
         _hudAtlas = upload.Texture(
-            GpuUpload.Decode(new ImageSource(font.Atlas, [], IsColor: false))
+            GpuUpload.Decode(new ImageSource(font.Atlas, [], ImageKind.Data))
         );
         upload.Submit();
 

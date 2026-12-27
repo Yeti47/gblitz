@@ -21,7 +21,9 @@ void main() {
     vec4 base = texture(baseColorMap, inUv) * material.baseColor;
     vec3 orm = texture(ormMap, inUv).rgb;
     vec3 geometric = normalize(inNormal) * (gl_FrontFacing ? 1.0 : -1.0);
-    vec3 map = texture(normalMap, inUv).xyz * 2.0 - 1.0;
+    // compressed normals only have X and Y
+    vec2 tilt = texture(normalMap, inUv).xy * 2.0 - 1.0;
+    vec3 map = vec3(tilt, sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
     vec3 bitangent = cross(inNormal, inTangent.xyz) * inTangent.w;
     vec3 n = normalize(map.x * inTangent.xyz + map.y * bitangent + map.z * geometric);
     float visibility = sunVisibility(shadowMap, inPosition, geometric);

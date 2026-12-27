@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- to read textures back from the GPU -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <OutputType>Exe</OutputType>
     <!-- test names say what they check; no XML docs needed -->
     <NoWarn>$(NoWarn);CS1591</NoWarn>
