@@ -48,12 +48,18 @@ def font(sz):
     return ImageFont.load_default(sz)
 def text(t, sz=220):
     F = font(sz); b = F.getbbox(t); im = Image.new('L', (b[2]-b[0]+20, b[3]-b[1]+20)); ImageDraw.Draw(im).text((10-b[0], 10-b[1]), t, 255, F); return np.asarray(im, np.float32)/255
+def calligraphy(t, sz=260):
+    """Japanese characters, from top to bottom. Needs the Noto CJK fonts (index 0 of the collection is Japanese)."""
+    F = ImageFont.truetype('/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc', sz, index=0); im = Image.new('L', (sz+40, (sz+20)*len(t)+20)); d = ImageDraw.Draw(im)
+    for k, c in enumerate(t): d.text((20+sz/2, 10+(k+.5)*(sz+20)), c, 255, F, anchor='mm')
+    return np.asarray(im, np.float32)/255
 # second digit of a start number, as polygons in a 900 x 520 image
 DIGITS = {
     1: [(500, 20), (690, 20), (690, 500), (580, 500), (580, 125), (500, 125)],
     2: [(470, 20), (770, 20), (810, 60), (810, 270), (770, 310), (580, 310), (580, 400), (810, 400), (810, 500), (470, 500), (470, 250), (510, 210), (700, 210), (700, 120), (470, 120)],
     3: [(470, 20), (770, 20), (810, 60), (810, 225), (775, 260), (810, 295), (810, 460), (770, 500), (470, 500), (470, 400), (700, 400), (700, 310), (530, 310), (530, 210), (700, 210), (700, 120), (470, 120)],
     4: [(470, 20), (580, 20), (580, 240), (700, 240), (700, 20), (810, 20), (810, 500), (700, 500), (700, 345), (510, 345), (470, 305)],
+    5: [(470, 20), (810, 20), (810, 120), (580, 120), (580, 215), (770, 215), (810, 255), (810, 460), (770, 500), (470, 500), (470, 400), (700, 400), (700, 315), (470, 315)],
 }
 def number(n):
     """A start number like 01, slanted."""

@@ -6,16 +6,19 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 sunDirection;   // towards the sun
     vec4 sunColor;
     vec4 shadowTexel;    // x: 1 / shadow map size, y: world size of one shadow texel
-    vec4 haze;           // x: density per metre, y: distance it starts at
+    vec4 haze;           // x: density per metre, y: distance it starts at, z: how cloudy it is
+    vec4 zenith;
+    vec4 horizon;
+    vec4 below;          // light from below
+    vec4 ground;
+    vec4 grid;
 } scene;
 
 const float PI = 3.14159265;
 
 // The sky without the ground. Roughness widens the transitions, standing in for a prefiltered cube map.
 vec3 skyColor(vec3 dir, float roughness) {
-    const vec3 zenith = vec3(0.10, 0.22, 0.50);
-    const vec3 horizon = vec3(0.72, 0.80, 0.92);
-    vec3 sky = mix(horizon, zenith, pow(clamp(dir.y, 0.0, 1.0), mix(0.55, 1.0, roughness)));
+    vec3 sky = mix(scene.horizon.rgb, scene.zenith.rgb, pow(clamp(dir.y, 0.0, 1.0), mix(0.55, 1.0, roughness)));
     float halo = max(dot(dir, scene.sunDirection.xyz), 0.0);
     return sky + scene.sunColor.rgb * pow(halo, mix(90.0, 4.0, roughness)) * mix(0.12, 0.02, roughness);
 }
@@ -29,9 +32,23 @@ vec3 applyHaze(vec3 color, vec3 position) {
 
 // What a surface reflects: the sky, and the ground below it.
 vec3 environment(vec3 dir, float roughness) {
-    const vec3 ground = vec3(0.055, 0.065, 0.085);
     float blur = mix(0.02, 0.9, roughness);
-    return mix(ground, skyColor(dir, roughness), smoothstep(-blur, blur, dir.y));
+    return mix(scene.below.rgb, skyColor(dir, roughness), smoothstep(-blur, blur, dir.y));
+}
+
+float hash(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))) * 43758.5453); }
+
+// Billows, from 0 to 1.
+float billows(vec2 p) {
+    float sum = 0.0, weight = 0.5;
+    for (int i = 0; i < 5; i++) {
+        vec2 cell = floor(p), t = fract(p);
+        t = t * t * (3.0 - 2.0 * t);
+        sum += weight * mix(mix(hash(cell), hash(cell + vec2(1, 0)), t.x), mix(hash(cell + vec2(0, 1)), hash(cell + 1.0), t.x), t.y);
+        p = mat2(1.6, 1.2, -1.2, 1.6) * p; // turned, so that the cells don't show
+        weight *= 0.5;
+    }
+    return sum;
 }
 
 float sunVisibility(sampler2DShadow shadowMap, vec3 position, vec3 normal) {

@@ -25,11 +25,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     /// <summary>The most models in one frame, counting every copy.</summary>
     public const int MaxInstances = 512;
 
-    // Late-morning sun from the front left; brightness relative to a sky of about 1.
+    // Late-morning sun from the front left.
     private static readonly Vector3 SunDirection = Vector3.Normalize(
         new Vector3(0.55f, 0.75f, 0.45f)
     );
-    private static readonly Vector4 SunColor = new(3.4f, 3.15f, 2.8f, 0);
 
     // the haze has swallowed the ground well before its edge
     private const float GroundHalfSize = 6000;
@@ -174,19 +173,25 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var commands = frame.Commands;
         var viewProjection = scene.Camera.ViewProjection((float)frame.Width / frame.Height);
         Matrix4x4.Invert(viewProjection, out var inverse);
+        var atmosphere = scene.Atmosphere;
         var uniforms = new SceneUniforms(
             sun,
             inverse,
             new Vector4(scene.Camera.Position, 1),
             new Vector4(SunDirection, 0),
-            SunColor,
+            new Vector4(atmosphere.Sun, 0),
             new Vector4(
                 1f / RenderTargets.ShadowMapSize,
                 scene.ShadowRadius * 2 / RenderTargets.ShadowMapSize,
                 0,
                 0
             ),
-            new Vector4(scene.HazeDensity, scene.HazeStart, 0, 0)
+            new Vector4(scene.HazeDensity, scene.HazeStart, atmosphere.Clouds, 0),
+            new Vector4(atmosphere.Zenith, 0),
+            new Vector4(atmosphere.Horizon, 0),
+            new Vector4(atmosphere.Below, 0),
+            new Vector4(atmosphere.Ground, 0),
+            new Vector4(atmosphere.Grid, 0)
         );
         var view = new ViewUniforms(
             viewProjection,
@@ -378,7 +383,12 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 SunDirection,
         Vector4 SunColor,
         Vector4 ShadowTexel,
-        Vector4 Haze
+        Vector4 Haze,
+        Vector4 Zenith,
+        Vector4 Horizon,
+        Vector4 Below,
+        Vector4 Ground,
+        Vector4 Grid
     );
 
     /// <summary>Matches <c>Finish</c> in tonemap.frag.</summary>

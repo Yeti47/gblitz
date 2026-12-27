@@ -1,5 +1,6 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Features.Factions;
 using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.GliderSelection;
@@ -21,11 +22,13 @@ internal sealed class SelectionHud(HudCanvas canvas)
     private const float RowHeight = 66;
     private const float BarHeight = 12;
     private const int StatCount = 6;
+    private const float CrestSize = 46; // half of its width
 
     private static readonly Vector4 White = new(0.96f, 0.98f, 1, 1);
     private static readonly Vector4 Muted = new(0.72f, 0.80f, 0.88f, 1);
     private static readonly Vector4 Amber = new(1, 0.62f, 0.15f, 1);
     private static readonly Vector4 Red = new(1, 0.30f, 0.24f, 1);
+    private static readonly Vector4 Ink = new(0.02f, 0.04f, 0.07f, 0.9f);
     private static readonly Vector4 Shade = new(0.02f, 0.04f, 0.07f, 0.72f);
     private static readonly Vector4 Groove = new(1, 1, 1, 0.13f);
     private static readonly Vector4 Grid = new(1, 1, 1, 0.22f);
@@ -89,6 +92,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
             canvas.Bar(Margin + i * 74, 132, 60, 9, i == selection.Index ? accent : Groove);
         }
 
+        DrawFaction(design.Faction);
         canvas.Text(Upper(design.Character), Margin, 832, 36, accent);
         canvas.Text(Upper(design.Name), Margin - 4, 918, 96, White);
         canvas.Text(Upper(design.Description), Margin, 964, 24, Muted);
@@ -97,6 +101,36 @@ internal sealed class SelectionHud(HudCanvas canvas)
             var end = canvas.Width - PanelWidth - Margin;
             canvas.Text("<", Margin, 560, 84, accent);
             canvas.Text(">", end, 560, 84, accent, HudAlign.Right);
+        }
+    }
+
+    /// <summary>The faction's crest, name, and motto.</summary>
+    private void DrawFaction(Faction faction)
+    {
+        const float textLeft = Margin + 2 * CrestSize + 26;
+        var accent = new Vector4(faction.Accent, 1);
+        DrawCrest(faction.Crest, new Vector2(Margin + CrestSize, 218), Ink, 0.07f);
+        DrawCrest(faction.Crest, new Vector2(Margin + CrestSize, 218), accent, 0);
+        canvas.Text(Upper(faction.Name), textLeft, 212, 44, accent);
+        canvas.Text(Upper(faction.Motto), textLeft, 250, 25, White);
+    }
+
+    private void DrawCrest(Crest crest, Vector2 center, Vector4 color, float border)
+    {
+        for (var i = 0; i < crest.Strokes.Count; i++)
+        {
+            var stroke = crest.Strokes[i];
+            for (var j = 0; j < stroke.Points.Count - 1; j++)
+            {
+                var (left, right) = stroke.EdgesAt(j, border);
+                var (nextLeft, nextRight) = stroke.EdgesAt(j + 1, border);
+                var (a, b) = (center + left * CrestSize, center + right * CrestSize);
+                var (c, d) = (center + nextLeft * CrestSize, center + nextRight * CrestSize);
+                canvas.Quad(a, b, c, d, color);
+                // the lines are only there for their smooth edges
+                canvas.Line(a, c, 2, color);
+                canvas.Line(b, d, 2, color);
+            }
         }
     }
 
@@ -131,6 +165,21 @@ internal sealed class SelectionHud(HudCanvas canvas)
                 25,
                 isRefused ? Red : Muted
             );
+        }
+        else
+        {
+            const float lineHeight = 29;
+            var lore = selection.Current.Design.Faction.Lore;
+            for (var i = 0; i < lore.Count; i++)
+            {
+                canvas.Text(
+                    lore[i],
+                    left + Padding,
+                    PanelBottom - 22 - (lore.Count - 1 - i) * lineHeight,
+                    23,
+                    Muted
+                );
+            }
         }
     }
 

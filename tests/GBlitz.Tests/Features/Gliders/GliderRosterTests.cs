@@ -26,7 +26,12 @@ public sealed class GliderRosterTests
         var glider = GliderRoster.Find(name);
         var effects = new GliderEffects(new GlbModelLoader().Load(glider.Model).Sockets);
 
-        var jets = glider == GliderRoster.SparkingKestrel ? 4 : 3;
+        var jets = glider.Name switch
+        {
+            "Sparking Kestrel" => 4,
+            "Phantom Crane" => 2,
+            _ => 3,
+        };
         Assert.Equal((jets, 6), (effects.Jets, effects.Pads));
     }
 
@@ -42,7 +47,7 @@ public sealed class GliderRosterTests
         var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
 
         Assert.Contains(
-            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel",
+            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane",
             error.Message
         );
     }

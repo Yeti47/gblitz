@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.Features.Factions;
 using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.Gliders;
@@ -8,6 +9,9 @@ public sealed record GliderDesign
 {
     /// <summary>What it is called.</summary>
     public required string Name { get; init; }
+
+    /// <summary>Whom it races for.</summary>
+    public required Faction Faction { get; init; }
 
     /// <summary>Its character, in a word or two.</summary>
     public required string Character { get; init; }

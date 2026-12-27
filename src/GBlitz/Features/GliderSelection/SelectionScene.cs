@@ -3,15 +3,15 @@ using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Features.Factions;
 using GBlitz.Features.Gliders;
 
 namespace GBlitz.Features.GliderSelection;
 
-/// <summary>All gliders on a carousel, with the selected one in front.</summary>
+/// <summary>All gliders on a carousel at the home of their faction, with the selected one in front.</summary>
 internal sealed class SelectionScene : IDisposable
 {
     private const float FieldOfView = 35 * MathF.PI / 180;
-    private const float CarouselRadius = 9;
     private const float CarouselResponse = 7; // per second
     private const float ZoomResponse = 6;
     private const float SpinSpeed = 0.35f; // radians per second
@@ -19,13 +19,13 @@ internal sealed class SelectionScene : IDisposable
     private const float BobHeight = 0.05f;
     private const float BobSpeed = 1.6f;
 
-    // the longest glider is 6.7 m long; closer while tuning, as the attention is on this one glider
+    // the longest glider is 7.4 m long, and its nose is 4.6 m from the centre; closer while tuning, as the attention is on this one glider
     private const float ChoosingWidth = 10;
     private const float TuningWidth = 8.8f;
-    private const float CameraHeight = 0.24f; // of the distance
-    private const float TargetHeight = -0.45f; // leaves room below for the name
+    private const float CameraHeight = 0.125f; // of the distance; low enough to see the sky
+    private const float TargetHeight = 0.05f;
 
-    private const float FloorHeight = -0.87f; // just above the ground
+    private const float RingHeight = Backdrop.FloorHeight + 0.03f;
     private const float RingInner = 3.7f;
     private const float RingOuter = 3.82f;
     private const float RingBrightness = 1.6f;
@@ -33,8 +33,10 @@ internal sealed class SelectionScene : IDisposable
     private readonly ISceneRenderer _renderer;
     private readonly int _count;
     private readonly GpuModel[] _rings;
-    private readonly SceneModel[] _models;
-    private readonly Matrix4x4[] _transforms;
+    private readonly Dictionary<Faction, Stage> _stages = new(
+        ReferenceEqualityComparer.Instance // comparing all of their content would be slow
+    );
+    private Stage _stage;
     private float _turn;
     private float _zoom;
     private float _time;
@@ -55,14 +57,22 @@ internal sealed class SelectionScene : IDisposable
                 )
             ),
         ];
-        _models =
+        SceneModel[] guests =
         [
             .. GliderRoster.All.Select(
                 (design, i) => new SceneModel(gliders.Get(design).Model, i, 1)
             ),
             .. _rings.Select((ring, i) => new SceneModel(ring, _count + i, 1)),
         ];
-        _transforms = new Matrix4x4[2 * _count];
+        foreach (var faction in GliderRoster.All.Select(design => design.Faction))
+        {
+            if (!_stages.ContainsKey(faction))
+            {
+                _stages.Add(faction, new Stage(faction.Backdrop, guests, guests.Length, uploader));
+            }
+        }
+
+        _stage = _stages[GliderRoster.All[0].Faction];
     }
 
     /// <summary>Lets time pass.</summary>
@@ -79,16 +89,19 @@ internal sealed class SelectionScene : IDisposable
             selection.IsTuning ? 1 : 0,
             1 - MathF.Exp(-ZoomResponse * seconds)
         );
+        _stage = _stages[selection.Current.Design.Faction];
+        _stage.Update(seconds);
+        var transforms = _stage.Guests;
         for (var i = 0; i < _count; i++)
         {
             var (sin, cos) = MathF.SinCos((i - _turn) * MathF.Tau / _count);
-            var place = new Vector3(sin, 0, cos - 1) * CarouselRadius;
+            var place = new Vector3(sin, 0, cos - 1) * Backdrop.CarouselRadius;
             var bob = Vector3.UnitY * (MathF.Sin(_time * BobSpeed + i * 1.7f) * BobHeight);
-            _transforms[i] =
+            transforms[i] =
                 Matrix4x4.CreateRotationY(FirstAngle + _time * SpinSpeed)
                 * Matrix4x4.CreateTranslation(place + bob);
-            _transforms[_count + i] = Matrix4x4.CreateTranslation(
-                place + Vector3.UnitY * FloorHeight
+            transforms[_count + i] = Matrix4x4.CreateTranslation(
+                place + Vector3.UnitY * RingHeight
             );
         }
     }
@@ -99,19 +112,8 @@ internal sealed class SelectionScene : IDisposable
     /// <param name="panelWidth">How much of the right side is covered, relative to the frame's height.</param>
     public void Draw(in Frame frame, ReadOnlySpan<HudQuad> hud, float panelWidth)
     {
-        _renderer.Draw(
-            frame,
-            new Scene
-            {
-                Camera = CameraFor((float)frame.Width / frame.Height, panelWidth),
-                Models = _models,
-                Transforms = _transforms,
-                ShadowRadius = 2 * CarouselRadius,
-                ShadowCenter = -Vector3.UnitZ * CarouselRadius,
-                Vignette = 0.4f,
-                Hud = hud,
-            }
-        );
+        var camera = CameraFor((float)frame.Width / frame.Height, panelWidth);
+        _stage.Draw(_renderer, frame, camera, hud);
     }
 
     /// <inheritdoc />
@@ -120,6 +122,11 @@ internal sealed class SelectionScene : IDisposable
         foreach (var ring in _rings)
         {
             ring.Dispose();
+        }
+
+        foreach (var stage in _stages.Values)
+        {
+            stage.Dispose();
         }
     }
 

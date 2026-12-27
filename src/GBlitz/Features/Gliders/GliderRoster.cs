@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.Features.Factions;
 using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.Gliders;
@@ -11,6 +12,7 @@ public static class GliderRoster
         new()
         {
             Name = "Arctic Eagle",
+            Faction = TalonFederation.Faction,
             Character = "All-rounder",
             Description = "Good at everything, and never caught off guard.",
             Model = "gliders/glider_01.glb",
@@ -24,6 +26,7 @@ public static class GliderRoster
         new()
         {
             Name = "Night Raven",
+            Faction = TalonFederation.Faction,
             Character = "Thief",
             Description = "Nimble on the ground and in the air, but fragile.",
             Model = "gliders/glider_02.glb",
@@ -44,6 +47,7 @@ public static class GliderRoster
         new()
         {
             Name = "Raging Phoenix",
+            Faction = TalonFederation.Faction,
             Character = "Sprinter",
             Description = "Slow to get going, but unbeatable on a straight.",
             Model = "gliders/glider_03.glb",
@@ -67,6 +71,7 @@ public static class GliderRoster
         new()
         {
             Name = "Sparking Kestrel",
+            Faction = TalonFederation.Faction,
             Character = "Daredevil",
             Description = "Explosive out of every corner, but hard to tame.",
             Model = "gliders/glider_04.glb",
@@ -82,9 +87,33 @@ public static class GliderRoster
             Accent = new Vector3(1, 0.87f, 0.12f),
         };
 
+    /// <summary>
+    /// A crane out of a ghost story, with sickles for wings. Holds its line through every corner and takes a hit, but the
+    /// long straights belong to others.
+    /// </summary>
+    public static GliderDesign PhantomCrane { get; } =
+        new()
+        {
+            Name = "Phantom Crane",
+            Faction = TalonFederation.Faction,
+            Character = "Swordmaster",
+            Description = "Cuts through corners like a blade, but gets outrun on a straight.",
+            Model = "gliders/glider_05.glb",
+            Stats = new GliderStats(
+                Durability: 6,
+                MaxSpeed: 3,
+                Turbo: 4,
+                Aerodynamics: 3,
+                Acceleration: 6,
+                Grip: 8
+            ),
+            JetColor = new Vector3(1.9f, 1.2f, 6),
+            Accent = new Vector3(0.68f, 0.56f, 1),
+        };
+
     /// <summary>Every glider, in the order in which they are offered.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =
-    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel];
+    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane];
 
     /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
     /// <param name="name">The name, in upper or lower case.</param>

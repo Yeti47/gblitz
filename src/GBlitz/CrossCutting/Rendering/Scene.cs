@@ -30,6 +30,9 @@ public readonly ref struct Scene()
     /// <summary>Distance at which things start to fade.</summary>
     public float HazeStart { get; init; }
 
+    /// <summary>The light and the colours.</summary>
+    public Atmosphere Atmosphere { get; init; } = Atmosphere.Day;
+
     /// <summary>Where the camera was in the previous frame. Only needed for motion blur.</summary>
     public Camera PreviousCamera { get; init; }
 
