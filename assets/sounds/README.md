@@ -1,7 +1,7 @@
 # Sound effects
 
 All synthesized by `build.py`, without samples from elsewhere: run it to rebuild the files after a change. How loud and
-how high each one plays at any moment is decided in `src/GBlitz/Features/Race/RaceAudio.cs`.
+how high each one plays at any moment is decided in `RaceAudio.cs` and `SelectionAudio.cs`.
 
 | File | Plays |
 |---|---|
@@ -11,4 +11,5 @@ how high each one plays at any moment is decided in `src/GBlitz/Features/Race/Ra
 | `scrape` | While touching a rail |
 | `recharge` | On a recharge strip, until the health is full |
 | `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `side_thrust`, `explosion` | Once per event |
+| `menu_move`, `menu_confirm`, `menu_back`, `menu_deny` | In the glider selection |
 | `alarm` | Again and again while the health is critical |

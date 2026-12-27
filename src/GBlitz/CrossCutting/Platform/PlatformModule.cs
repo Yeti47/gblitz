@@ -22,7 +22,13 @@ public static class PlatformModule
         services.AddSingleton<WindowTarget>();
         services.AddSingleton<OffscreenTarget>();
         services.AddSingleton<IViewerInputReader, SdlViewerInputReader>();
-        services.AddSingleton<IPilotInputReader, SdlPilotInputReader>();
+        services.AddSingleton<SdlInputReader>();
+        services.AddSingleton<IPilotInputReader>(provider =>
+            provider.GetRequiredService<SdlInputReader>()
+        );
+        services.AddSingleton<IMenuInputReader>(provider =>
+            provider.GetRequiredService<SdlInputReader>()
+        );
         return services;
     }
 }

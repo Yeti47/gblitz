@@ -144,3 +144,15 @@ shot("turbo", np.tanh(0.8 * (roar + 0.55 * howl) * envelope + kick), 0.9)
 t = times(0.45)
 whoosh = noise(0.45, band(260, 5200, 1)) * (1 - np.exp(-220 * t)) * np.exp(-9 * t)
 shot("side_thrust", np.tanh(1.1 * whoosh + 1.3 * sweep(t, 420, 85, 11) * np.exp(-10 * t)), 0.85)
+
+# --- Menus: short glassy notes that stay out of the music's way.
+def note(seconds, frequencies, decay):
+    t = times(seconds)
+    return sum((np.sin(2 * np.pi * f * t) + 0.25 * np.sin(4 * np.pi * f * t)) * np.exp(-decay * np.maximum(0, t - start)) * (t >= start) for start, f in frequencies)
+
+
+shot("menu_move", note(0.12, ((0, 1320),), 42), 0.5)
+shot("menu_confirm", note(0.55, ((0, 880), (0.07, 1320), (0.14, 1760)), 9), 0.6)
+shot("menu_back", note(0.3, ((0, 990), (0.06, 660)), 16), 0.5)
+t = times(0.22)
+shot("menu_deny", np.tanh(2 * (np.sin(2 * np.pi * 165 * t) + 0.6 * np.sin(2 * np.pi * 175 * t))) * np.exp(-11 * t), 0.45)

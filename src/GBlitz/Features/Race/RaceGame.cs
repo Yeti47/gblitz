@@ -1,19 +1,20 @@
 using System.Diagnostics;
 using GBlitz.CrossCutting.Diagnostics;
 using GBlitz.CrossCutting.Platform;
+using GBlitz.Features.Gliders;
 using GBlitz.Simulation.Gliders;
 using Microsoft.Extensions.Logging;
 
 namespace GBlitz.Features.Race;
 
 /// <summary>Lets the player race in the window.</summary>
-/// <param name="view">The race.</param>
+/// <param name="start">Starts the race.</param>
 /// <param name="window">Where it is drawn.</param>
 /// <param name="input">The controls.</param>
 /// <param name="audio">What is heard.</param>
-/// <param name="logger">Receives the frame times at the end.</param>
+/// <param name="logger">Receives the glider at the start and the frame times at the end.</param>
 internal sealed class RaceGame(
-    RaceView view,
+    RaceStarter start,
     WindowTarget window,
     IPilotInputReader input,
     RaceAudio audio,
@@ -21,13 +22,17 @@ internal sealed class RaceGame(
 )
 {
     /// <summary>Runs until the player leaves.</summary>
-    /// <param name="limit">Closes by itself after this time.</param>
-    public void Run(TimeSpan limit)
+    /// <param name="setup">The player's glider.</param>
+    /// <param name="limit">Ends by itself after this time.</param>
+    /// <returns>True if the player wants to choose another glider, false to close the game.</returns>
+    public bool Run(GliderSetup setup, TimeSpan limit)
     {
+        logger.LogInformation("Racing with {Glider}: {Stats}", setup.Design.Name, setup.Stats);
+        using var view = start(setup);
         var timings = new FrameTimings(capacity: 5000);
         audio.Start();
-        var start = Stopwatch.GetTimestamp();
-        var last = start;
+        var started = Stopwatch.GetTimestamp();
+        var last = started;
         while (true)
         {
             // Waits for the display first and reads the controls after, so what is drawn is as recent as possible.
@@ -36,7 +41,7 @@ internal sealed class RaceGame(
             var now = Stopwatch.GetTimestamp();
             var elapsed = Stopwatch.GetElapsedTime(last, now);
             last = now;
-            HandleKeys(user);
+            HandleKeys(view, user);
             if (isVisible)
             {
                 view.Advance(
@@ -62,15 +67,17 @@ internal sealed class RaceGame(
                 Thread.Sleep(10); // minimized: the race waits
             }
 
-            if (user.Quit || Stopwatch.GetElapsedTime(start, now) >= limit)
+            var isOver = user.Quit || Stopwatch.GetElapsedTime(started, now) >= limit;
+            if (isOver || user.Leave)
             {
+                audio.Pause();
                 logger.LogInformation("Time between frames: {Timings}", timings.Summarize());
-                return;
+                return !isOver;
             }
         }
     }
 
-    private void HandleKeys(in PilotInput user)
+    private void HandleKeys(RaceView view, in PilotInput user)
     {
         if (user.Restart)
         {

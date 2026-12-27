@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.CrossCutting.Models;
 
 namespace GBlitz.Features.Race;
 

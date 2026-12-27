@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.Features.Gliders;
@@ -9,7 +8,7 @@ using Microsoft.Extensions.Options;
 namespace GBlitz.Features.Showroom;
 
 /// <summary>The gliders on display, ready to be drawn from any angle to any target.</summary>
-public sealed class Showroom : IDisposable
+public sealed class Showroom
 {
     // room for the gliders' own size around their centres
     private const float Margin = 6;
@@ -21,14 +20,12 @@ public sealed class Showroom : IDisposable
     private readonly float _shadowRadius;
 
     /// <summary>Loads the gliders.</summary>
-    /// <param name="loader">Reads the model.</param>
-    /// <param name="uploader">Moves it to the GPU.</param>
+    /// <param name="gliders">The models.</param>
     /// <param name="renderer">Draws it.</param>
     /// <param name="options">What to show.</param>
     /// <param name="logger">Logs what was loaded, and how long it took.</param>
     public Showroom(
-        IModelLoader loader,
-        IModelUploader uploader,
+        GliderModels gliders,
         ISceneRenderer renderer,
         IOptions<ShowroomOptions> options,
         ILogger<Showroom> logger
@@ -37,7 +34,7 @@ public sealed class Showroom : IDisposable
         _renderer = renderer;
         var started = Stopwatch.GetTimestamp();
         var glider = GliderRoster.Find(options.Value.Glider);
-        _model = uploader.Upload(loader.Load(glider.Model));
+        _model = gliders.Get(glider).Model;
         _grid = new StartingGrid(options.Value.Gliders);
         _models = [new SceneModel(_model, 0, options.Value.Gliders)];
         _shadowRadius = _grid.Radius + Margin;
@@ -71,7 +68,4 @@ public sealed class Showroom : IDisposable
             }
         );
     }
-
-    /// <inheritdoc />
-    public void Dispose() => _model.Dispose();
 }

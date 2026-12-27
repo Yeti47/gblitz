@@ -7,7 +7,7 @@ namespace GBlitz.Features.Race;
 
 /// <summary>A race and everything that shows it, independent of who drives and where it is drawn.</summary>
 /// <param name="session">The race.</param>
-/// <param name="scene">The world.</param>
+/// <param name="scene">The world. Disposed together with the view.</param>
 /// <param name="canvas">For the HUD.</param>
 /// <param name="options">The strength of the motion blur.</param>
 internal sealed class RaceView(
@@ -15,7 +15,7 @@ internal sealed class RaceView(
     RaceScene scene,
     HudCanvas canvas,
     IOptions<GraphicsOptions> options
-)
+) : IDisposable
 {
     // The same at every frame rate, or the game would look slower on faster computers.
     private const float ExposureSeconds = 0.018f;
@@ -92,6 +92,9 @@ internal sealed class RaceView(
 
         scene.Draw(frame, session, _view, canvas.Quads);
     }
+
+    /// <inheritdoc />
+    public void Dispose() => scene.Dispose();
 
     private void ShowEvents(Glider glider)
     {

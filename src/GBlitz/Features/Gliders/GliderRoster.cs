@@ -8,19 +8,26 @@ public static class GliderRoster
 {
     /// <summary>The all-rounder, in the colours of ice.</summary>
     public static GliderDesign ArcticEagle { get; } =
-        new(
-            "Arctic Eagle",
-            "gliders/glider_01.glb",
-            GliderStats.Balanced,
-            JetColor: new Vector3(0.5f, 1.9f, 5.5f)
-        );
+        new()
+        {
+            Name = "Arctic Eagle",
+            Character = "All-rounder",
+            Description = "Good at everything, and never caught off guard.",
+            Model = "gliders/glider_01.glb",
+            Stats = GliderStats.Balanced,
+            JetColor = new Vector3(0.5f, 1.9f, 5.5f),
+            Accent = new Vector3(0.42f, 0.80f, 1),
+        };
 
     /// <summary>The thief: nimble on the ground and in the air, but it can't take much and is slow on long straights.</summary>
     public static GliderDesign NightRaven { get; } =
-        new(
-            "Night Raven",
-            "gliders/glider_02.glb",
-            new GliderStats(
+        new()
+        {
+            Name = "Night Raven",
+            Character = "Thief",
+            Description = "Nimble on the ground and in the air, but fragile.",
+            Model = "gliders/glider_02.glb",
+            Stats = new GliderStats(
                 Durability: 2,
                 MaxSpeed: 2,
                 Turbo: 6.5f,
@@ -28,15 +35,19 @@ public static class GliderRoster
                 Acceleration: 6,
                 Grip: 6.5f
             ),
-            JetColor: new Vector3(0.3f, 4.2f, 3.2f)
-        );
+            JetColor = new Vector3(0.3f, 4.2f, 3.2f),
+            Accent = new Vector3(0.22f, 0.92f, 0.80f),
+        };
 
     /// <summary>The sprinter: slow to get going and heavy to steer, but nothing is faster on a straight.</summary>
     public static GliderDesign RagingPhoenix { get; } =
-        new(
-            "Raging Phoenix",
-            "gliders/glider_03.glb",
-            new GliderStats(
+        new()
+        {
+            Name = "Raging Phoenix",
+            Character = "Sprinter",
+            Description = "Slow to get going, but unbeatable on a straight.",
+            Model = "gliders/glider_03.glb",
+            Stats = new GliderStats(
                 Durability: 5.5f,
                 MaxSpeed: 8,
                 Turbo: 6.5f,
@@ -44,8 +55,9 @@ public static class GliderRoster
                 Acceleration: 2.5f,
                 Grip: 4.5f
             ),
-            JetColor: new Vector3(5.5f, 1.7f, 0.25f)
-        );
+            JetColor = new Vector3(5.5f, 1.7f, 0.25f),
+            Accent = new Vector3(1, 0.56f, 0.16f),
+        };
 
     /// <summary>Every glider, in the order in which they are offered.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =

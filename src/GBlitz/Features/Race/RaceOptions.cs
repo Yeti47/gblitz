@@ -11,11 +11,14 @@ public sealed class RaceOptions
     /// <summary>Laps until the finish.</summary>
     public int Laps { get; set; } = 3;
 
-    /// <summary>The glider's name, or a part of it.</summary>
-    public string Glider { get; set; } = GliderRoster.ArcticEagle.Name;
+    /// <summary>
+    /// The glider's name, or a part of it. Starts the race right away; without a name the player chooses.
+    /// </summary>
+    public string Glider { get; set; } = "";
 
     /// <summary>
     /// Changes to the glider's stats, like "speed+2,grip-1". Each one costs or returns points elsewhere. Empty for none.
+    /// Also starts the race right away.
     /// </summary>
     public string Tune { get; set; } = "";
 
@@ -33,4 +36,15 @@ public sealed class RaceOptions
 
     /// <summary>Saves the last benchmark frame to this PNG file; empty for none.</summary>
     public string Screenshot { get; set; } = "";
+
+    /// <summary>The glider and everything else is decided: no need to ask the player.</summary>
+    public bool IsDecided => Glider.Length > 0 || Tune.Length > 0 || Demo || BenchmarkFrames > 0;
+
+    /// <summary>The glider these options ask for.</summary>
+    /// <returns>The tuned glider. The Arctic Eagle, if no name is given.</returns>
+    public GliderSetup ToSetup()
+    {
+        var design = Glider.Length > 0 ? GliderRoster.Find(Glider) : GliderRoster.ArcticEagle;
+        return new GliderSetup(design, TuneOption.Apply(design.Stats, Tune));
+    }
 }

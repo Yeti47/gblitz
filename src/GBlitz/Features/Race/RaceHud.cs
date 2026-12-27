@@ -220,7 +220,9 @@ internal sealed class RaceHud(HudCanvas canvas)
 
     private void DrawRestartHint(float baseline, bool hasGamepad) =>
         canvas.Text(
-            hasGamepad ? "BACK: RACE AGAIN" : "R: RACE AGAIN",
+            hasGamepad
+                ? "BACK: RACE AGAIN     START: CHANGE GLIDER"
+                : "R: RACE AGAIN     ESC: CHANGE GLIDER",
             canvas.Width / 2,
             baseline,
             34,

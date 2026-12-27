@@ -11,8 +11,8 @@ Needs the .NET SDK version from [`global.json`](global.json), `glslc` (package `
 Vulkan driver.
 
 ```bash
-dotnet run --project src/GBlitz -c Release                           # race
-dotnet run --project src/GBlitz -c Release -- --glider raven         # race with another glider
+dotnet run --project src/GBlitz -c Release                           # choose a glider and race
+dotnet run --project src/GBlitz -c Release -- --glider raven         # race right away
 dotnet run --project src/GBlitz -c Release -- --demo true            # watch the autopilot
 dotnet run --project src/GBlitz -c Release -- showroom --gliders 30  # look at the gliders
 dotnet test
@@ -37,7 +37,18 @@ commit for secrets.
 | Camera closer, farther away | C (next setting) | D-pad up, down |
 | Start over | R | Back |
 | Music on/off | M | |
-| Quit | Escape | |
+| Leave the race, choose another glider | Escape | Start |
+
+While choosing and tuning a glider:
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Choose a glider, change a stat | A / D or arrow keys | Left stick or D-pad |
+| Choose a stat | W / S or arrow keys | Left stick or D-pad |
+| Next, start the race | Enter or Space | A |
+| Undo the glider's tuning | R | Y |
+| Back | Escape or Backspace | B |
+| Quit, while choosing a glider | Escape | |
 
 ## Gliders
 
@@ -47,7 +58,8 @@ commit for secrets.
 | **Night Raven** | Thief | Control in the air, turbo, grip, acceleration | Durability, top speed |
 | **Raging Phoenix** | Sprinter | Top speed, turbo | Acceleration, control in the air |
 
-Their exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).
+Before a race, you can tune your glider: raise one stat at the cost of others. The game remembers each glider's tuning
+until you close it. The exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).
 
 ## Health
 
@@ -63,9 +75,9 @@ end of you.
 | Option | Meaning |
 |---|---|
 | `--laps <n>` | Length of the race |
-| `--glider <name>` | Race or showroom: which glider, e.g. `raven` |
-| `--tune <changes>` | Changes the glider's [stats](docs/stats.md) by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
-| `--demo true` | The autopilot drives |
+| `--glider <name>` | Race or showroom: which glider, e.g. `raven`. The race starts right away, without the selection |
+| `--tune <changes>` | Race right away, with the glider's [stats](docs/stats.md) changed by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
+| `--demo true` | The autopilot drives, right away |
 | `--music <0-1>`, `--effects <0-1>` | Volume of the music and of the sound effects |
 | `--motion-blur <0-1>` | Strength of the motion blur, 0 turns it off |
 | `--gliders <n>` | Showroom: number of gliders, up to 64 |
@@ -78,6 +90,16 @@ end of you.
 | `--gpu-debug true` | Use the Vulkan validation layers, if installed |
 
 ## Structure
+
+```mermaid
+flowchart LR
+  Start --> Selection[Choose a glider] -->|Enter| Tuning[Tune it] -->|Enter| Race
+  Tuning -->|Escape| Selection
+  Race -->|Escape| Selection
+  Start -->|"with --glider, --tune, or --demo"| Race
+```
+
+Every race is built from scratch for the chosen glider. Inside a race:
 
 ```mermaid
 flowchart LR
@@ -100,7 +122,7 @@ track is laid out in `FrostlineRing.cs`.
 
 ```mermaid
 flowchart LR
-  Feature[Race or showroom] -->|Scene| Shadow[Sun shadow map]
+  Feature[Selection, race, or showroom] -->|Scene| Shadow[Sun shadow map]
   Shadow --> Lit[Lit scene, HDR, 4x MSAA]
   Lit --> Tone[Motion blur, tone mapping, HUD]
   Tone --> Window

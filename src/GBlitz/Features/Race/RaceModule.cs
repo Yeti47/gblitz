@@ -1,9 +1,10 @@
+using GBlitz.CrossCutting.Platform;
+using GBlitz.CrossCutting.Rendering;
+using GBlitz.CrossCutting.Rendering.Hud;
 using GBlitz.Features.Gliders;
-using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace GBlitz.Features.Race;
@@ -21,50 +22,42 @@ public static class RaceModule
     )
     {
         services.AddOptions<RaceOptions>().Bind(configuration.GetSection(RaceOptions.SectionName));
-        services.AddSingleton(provider =>
-            GliderRoster.Find(provider.GetRequiredService<IOptions<RaceOptions>>().Value.Glider)
-        );
-        services.AddSingleton(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
-            var glider = provider.GetRequiredService<GliderDesign>();
-            var stats = TuneOption.Apply(glider.Stats, options.Tune);
-            provider
-                .GetRequiredService<ILogger<GliderDesign>>()
-                .LogInformation("{Glider}: {Stats}", glider.Name, stats);
-            return stats.ToTuning();
-        });
         services.AddSingleton(_ => new Track(FrostlineRing.Layout));
-        services.AddSingleton(provider =>
-        {
-            var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
-            return new RaceSession(
-                provider.GetRequiredService<Track>(),
-                provider.GetRequiredService<GliderTuning>(),
-                options.Laps,
-                options.Demo || options.BenchmarkFrames > 0
-            );
-        });
-        services.AddSingleton<RaceScene>();
-        services.AddSingleton<RaceView>();
+        // Every race gets new objects instead of resetting old ones: nothing can be left over from the last one.
+        services.AddSingleton<RaceStarter>(provider =>
+            setup =>
+            {
+                var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
+                var track = provider.GetRequiredService<Track>();
+                var session = new RaceSession(
+                    track,
+                    setup.Stats.ToTuning(),
+                    options.Laps,
+                    options.Demo || options.BenchmarkFrames > 0
+                );
+                var scene = new RaceScene(
+                    track,
+                    setup.Design,
+                    provider.GetRequiredService<GliderModels>(),
+                    provider.GetRequiredService<IModelUploader>(),
+                    provider.GetRequiredService<ISceneRenderer>()
+                );
+                return new RaceView(
+                    session,
+                    scene,
+                    provider.GetRequiredService<HudCanvas>(),
+                    provider.GetRequiredService<IOptions<GraphicsOptions>>()
+                );
+            }
+        );
         services.AddSingleton<RaceAudio>();
         services.AddSingleton<RaceGame>();
         services.AddSingleton<RaceBenchmark>();
         return services;
     }
-
-    /// <summary>Races, or measures a race if the options say so.</summary>
-    /// <param name="services">The built services.</param>
-    public static void RunRace(this IServiceProvider services)
-    {
-        var options = services.GetRequiredService<IOptions<RaceOptions>>().Value;
-        if (options.BenchmarkFrames > 0)
-        {
-            services.GetRequiredService<RaceBenchmark>().Run();
-            return;
-        }
-
-        var limit = options.Seconds > 0 ? TimeSpan.FromSeconds(options.Seconds) : TimeSpan.MaxValue;
-        services.GetRequiredService<RaceGame>().Run(limit);
-    }
 }
+
+/// <summary>Prepares a race.</summary>
+/// <param name="setup">The glider that takes part.</param>
+/// <returns>The race. To be disposed when it is over.</returns>
+internal delegate RaceView RaceStarter(GliderSetup setup);

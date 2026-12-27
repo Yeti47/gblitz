@@ -7,7 +7,7 @@ namespace GBlitz.CrossCutting.Audio;
 /// <summary>Plays background music.</summary>
 public interface IMusicPlayer
 {
-    /// <summary>Plays a file from the start, over and over. To be called once.</summary>
+    /// <summary>Plays a file from the start, over and over, and fades out what was playing before. Does nothing if it is already playing.</summary>
     /// <param name="file">The file, below the asset folder.</param>
     void Loop(string file);
 
@@ -21,7 +21,12 @@ public interface IMusicPlayer
 public sealed unsafe class MusicPlayer(AudioMixer mixer, IOptions<AudioOptions> options)
     : IMusicPlayer
 {
+    private const int FadeOutMilliseconds = 600;
+
     private readonly float _volume = Math.Clamp(options.Value.MusicVolume, 0, 1);
+
+    // tracks, stored as numbers because pointers can't be type arguments
+    private readonly Dictionary<string, nint> _tracks = [];
     private MIX_Track* _track;
     private bool _isMuted;
 
@@ -33,8 +38,25 @@ public sealed unsafe class MusicPlayer(AudioMixer mixer, IOptions<AudioOptions> 
             return;
         }
 
-        // decoded while playing: a whole song would take up 80 MB
-        _track = mixer.CreateTrack(mixer.Load(file, predecode: false), _isMuted ? 0 : _volume);
+        if (!_tracks.TryGetValue(file, out var track))
+        {
+            // decoded while playing: a whole song would take up 80 MB
+            track = (nint)mixer.CreateTrack(mixer.Load(file, predecode: false), volume: 0);
+            _tracks.Add(file, track);
+        }
+
+        if ((MIX_Track*)track == _track)
+        {
+            return;
+        }
+
+        if (_track is not null)
+        {
+            MIX_StopTrack(_track, MIX_TrackMSToFrames(_track, FadeOutMilliseconds));
+        }
+
+        _track = (MIX_Track*)track;
+        MIX_SetTrackGain(_track, _isMuted ? 0 : _volume);
         AudioMixer.Loop(_track);
     }
 

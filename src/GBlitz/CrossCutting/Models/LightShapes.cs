@@ -1,7 +1,6 @@
 using System.Numerics;
-using GBlitz.CrossCutting.Models;
 
-namespace GBlitz.Features.Race;
+namespace GBlitz.CrossCutting.Models;
 
 /// <summary>Shapes made of nothing but light. Their size and direction come from the transform they are drawn with.</summary>
 internal static class LightShapes

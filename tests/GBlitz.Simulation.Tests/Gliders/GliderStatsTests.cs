@@ -114,6 +114,42 @@ public sealed class GliderStatsTests
         Assert.False(stats.IsTuningOf(Balanced));
     }
 
+    [Theory]
+    [InlineData(5, 5, 5, 6, 4.5f, 4.75f, 4.75f)] // everyone has room: the same as a shift
+    [InlineData(3, 5, 5, 6, 3, 4.5f, 4.5f)] // the opposite has none: both neighbours pay
+    [InlineData(5, 3, 5, 6, 4.25f, 3, 4.75f)] // a neighbour has none: the opposite pays
+    [InlineData(3, 3, 5, 6, 3, 3, 4)] // only one is left
+    [InlineData(3, 3, 3.5f, 5.5f, 3, 3, 3)] // not enough for a whole point
+    public void Tuning_LeavesToOthers_WhatAStatCannotPay(
+        float opposite,
+        float left,
+        float right,
+        float expected,
+        float expectedOpposite,
+        float expectedLeft,
+        float expectedRight
+    )
+    {
+        var stats = Balanced with { Aerodynamics = opposite, Turbo = left, Acceleration = right };
+
+        Assert.True(stats.TryTune(GliderStat.Durability, 1, Balanced, out stats));
+
+        Assert.Equal(
+            (expected, expectedOpposite, expectedLeft, expectedRight),
+            (stats.Durability, stats.Aerodynamics, stats.Turbo, stats.Acceleration)
+        );
+    }
+
+    [Fact]
+    public void Tuning_EndsExactlyAtTheLimit()
+    {
+        Assert.True(Balanced.TryTune(GliderStat.Grip, 1.75f, Balanced, out var stats));
+        Assert.True(stats.TryTune(GliderStat.Grip, 0.5f, Balanced, out stats));
+        Assert.Equal(7, stats.Grip);
+        Assert.False(stats.TryTune(GliderStat.Grip, 0.5f, Balanced, out stats));
+        Assert.Equal(7, stats.Grip);
+    }
+
     [Fact]
     public void HigherStats_AreBetterAtWhatTheyStandFor()
     {

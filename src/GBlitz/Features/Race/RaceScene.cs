@@ -50,23 +50,23 @@ internal sealed class RaceScene : IDisposable
     /// <summary>Loads the glider and builds the track.</summary>
     /// <param name="track">The track.</param>
     /// <param name="design">The glider.</param>
-    /// <param name="loader">Reads its model.</param>
+    /// <param name="gliders">The gliders' models.</param>
     /// <param name="uploader">Moves everything to the GPU.</param>
     /// <param name="renderer">Draws it.</param>
     public RaceScene(
         Track track,
         GliderDesign design,
-        IModelLoader loader,
+        GliderModels gliders,
         IModelUploader uploader,
         ISceneRenderer renderer
     )
     {
         _track = track;
         _renderer = renderer;
-        var glider = loader.Load(design.Model);
-        _effects = new GliderEffects(glider.Sockets);
-        _clearance = new GroundClearance(glider);
-        _glider = uploader.Upload(glider);
+        var glider = gliders.Get(design);
+        _effects = new GliderEffects(glider.Data.Sockets);
+        _clearance = new GroundClearance(glider.Data);
+        _glider = glider.Model;
         _landscape = uploader.Upload(new TrackModel(track).Build());
         _flame = uploader.Upload(LightShapes.Cone(design.JetColor));
         _turboFlame = uploader.Upload(LightShapes.Cone(TurboColor));
@@ -177,7 +177,6 @@ internal sealed class RaceScene : IDisposable
     public void Dispose()
     {
         _landscape.Dispose();
-        _glider.Dispose();
         _flame.Dispose();
         _turboFlame.Dispose();
         _padGlow.Dispose();

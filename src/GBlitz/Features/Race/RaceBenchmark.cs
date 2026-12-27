@@ -7,12 +7,12 @@ using Microsoft.Extensions.Options;
 namespace GBlitz.Features.Race;
 
 /// <summary>Measures how long a race takes to simulate and draw, with the autopilot driving. Also takes pictures.</summary>
-/// <param name="view">The race.</param>
+/// <param name="start">Starts the race.</param>
 /// <param name="target">Where it is drawn.</param>
 /// <param name="options">What to measure.</param>
 /// <param name="logger">Receives the results.</param>
 internal sealed class RaceBenchmark(
-    RaceView view,
+    RaceStarter start,
     OffscreenTarget target,
     IOptions<RaceOptions> options,
     ILogger<RaceBenchmark> logger
@@ -23,6 +23,7 @@ internal sealed class RaceBenchmark(
     /// <summary>Measures, logs the results, and saves the screenshot if one is wanted.</summary>
     public void Run()
     {
+        using var view = start(options.Value.ToSetup());
         for (var time = 0.0; time < options.Value.BenchmarkStart; time += SecondsPerFrame)
         {
             view.Advance(default, SecondsPerFrame);

@@ -55,4 +55,8 @@ They are defined in `GliderRoster`.
 
 ## Tuning Limit
 
-Tuning can move a stat at most 2 points away from the glider's own value. This also applies to stats that pay for others, so a glider always keeps its character.
+Tuning can move a stat at most 2 points away from the glider's own value. This also applies to stats that pay for others, so a glider always keeps its character. In the game, every step changes a stat by half a point.
+
+If one of the opposing stats is already at its limit, the other opposing stats take over its share: first the opposite, then its neighbors in equal parts. A stat can therefore always be changed until it reaches its own limit, and the sum still never changes. Example: with the Raging Phoenix's Acceleration at its maximum of 4.5, lowering Max Speed raises only Grip and Aerodynamics.
+
+The `--tune` option is stricter: it doesn't redistribute anything and reports an error if any stat ends up beyond its limit.

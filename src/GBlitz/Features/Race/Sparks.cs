@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.CrossCutting.Models;
 using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.Race;

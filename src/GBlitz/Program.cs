@@ -2,13 +2,16 @@ using GBlitz.CrossCutting.Audio;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
+using GBlitz.Features.Game;
+using GBlitz.Features.Gliders;
+using GBlitz.Features.GliderSelection;
 using GBlitz.Features.Race;
 using GBlitz.Features.Showroom;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
-// "GBlitz showroom [options]" opens the showroom, "GBlitz [options]" starts a race
+// "GBlitz showroom [options]" opens the showroom, "GBlitz [options]" starts the game
 var isShowroom = args is ["showroom", ..];
 var feature = isShowroom ? ShowroomOptions.SectionName : RaceOptions.SectionName;
 var configuration = new ConfigurationBuilder()
@@ -44,6 +47,8 @@ using var services = new ServiceCollection()
     .AddAudio(configuration)
     .AddModels()
     .AddRendering()
+    .AddGliders()
+    .AddGliderSelection()
     .AddRace(configuration)
     .AddShowroom(configuration)
     .BuildServiceProvider();
@@ -54,5 +59,5 @@ if (isShowroom)
 }
 else
 {
-    services.RunRace();
+    services.RunGame();
 }

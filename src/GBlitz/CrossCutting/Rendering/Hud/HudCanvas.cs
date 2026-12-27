@@ -76,11 +76,14 @@ public sealed class HudCanvas(HudFont font)
             if (character != ' ')
             {
                 var corner = new Vector2(x, baseline) + glyph.Offset * size;
+                var opposite = corner + glyph.Size * size;
                 Add(
-                    new Vector4(corner, glyph.Size.X * size, glyph.Size.Y * size),
+                    corner,
+                    new Vector2(opposite.X, corner.Y),
+                    new Vector2(corner.X, opposite.Y),
+                    opposite,
                     glyph.Uv,
-                    color,
-                    0
+                    color
                 );
             }
 
@@ -97,18 +100,73 @@ public sealed class HudCanvas(HudFont font)
     public void Bar(float x, float y, float width, float height, Vector4 color)
     {
         const float slant = 0.21f; // the font leans by 12 degrees
-        Add(new Vector4(x, y, width, height), font.SolidUv, color, height * slant);
+        Quad(
+            new Vector2(x + height * slant, y),
+            new Vector2(x + height * slant + width, y),
+            new Vector2(x, y + height),
+            new Vector2(x + width, y + height),
+            color
+        );
     }
 
-    private void Add(Vector4 rectangle, Vector4 uv, Vector4 color, float slant)
+    /// <summary>Adds a filled shape with four corners. Its edges are not smoothed: cover them with lines.</summary>
+    /// <param name="topLeft">First corner.</param>
+    /// <param name="topRight">Second corner.</param>
+    /// <param name="bottomLeft">Third corner, below the first.</param>
+    /// <param name="bottomRight">Fourth corner. The same as the third for a triangle.</param>
+    /// <param name="color">Colour and opacity.</param>
+    public void Quad(
+        Vector2 topLeft,
+        Vector2 topRight,
+        Vector2 bottomLeft,
+        Vector2 bottomRight,
+        Vector4 color
+    ) => Add(topLeft, topRight, bottomLeft, bottomRight, font.SolidUv, color);
+
+    /// <summary>Adds a straight line with smooth edges.</summary>
+    /// <param name="start">One end.</param>
+    /// <param name="end">The other end.</param>
+    /// <param name="thickness">Its thickness.</param>
+    /// <param name="color">Colour and opacity.</param>
+    public void Line(Vector2 start, Vector2 end, float thickness, Vector4 color)
+    {
+        var direction = end - start;
+        if (direction == Vector2.Zero)
+        {
+            return;
+        }
+
+        direction = Vector2.Normalize(direction);
+        var side = new Vector2(direction.Y, -direction.X) * (thickness / 2);
+        Add(
+            start + side,
+            end + side,
+            start - side,
+            end - side,
+            font.SolidUv,
+            color,
+            isSmooth: true
+        );
+    }
+
+    private void Add(
+        Vector2 topLeft,
+        Vector2 topRight,
+        Vector2 bottomLeft,
+        Vector2 bottomRight,
+        Vector4 uv,
+        Vector4 color,
+        bool isSmooth = false
+    )
     {
         if (_count < MaxQuads)
         {
             _quads[_count++] = new HudQuad(
-                rectangle * _scale,
+                new Vector4(topLeft, topRight.X, topRight.Y) * _scale,
+                new Vector4(bottomLeft, bottomRight.X, bottomRight.Y) * _scale,
                 uv,
                 color,
-                new Vector4(slant * _scale, 0, 0, 0)
+                new Vector4(isSmooth ? 1 : 0, 0, 0, 0)
             );
         }
     }

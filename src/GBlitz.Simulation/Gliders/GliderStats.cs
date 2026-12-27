@@ -103,6 +103,63 @@ public readonly record struct GliderStats(
     }
 
     /// <summary>
+    /// Changes a stat like <see cref="TryShift"/>, but stays within the limits of tuning: the change ends where the stat
+    /// reaches its limit, and what one of the opposing stats can't take is left to the others. Otherwise a stat could not
+    /// be lowered just because its opposite is already as high as it may get.
+    /// </summary>
+    /// <param name="stat">The stat to change.</param>
+    /// <param name="points">By how much at most; negative to lower it.</param>
+    /// <param name="original">The glider's stats before tuning.</param>
+    /// <param name="result">The changed stats.</param>
+    /// <returns>False if the stat is already at its limit. Nothing is changed then.</returns>
+    public bool TryTune(
+        GliderStat stat,
+        float points,
+        in GliderStats original,
+        out GliderStats result
+    )
+    {
+        var direction = MathF.Sign(points);
+        var opposite = Around(stat, Count / 2);
+        var (left, right) = (Around(opposite, -1), Around(opposite, 1));
+        var oppositeRoom = RoomFor(opposite, -direction, original);
+        var leftRoom = RoomFor(left, -direction, original);
+        var rightRoom = RoomFor(right, -direction, original);
+        var amount = MathF.Min(
+            MathF.Min(MathF.Abs(points), RoomFor(stat, direction, original)),
+            oppositeRoom + leftRoom + rightRoom
+        );
+        if (amount <= Tolerance)
+        {
+            result = this;
+            return false;
+        }
+
+        var oppositeShare = MathF.Min(amount * OppositeCost, oppositeRoom);
+        var leftShare = MathF.Min(amount * NeighborCost, leftRoom);
+        var rightShare = MathF.Min(amount * NeighborCost, rightRoom);
+
+        // What is left goes to the opposite if possible, and otherwise to its neighbours in equal parts.
+        var rest = amount - oppositeShare - leftShare - rightShare;
+        var extra = MathF.Min(rest, oppositeRoom - oppositeShare);
+        oppositeShare += extra;
+        rest -= extra;
+        extra = MathF.Min(rest / 2, leftRoom - leftShare);
+        leftShare += extra;
+        rest -= extra;
+        extra = MathF.Min(rest, rightRoom - rightShare);
+        rightShare += extra;
+        leftShare += rest - extra;
+
+        // Written only once, at the very end: the result may be the same variable as these stats.
+        result = Add(stat, direction * amount)
+            .Add(opposite, -direction * oppositeShare)
+            .Add(left, -direction * leftShare)
+            .Add(right, -direction * rightShare);
+        return true;
+    }
+
+    /// <summary>
     /// Whether these stats can be reached by tuning a glider: no stat is more than <see cref="MaxTuning"/> away from the
     /// original, not even one that only paid for the others. Gliders keep their character that way.
     /// </summary>
@@ -179,6 +236,15 @@ public readonly record struct GliderStats(
             return true;
         }
     }
+
+    /// <summary>How far tuning can still move a stat in a direction (1 or -1).</summary>
+    private float RoomFor(GliderStat stat, int direction, in GliderStats original) =>
+        MathF.Max(
+            0,
+            direction > 0
+                ? MathF.Min(Max, original[stat] + MaxTuning) - this[stat]
+                : this[stat] - MathF.Max(Min, original[stat] - MaxTuning)
+        );
 
     private static GliderStat Around(GliderStat stat, int steps) =>
         (GliderStat)(((int)stat + steps + Count) % Count);

@@ -15,14 +15,14 @@ public sealed class HudCanvasTests
         var canvas = new HudCanvas(Font);
         canvas.Clear(1920, 1080);
         canvas.Text("A", 100, 200, 50, Vector4.One);
-        var small = Assert.Single(canvas.Quads.ToArray()).Rectangle;
+        var small = Assert.Single(canvas.Quads.ToArray());
 
         canvas.Clear(3840, 2160);
         canvas.Text("A", 100, 200, 50, Vector4.One);
-        var large = Assert.Single(canvas.Quads.ToArray()).Rectangle;
+        var large = Assert.Single(canvas.Quads.ToArray());
 
         Assert.Equal(1920, canvas.Width);
-        Assert.Equal(small * 2, large);
+        Assert.Equal((small.Top * 2, small.Bottom * 2), (large.Top, large.Bottom));
     }
 
     [Fact]
@@ -35,9 +35,23 @@ public sealed class HudCanvasTests
         canvas.Text("574", 500, 0, 100, Vector4.One, HudAlign.Center);
 
         var width = Font.Measure("574") * 100;
-        var left = canvas.Quads[0].Rectangle.X;
-        Assert.Equal(left - width, canvas.Quads[3].Rectangle.X, tolerance: 0.01f);
-        Assert.Equal(left - width / 2, canvas.Quads[6].Rectangle.X, tolerance: 0.01f);
+        var left = canvas.Quads[0].Top.X;
+        Assert.Equal(left - width, canvas.Quads[3].Top.X, tolerance: 0.01f);
+        Assert.Equal(left - width / 2, canvas.Quads[6].Top.X, tolerance: 0.01f);
+    }
+
+    [Fact]
+    public void Line_HasTheSameThicknessInEveryDirection()
+    {
+        var canvas = new HudCanvas(Font);
+        canvas.Clear(1920, 1080);
+        canvas.Line(new Vector2(10, 10), new Vector2(40, 50), 8, Vector4.One);
+
+        var line = Assert.Single(canvas.Quads.ToArray());
+        var top = new Vector2(line.Top.X, line.Top.Y);
+        var bottom = new Vector2(line.Bottom.X, line.Bottom.Y);
+        Assert.Equal(8, Vector2.Distance(top, bottom), tolerance: 0.001f);
+        Assert.Equal(new Vector2(10, 10), (top + bottom) / 2);
     }
 
     [Fact]
