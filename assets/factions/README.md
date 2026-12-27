@@ -6,6 +6,9 @@
 | `talon_federation/relief.glb` | The crest, carved into stone: made from `crest.png` by `build.py` |
 | `talon_federation/talon.glb` | One of the giant talons that hold the platform: computed by `talons.py`, without any source |
 | `talon_federation/mountains.glb` | The mountains around the platform: computed by `mountains.py`, without any source |
+| `lucrum_dynamics/crest.png` | A bull with horns that only go up: drawn by `bull.py`, without any source |
+| `lucrum_dynamics/relief.glb` | The crest, carved into stone: made from `crest.png` by `build.py` |
+| `lucrum_dynamics/skyline.glb` | The city around the tower: computed by `skyline.py`, without any source |
 
 The game uses each crest twice:
 

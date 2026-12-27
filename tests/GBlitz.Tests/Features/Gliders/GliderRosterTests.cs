@@ -36,6 +36,17 @@ public sealed class GliderRosterTests
     }
 
     [Fact]
+    public void Factions_ListOnlyTheirOwnGliders_AndNotTooMany()
+    {
+        Assert.All(GliderRoster.Factions, gliders =>
+        {
+            Assert.Single(gliders.Select(glider => glider.Faction.Name).Distinct());
+            Assert.InRange(gliders.Count, 1, GliderRoster.FactionSize);
+        });
+        Assert.Distinct(GliderRoster.Factions.Select(gliders => gliders[0].Faction.Name));
+    }
+
+    [Fact]
     public void Find_AcceptsPartOfAName() =>
         Assert.Same(GliderRoster.NightRaven, GliderRoster.Find("raven"));
 
@@ -47,7 +58,7 @@ public sealed class GliderRosterTests
         var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
 
         Assert.Contains(
-            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan",
+            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan, Money Maker, The Mecha Rig",
             error.Message
         );
     }

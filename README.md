@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
 
-Early days: six gliders, one track, and a time trial over three laps.
+Early days: eight gliders in two factions, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -44,7 +44,7 @@ While choosing and tuning a glider:
 | | Keyboard | Gamepad |
 |---|---|---|
 | Choose a glider, change a stat | A / D or arrow keys | Left stick or D-pad |
-| Choose a stat | W / S or arrow keys | Left stick or D-pad |
+| Choose a faction, choose a stat | W / S or arrow keys | Left stick or D-pad |
 | Next, start the race | Enter or Space | A |
 | Undo the glider's tuning | R | Y |
 | Back | Escape or Backspace | B |
@@ -60,12 +60,16 @@ While choosing and tuning a glider:
 | **Sparking Kestrel** | Daredevil | Turbo, acceleration | Control in the air, grip |
 | **Phantom Crane** | Swordmaster | Grip, durability, acceleration | Top speed, control in the air, turbo |
 | **Valkyrie Swan** | Guardian | Durability, control in the air | Turbo, top speed, acceleration, grip |
+| **Money Maker** | Tycoon | Top speed, turbo | Control in the air, durability, acceleration |
+| **The Mecha Rig** | Visionary | Control in the air, turbo, acceleration | Durability, grip, top speed |
 
 Every glider belongs to a faction, which has its own theme, crest, story, and home. The selection opens with a flight over
-the faction's crest, and shows its gliders at home; pressing anything speeds the flight up. So far there is one:
+the faction's crest, and shows its gliders at home; pressing anything speeds the flight up. There are two:
 
 - **Talon Federation:** *The sky belongs to those who dive.* High above the clouds, every element chose a bird. Now all of
   them share one nest, and they settle their quarrels on the track.
+- **Lucrum Dynamics:** *Shareholders first. Survivors second.* Another record quarter! To celebrate, the pit crew was let
+  go. Brakes are a subscription, pilots are a rounding error, and every crash is tax-deductible.
 
 Before a race, you can tune your glider: raise one stat at the cost of others. The game remembers each glider's tuning
 until you close it. The exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).
@@ -138,15 +142,15 @@ flowchart LR
   Tone --> Offscreen[Offscreen image]
 ```
 
-Everything that isn't a glider is generated in code: the track, its structures, and the selection's platform. Their
+Everything that isn't a glider is generated in code: the track, its structures, and the platforms in the selection. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the sky behind the track from
-[`assets/skies`](assets/skies/README.md). The crest in the platform's floor, the talons, and the mountains are made by
+[`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).
 
 The gliders' 4K images are stored as PNG files. While loading, a compute shader compresses them into the formats that the
-GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all six
-gliders in the selection, the game uses about 1.4 GB of graphics memory. Without compression, it was 3.6 GB even before
-the surroundings had textures.
+GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all eight
+gliders in the selection, the game uses about 1.9 GB of graphics memory. Without compression, it was 3.6 GB with only six
+of them, even before the surroundings had textures.
 
 ```mermaid
 flowchart LR

@@ -1,3 +1,4 @@
+using System.Numerics;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Rendering;
 
@@ -27,9 +28,15 @@ public sealed record Backdrop
     /// <summary>Everything that stands still.</summary>
     public required ModelData Scenery { get; init; }
 
-    /// <summary>Something that flies around: heading along +Z, and with wings that beat along Y.</summary>
+    /// <summary>Something that is in the air, like birds.</summary>
     public required ModelData Flyer { get; init; }
 
     /// <summary>How many of them there are.</summary>
     public required int Flyers { get; init; }
+
+    /// <summary>
+    /// Where each of them is: takes its number and the time in seconds. Called for all of them in every frame, so it must
+    /// not allocate.
+    /// </summary>
+    public required Func<int, float, Matrix4x4> Flight { get; init; }
 }

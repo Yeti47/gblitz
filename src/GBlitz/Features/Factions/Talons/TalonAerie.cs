@@ -34,7 +34,7 @@ internal sealed class TalonAerie
         new(
             [
                 .. new TalonPlatform().Build(),
-                .. Sink(crest.LoadRelief()),
+                .. crest.Inlay(Middle - Vector3.UnitY * TalonPlatform.CrestDepth, CrestGlow),
                 .. LoadTalons(),
                 .. LoadMountains(),
             ],
@@ -65,25 +65,6 @@ internal sealed class TalonAerie
             );
         });
     }
-
-    /// <summary>Lays the crest onto the bottom of the pit.</summary>
-    private static IEnumerable<MeshData> Sink(ModelData relief) =>
-        relief.Meshes.Select(mesh =>
-            mesh with
-            {
-                Vertices =
-                [
-                    .. mesh.Vertices.Select(vertex =>
-                        vertex with
-                        {
-                            Position =
-                                vertex.Position + Middle - Vector3.UnitY * TalonPlatform.CrestDepth,
-                        }
-                    ),
-                ],
-                Material = mesh.Material with { Emissive = mesh.Material.Emissive * CrestGlow },
-            }
-        );
 
     /// <summary>The mountains, made by <c>assets/factions/mountains.py</c>. The mist is deeper farther down.</summary>
     private static IEnumerable<MeshData> LoadMountains() =>

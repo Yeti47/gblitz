@@ -21,13 +21,29 @@ public sealed class GliderSelectionTests
     private readonly GliderSelection _selection = new();
 
     [Fact]
-    public void Choosing_GoesAroundInBothDirections()
+    public void Choosing_GoesAroundInBothDirections_WithinTheFaction()
     {
         Assert.Equal(SelectionStep.Moved, _selection.Handle(Left));
-        Assert.Same(GliderRoster.All[^1], _selection.Current.Design);
+        Assert.Same(GliderRoster.Factions[0][^1], _selection.Current.Design);
 
         Assert.Equal(SelectionStep.Moved, _selection.Handle(Right));
         Assert.Same(GliderRoster.All[0], _selection.Current.Design);
+    }
+
+    [Fact]
+    public void UpAndDown_GoAroundTheFactions_WhichRememberTheirGlider()
+    {
+        _selection.Handle(Right);
+        Assert.Equal(SelectionStep.Moved, _selection.Handle(Down));
+        Assert.Same(GliderRoster.Factions[1][0], _selection.Current.Design);
+        _selection.Handle(Right);
+
+        _selection.Handle(Up);
+        Assert.Same(GliderRoster.Factions[0][1], _selection.Current.Design);
+        Assert.Equal((0, 1), (_selection.Faction, _selection.Index));
+
+        _selection.Handle(Up);
+        Assert.Same(GliderRoster.Factions[^1][1], _selection.Current.Design);
     }
 
     [Fact]
@@ -121,11 +137,17 @@ public sealed class GliderSelectionTests
     }
 
     [Fact]
-    public void Tuning_IsOnlyRefused_WhenTheStatItselfIsAtTheLimit()
+    public void Tuning_IsOnlyRefused_WhenTheStatOrEverythingThatPaysForItIsAtTheLimit()
     {
         var random = new Random(1);
-        for (var glider = 0; glider < GliderRoster.All.Count; glider++)
+        foreach (var glider in GliderRoster.All)
         {
+            while (_selection.Current.Design.Faction != glider.Faction)
+            {
+                _selection.Handle(Down);
+            }
+
+            Assert.Same(glider, _selection.Current.Design);
             _selection.Handle(Confirm);
             var original = _selection.Current.Design.Stats;
             for (var i = 0; i < 20_000; i++)
@@ -135,17 +157,42 @@ public sealed class GliderSelectionTests
                 var step = _selection.Handle(new(Horizontal: direction));
 
                 var stats = _selection.Current.Stats;
-                var change = stats[_selection.Stat] - original[_selection.Stat];
                 Assert.True(stats.IsTuningOf(original), $"{stats}");
                 Assert.Equal(original.Total, stats.Total, tolerance: 0.001f);
                 if (step == SelectionStep.Refused)
                 {
-                    Assert.Equal(direction * GliderStats.MaxTuning, change, tolerance: 0.001f);
+                    var isAtLimit = IsAtLimit(_selection.Stat, direction);
+                    // only possible for a glider with a stat close to 0 or 10, which has less to give than the others
+                    var isAnyShort = Enum.GetValues<GliderStat>()
+                        .Any(stat =>
+                            original[stat]
+                                is < GliderStats.MaxTuning
+                                    or > 10 - GliderStats.MaxTuning
+                        );
+                    var canNobodyPay = Enumerable
+                        .Range(2, 3)
+                        .All(i =>
+                            IsAtLimit((GliderStat)(((int)_selection.Stat + i) % 6), -direction)
+                        );
+                    Assert.True(
+                        isAtLimit || (isAnyShort && canNobodyPay),
+                        $"{_selection.Stat} {stats}"
+                    );
                 }
             }
 
             _selection.Handle(Back);
             _selection.Handle(Right);
+
+            bool IsAtLimit(GliderStat stat, int direction)
+            {
+                var limit = Math.Clamp(
+                    original[stat] + direction * GliderStats.MaxTuning,
+                    GliderStats.Min,
+                    GliderStats.Max
+                );
+                return MathF.Abs(_selection.Current.Stats[stat] - limit) < 0.001f;
+            }
         }
     }
 

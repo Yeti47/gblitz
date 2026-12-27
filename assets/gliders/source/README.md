@@ -19,4 +19,4 @@ flowchart LR
 
 A new glider needs a folder `glider_NN` with these two scripts, and an entry in `GliderRoster`. Its `SOCKETS` have to
 include `Socket_Jet_*` and `Socket_Pad_*`, or it has no flames and pad lights in the game; an optional fourth number scales
-them.
+them. A glider made of flat plates can lower `SHARP_ANGLE` (degrees, 38 by default), above which an edge stays hard.

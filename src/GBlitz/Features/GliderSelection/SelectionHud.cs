@@ -1,6 +1,7 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Rendering.Hud;
 using GBlitz.Features.Factions;
+using GBlitz.Features.Gliders;
 using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.GliderSelection;
@@ -21,6 +22,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
     private const float RowHeight = 58;
     private const float BarHeight = 12;
     private const int StatCount = 6;
+    private const float LimitTolerance = 0.001f; // for rounding errors
     private const float CrestHeight = 132;
 
     private static readonly Vector4 White = new(0.96f, 0.98f, 1, 1);
@@ -30,6 +32,8 @@ internal sealed class SelectionHud(HudCanvas canvas)
     private static readonly Vector4 Ink = new(0.02f, 0.04f, 0.07f, 0.9f);
     private static readonly Vector4 Shade = new(0.02f, 0.04f, 0.07f, 0.72f);
     private static readonly Vector4 Edge = new(0.60f, 0.85f, 1, 0.42f);
+    private static readonly Vector4 Slot = new(1, 1, 1, 0.65f);
+    private static readonly Vector4 EmptySlot = new(0.02f, 0.04f, 0.07f, 0.3f);
     private static readonly Vector4 Groove = new(1, 1, 1, 0.13f);
     private static readonly Vector4 Grid = new(1, 1, 1, 0.22f);
 
@@ -92,9 +96,13 @@ internal sealed class SelectionHud(HudCanvas canvas)
             52,
             White
         );
-        for (var i = 0; i < selection.Setups.Count; i++)
+        for (var i = 0; i < GliderRoster.FactionSize; i++)
         {
-            canvas.Bar(Margin + i * 74, 132, 60, 9, i == selection.Index ? accent : Groove);
+            var color =
+                i == selection.Index ? accent
+                : i < selection.Count ? Slot
+                : EmptySlot; // still to come
+            canvas.Bar(Margin + i * 74, 132, 60, 9, color);
         }
 
         DrawFaction(design.Faction);
@@ -106,6 +114,8 @@ internal sealed class SelectionHud(HudCanvas canvas)
             var end = canvas.Width - PanelWidth - Margin;
             canvas.Text("<", Margin, canvas.Height / 2 + 20, 84, accent);
             canvas.Text(">", end, canvas.Height / 2 + 20, 84, accent, HudAlign.Right);
+            DrawFactionArrow(-1, design.Faction);
+            DrawFactionArrow(1, design.Faction);
         }
     }
 
@@ -123,6 +133,26 @@ internal sealed class SelectionHud(HudCanvas canvas)
         );
         canvas.Text(Upper(faction.Name), textRight, 118, 44, accent, HudAlign.Right);
         canvas.Text(Upper(faction.Motto), textRight, 156, 25, White, HudAlign.Right);
+    }
+
+    /// <summary>A hint next to the crest that up and down lead to another faction.</summary>
+    /// <param name="direction">-1 for up, 1 for down.</param>
+    /// <param name="faction">The current faction.</param>
+    private void DrawFactionArrow(int direction, Faction faction)
+    {
+        const float halfWidth = 13;
+        const float height = 13;
+        var color = new Vector4(faction.Accent, 1);
+        var tip = new Vector2(
+            canvas.Width - Margin / 2,
+            Margin + CrestHeight / 2 + direction * CrestHeight * 0.3f
+        );
+        foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+        {
+            var end = tip + new Vector2(side * halfWidth, -direction * height);
+            canvas.Line(tip, end, 10, Ink);
+            canvas.Line(tip, end, 5, color);
+        }
     }
 
     private void DrawPanel(GliderSelection selection, Vector4 accent, float refusal)
@@ -151,8 +181,13 @@ internal sealed class SelectionHud(HudCanvas canvas)
         if (selection.IsTuning)
         {
             var isRefused = refusal > 0;
+            var isAtLimit =
+                MathF.Abs(stats[selection.Stat] - original[selection.Stat])
+                > GliderStats.MaxTuning - LimitTolerance;
             canvas.Text(
-                isRefused ? "NO STAT CAN CHANGE BY MORE THAN 2" : Effects[(int)selection.Stat],
+                !isRefused ? Effects[(int)selection.Stat]
+                    : isAtLimit ? "NO STAT CAN CHANGE BY MORE THAN 2"
+                    : "NOTHING LEFT TO TRADE FOR THIS",
                 left + Padding,
                 PanelBottom - 26,
                 25,

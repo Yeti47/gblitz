@@ -10,6 +10,16 @@ internal static class TalonBird
     private const int TailFeathers = 5;
     private const float Hand = 1.95f; // where they begin, from the middle of the body (m)
 
+    // they circle far behind the gliders, where all of them are in view
+    private static readonly Vector3 FlightCenter = new(4, 6, -75);
+    private const float MinDistance = 12;
+    private const float DistanceSteps = 3;
+    private const float HeightSteps = 1.5f;
+    private const float FlightSpeed = 5; // metres per second
+    private const float Bank = 0.35f;
+    private const float BeatSpeed = 5.5f;
+    private const float GoldenAngle = 2.39996f; // spreads any number of them evenly
+
     // along the body, from the beak to the tail: place, height, and radius
     private static readonly Vector3[] Body =
     [
@@ -70,6 +80,27 @@ internal static class TalonBird
             Roughness = 0.75f,
         };
         return new ModelData([mesh.Build("Bird", material)], new Dictionary<string, Matrix4x4>());
+    }
+
+    /// <summary>Lets the birds circle.</summary>
+    /// <param name="index">Which bird.</param>
+    /// <param name="time">In seconds.</param>
+    /// <returns>Where it is.</returns>
+    public static Matrix4x4 FlightAt(int index, float time)
+    {
+        var distance = MinDistance + index * 7 % 13 * DistanceSteps;
+        var angle = index * GoldenAngle + time * FlightSpeed / distance;
+        var (sin, cos) = MathF.SinCos(angle);
+        // beats its wings for a while, then glides
+        var effort = Math.Clamp(MathF.Sin(time * 0.6f + index * 1.9f) * 2, 0, 1);
+        var wings = 0.45f + 0.75f * effort * MathF.Sin(time * BeatSpeed + index);
+        return Matrix4x4.CreateScale(1, wings, 1)
+            * Matrix4x4.CreateRotationZ(-Bank)
+            * Matrix4x4.CreateRotationY(angle + MathF.PI / 2)
+            * Matrix4x4.CreateTranslation(
+                FlightCenter
+                    + new Vector3(sin * distance, index * 5 % 9 * HeightSteps, cos * distance)
+            );
     }
 
     private static Vector3 BodyAt(float around, float along)

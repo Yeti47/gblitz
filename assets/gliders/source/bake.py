@@ -38,7 +38,7 @@ def only(o):
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 for o in (body, glass):
     me = o.data; only(o)
-    me.polygons.foreach_set('use_smooth', [True]*len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(38))
+    me.polygons.foreach_set('use_smooth', [True]*len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(getattr(g, 'SHARP_ANGLE', 38)))       # less for a glider made of flat plates
     m = o.modifiers.new('wn', 'WEIGHTED_NORMAL'); m.keep_sharp = True; m.weight = 60
     m = o.modifiers.new('tri', 'TRIANGULATE'); m.quad_method = 'BEAUTY'; m.keep_custom_normals = True
     for n in ('wn', 'tri'): bpy.ops.object.modifier_apply(modifier=n)

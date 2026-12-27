@@ -41,6 +41,7 @@ public static class TalonFederation
                 Scenery = TalonAerie.Build(Sign),
                 Flyer = TalonBird.Build(),
                 Flyers = 18,
+                Flight = TalonBird.FlightAt,
             },
         };
 }

@@ -135,9 +135,67 @@ public static class GliderRoster
             Accent = new Vector3(1, 0.93f, 0.72f),
         };
 
-    /// <summary>Every glider, in the order in which they are offered.</summary>
+    /// <summary>
+    /// A luxury cruiser with the engraving of a banknote. Few are as fast in a straight line, but its
+    /// wings are only there for the looks.
+    /// </summary>
+    public static GliderDesign MoneyMaker { get; } =
+        new()
+        {
+            Name = "Money Maker",
+            Faction = LucrumDynamics.Faction,
+            Character = "Tycoon",
+            Description = "Buys its way down every straight, but flies like a safe.",
+            Model = "gliders/glider_07.glb",
+            Stats = new GliderStats(
+                Durability: 4,
+                MaxSpeed: 7.5f,
+                Turbo: 7.5f,
+                Aerodynamics: 2,
+                Acceleration: 4,
+                Grip: 5
+            ),
+            JetColor = new Vector3(0.7f, 4.8f, 1.5f),
+            Accent = new Vector3(0.30f, 0.86f, 0.50f),
+        };
+
+    /// <summary>
+    /// A steel truck with the arms of a robot and the engines of a rocket. Flies better than anything else, as long as it
+    /// doesn't touch anything.
+    /// </summary>
+    public static GliderDesign MechaRig { get; } =
+        new()
+        {
+            Name = "The Mecha Rig",
+            Faction = LucrumDynamics.Faction,
+            Character = "Visionary",
+            Description = "Rules the air, as promised. Everything else is still in beta.",
+            Model = "gliders/glider_08.glb",
+            Stats = new GliderStats(
+                Durability: 1,
+                MaxSpeed: 4.5f,
+                Turbo: 6.5f,
+                Aerodynamics: 8,
+                Acceleration: 6,
+                Grip: 4
+            ),
+            JetColor = new Vector3(5.2f, 2.0f, 2.6f),
+            Accent = new Vector3(0.76f, 0.84f, 0.92f),
+        };
+
+    /// <summary>How many gliders a faction has once it is complete.</summary>
+    public const int FactionSize = 6;
+
+    /// <summary>The gliders of each faction, in the order in which they are offered.</summary>
+    public static IReadOnlyList<IReadOnlyList<GliderDesign>> Factions { get; } =
+    [
+        [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane, ValkyrieSwan],
+        [MoneyMaker, MechaRig],
+    ];
+
+    /// <summary>Every glider, one faction after the other.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =
-    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane, ValkyrieSwan];
+    [.. Factions.SelectMany(gliders => gliders)];
 
     /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
     /// <param name="name">The name, in upper or lower case.</param>

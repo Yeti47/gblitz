@@ -8,7 +8,9 @@ using GBlitz.Features.Gliders;
 
 namespace GBlitz.Features.GliderSelection;
 
-/// <summary>All gliders on a carousel at the home of their faction, with the selected one in front.</summary>
+/// <summary>
+/// The selected glider at the home of its faction. The faction's other gliders are on the same carousel, behind it.
+/// </summary>
 internal sealed class SelectionScene : IDisposable
 {
     private const float FieldOfView = 35 * MathF.PI / 180;
@@ -29,6 +31,7 @@ internal sealed class SelectionScene : IDisposable
     // the flight at the beginning: from above the crest, over the gliders, to the place in front of them
     private const float FlightSeconds = 4.2f;
     private const float HurriedFlight = 4; // times as fast, once the player does something
+    private const float ArrivalAtNextHome = 0.4f; // the flight to another faction starts closer to the gliders
     private static readonly Vector3 FlightStart = new(0, 15.5f, 3.2f - Backdrop.CarouselRadius);
     private static readonly Vector3 FlightTurn = new(-7, 13, 9);
     private static readonly Vector3 FlightTarget = new(
@@ -43,12 +46,9 @@ internal sealed class SelectionScene : IDisposable
     private const float RingBrightness = 1.6f;
 
     private readonly ISceneRenderer _renderer;
-    private readonly int _count;
     private readonly GpuModel[] _rings;
-    private readonly Dictionary<Faction, Stage> _stages = new(
-        ReferenceEqualityComparer.Instance // comparing all of their content would be slow
-    );
-    private Stage _stage;
+    private readonly Home[] _homes; // by faction
+    private Home _home;
     private float _turn;
     private float _zoom;
     private float _time;
@@ -62,7 +62,6 @@ internal sealed class SelectionScene : IDisposable
     public SelectionScene(GliderModels gliders, IModelUploader uploader, ISceneRenderer renderer)
     {
         _renderer = renderer;
-        _count = GliderRoster.All.Count;
         _rings =
         [
             .. GliderRoster.All.Select(design =>
@@ -71,22 +70,26 @@ internal sealed class SelectionScene : IDisposable
                 )
             ),
         ];
-        SceneModel[] guests =
-        [
-            .. GliderRoster.All.Select(
-                (design, i) => new SceneModel(gliders.Get(design).Model, i, 1)
-            ),
-            .. _rings.Select((ring, i) => new SceneModel(ring, _count + i, 1)),
-        ];
-        foreach (var faction in GliderRoster.All.Select(design => design.Faction))
+        _homes = new Home[GliderRoster.Factions.Count];
+        var first = 0;
+        for (var i = 0; i < _homes.Length; i++)
         {
-            if (!_stages.ContainsKey(faction))
-            {
-                _stages.Add(faction, new Stage(faction.Backdrop, guests, guests.Length, uploader));
-            }
+            var faction = GliderRoster.Factions[i];
+            SceneModel[] guests =
+            [
+                .. faction.Select((design, k) => new SceneModel(gliders.Get(design).Model, k, 1)),
+                .. faction.Select(
+                    (_, k) => new SceneModel(_rings[first + k], faction.Count + k, 1)
+                ),
+            ];
+            _homes[i] = new Home(
+                new Stage(faction[0].Faction.Backdrop, guests, guests.Length, uploader),
+                faction.Count
+            );
+            first += faction.Count;
         }
 
-        _stage = _stages[GliderRoster.All[0].Faction];
+        _home = _homes[0];
     }
 
     /// <summary>How far the camera has come on its way to the gliders, from 0 to 1.</summary>
@@ -112,28 +115,35 @@ internal sealed class SelectionScene : IDisposable
             1,
             _flight + seconds / FlightSeconds * (_isHurried ? HurriedFlight : 1)
         );
+        var home = _homes[selection.Faction];
+        var count = home.Count;
+        if (home != _home)
+        {
+            _home = home;
+            _turn = selection.Index;
+            _flight = MathF.Min(_flight, ArrivalAtNextHome);
+            _isHurried = true;
+        }
+
         // the short way around, also from the last glider to the first
-        var way = MathF.IEEERemainder(selection.Index - _turn, _count);
+        var way = MathF.IEEERemainder(selection.Index - _turn, count);
         _turn += way * (1 - MathF.Exp(-CarouselResponse * seconds));
         _zoom = float.Lerp(
             _zoom,
             selection.IsTuning ? 1 : 0,
             1 - MathF.Exp(-ZoomResponse * seconds)
         );
-        _stage = _stages[selection.Current.Design.Faction];
-        _stage.Update(seconds);
-        var transforms = _stage.Guests;
-        for (var i = 0; i < _count; i++)
+        home.Stage.Update(seconds);
+        var transforms = home.Stage.Guests;
+        for (var i = 0; i < count; i++)
         {
-            var (sin, cos) = MathF.SinCos((i - _turn) * MathF.Tau / _count);
+            var (sin, cos) = MathF.SinCos((i - _turn) * MathF.Tau / count);
             var place = new Vector3(sin, 0, cos - 1) * Backdrop.CarouselRadius;
             var bob = Vector3.UnitY * (MathF.Sin(_time * BobSpeed + i * 1.7f) * BobHeight);
             transforms[i] =
                 Matrix4x4.CreateRotationY(FirstAngle + _time * SpinSpeed)
                 * Matrix4x4.CreateTranslation(place + bob);
-            transforms[_count + i] = Matrix4x4.CreateTranslation(
-                place + Vector3.UnitY * RingHeight
-            );
+            transforms[count + i] = Matrix4x4.CreateTranslation(place + Vector3.UnitY * RingHeight);
         }
     }
 
@@ -146,7 +156,7 @@ internal sealed class SelectionScene : IDisposable
         // the camera shows a narrower picture as if it were 16:9, with more above and below
         var aspectRatio = MathF.Max(Camera.FullAspectRatio, (float)frame.Width / frame.Height);
         var camera = CameraFor(aspectRatio, panelWidth);
-        _stage.Draw(_renderer, frame, camera, hud);
+        _home.Stage.Draw(_renderer, frame, camera, hud);
     }
 
     /// <inheritdoc />
@@ -157,9 +167,9 @@ internal sealed class SelectionScene : IDisposable
             ring.Dispose();
         }
 
-        foreach (var stage in _stages.Values)
+        foreach (var home in _homes)
         {
-            stage.Dispose();
+            home.Stage.Dispose();
         }
     }
 
@@ -186,4 +196,9 @@ internal sealed class SelectionScene : IDisposable
 
         static float Ease(float t) => t * t * t * (t * (t * 6 - 15) + 10);
     }
+
+    /// <summary>Where a faction's gliders are.</summary>
+    /// <param name="Stage">The place.</param>
+    /// <param name="Count">How many it has.</param>
+    private sealed record Home(Stage Stage, int Count);
 }

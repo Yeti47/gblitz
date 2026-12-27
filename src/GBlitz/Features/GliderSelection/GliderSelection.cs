@@ -10,7 +10,7 @@ internal enum SelectionStep
     /// <summary>Nothing.</summary>
     None,
 
-    /// <summary>Another glider, another stat, or a changed stat.</summary>
+    /// <summary>Another glider or faction, another stat, or a changed stat.</summary>
     Moved,
 
     /// <summary>The glider was chosen and can now be tuned.</summary>
@@ -30,7 +30,7 @@ internal enum SelectionStep
 }
 
 /// <summary>
-/// The player's way to a glider: first choose one, then tune it. Remembers the tuning of every glider for as long as
+/// The player's way to a glider: first choose a faction and one of its gliders, then tune it. Remembers the tuning of every glider for as long as
 /// the game runs.
 /// </summary>
 internal sealed class GliderSelection
@@ -40,19 +40,30 @@ internal sealed class GliderSelection
 
     private const int StatCount = 6;
 
-    private readonly GliderSetup[] _setups =
+    // by faction, in the order of the roster
+    private readonly GliderSetup[][] _setups =
     [
-        .. GliderRoster.All.Select(design => new GliderSetup(design)),
+        .. GliderRoster.Factions.Select(gliders =>
+            gliders.Select(design => new GliderSetup(design)).ToArray()
+        ),
     ];
+    private readonly int[] _indices = new int[GliderRoster.Factions.Count];
 
-    /// <summary>All gliders, in the order of the roster.</summary>
-    public IReadOnlyList<GliderSetup> Setups => _setups;
+    /// <summary>Which faction is selected, in the order of the roster.</summary>
+    public int Faction { get; private set; }
 
-    /// <summary>Which of them is selected.</summary>
-    public int Index { get; private set; }
+    /// <summary>How many gliders this faction has.</summary>
+    public int Count => _setups[Faction].Length;
+
+    /// <summary>Which of the faction's gliders is selected. Each faction remembers its own.</summary>
+    public int Index => _indices[Faction];
 
     /// <summary>The selected glider.</summary>
-    public GliderSetup Current => _setups[Index];
+    public GliderSetup Current
+    {
+        get => _setups[Faction][Index];
+        private set => _setups[Faction][Index] = value;
+    }
 
     /// <summary>The glider is chosen and is now being tuned.</summary>
     public bool IsTuning { get; private set; }
@@ -89,12 +100,18 @@ internal sealed class GliderSelection
             return SelectionStep.Chosen;
         }
 
+        if (input.Vertical != 0)
+        {
+            Faction = Wrap(Faction + input.Vertical, _setups.Length);
+            return SelectionStep.Moved;
+        }
+
         if (input.Horizontal == 0)
         {
             return SelectionStep.None;
         }
 
-        Index = Wrap(Index + input.Horizontal, _setups.Length);
+        _indices[Faction] = Wrap(Index + input.Horizontal, Count);
         return SelectionStep.Moved;
     }
 
@@ -113,7 +130,7 @@ internal sealed class GliderSelection
 
         if (input.Reset)
         {
-            _setups[Index] = new GliderSetup(Current.Design);
+            Current = new GliderSetup(Current.Design);
             return SelectionStep.Moved;
         }
 
@@ -133,7 +150,7 @@ internal sealed class GliderSelection
             return SelectionStep.Refused;
         }
 
-        _setups[Index] = Current with { Stats = stats };
+        Current = Current with { Stats = stats };
         return SelectionStep.Moved;
     }
 
