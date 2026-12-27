@@ -12,7 +12,7 @@ internal sealed class TalonAerie
     private const float Radius = 16.5f; // leaves some space around the gliders
     private const float Thickness = 1.3f;
     private const int Sectors = 48;
-    private const float CrestRadius = 3.95f; // the tips of the wings stay inside the light
+    private const float CrestRadius = 3.85f; // the tips of the wings stay inside the light
     private const float LightRadius = 5.35f; // around the crest
     private const float LightHeight = 0.015f; // above the floor, or both would flicker
 
@@ -45,6 +45,7 @@ internal sealed class TalonAerie
     private readonly MeshBuilder _slate = new();
     private readonly MeshBuilder _metal = new();
     private readonly MeshBuilder _lights = new();
+    private readonly MeshBuilder _crest = new();
     private readonly MeshBuilder _rock = new();
     private readonly MeshBuilder _snow = new();
 
@@ -81,7 +82,7 @@ internal sealed class TalonAerie
     public ModelData Build(Crest crest)
     {
         AddPlatform();
-        AddCrest(crest);
+        AddCrest();
         AddPeaks();
         var tips = Talons.Select(talon => AddTalon(talon.Angle, talon.Color)).ToArray();
         return Model([
@@ -94,6 +95,15 @@ internal sealed class TalonAerie
                 {
                     Surface = SurfaceKind.Glow,
                     BaseColor = new Vector4(2.6f, 1.55f, 0.55f, 0),
+                }
+            ),
+            _crest.Build(
+                "Crest",
+                new MaterialData
+                {
+                    Surface = SurfaceKind.Picture,
+                    BaseColor = new Vector4(2.6f, 2.6f, 2.6f, 1), // as bright as the lights
+                    BaseColorImage = crest.ReadImage(),
                 }
             ),
             _rock.Build("Rock", Painted(new Vector3(0.17f, 0.16f, 0.23f), 0, 0.9f)),
@@ -159,23 +169,28 @@ internal sealed class TalonAerie
         }
     }
 
-    private void AddCrest(Crest crest)
+    private void AddCrest()
     {
-        foreach (var (first, second) in crest.Shapes)
-        {
-            for (var i = 0; i < first.Count - 1; i++)
-            {
-                AddLight(
-                    OnFloor(first[i]),
-                    OnFloor(second[i]),
-                    OnFloor(second[i + 1]),
-                    OnFloor(first[i + 1])
-                );
-            }
-        }
+        var back = Add(0, 0);
+        Add(1, 0);
+        var front = Add(0, 1);
+        Add(1, 1);
+        _crest.Triangle(back, front, back + 1);
+        _crest.Triangle(back + 1, front, front + 1);
 
-        static Vector3 OnFloor(Vector2 point) =>
-            Middle + new Vector3(point.X, 0, point.Y) * CrestRadius;
+        // a corner of the image, whose top is in the back
+        uint Add(float u, float v)
+        {
+            var place = new Vector3(u * 2 - 1, 0, v * 2 - 1) * CrestRadius;
+            return _crest.Add(
+                new Vertex(
+                    Middle + place + Vector3.UnitY * LightHeight,
+                    Vector3.UnitY,
+                    Vector4.UnitX,
+                    new Vector2(u, v)
+                )
+            );
+        }
     }
 
     private void AddLight(Vector3 a, Vector3 b, Vector3 c, Vector3 d)

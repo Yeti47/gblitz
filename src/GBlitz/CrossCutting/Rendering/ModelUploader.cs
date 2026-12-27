@@ -104,6 +104,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
             {
                 { Surface: SurfaceKind.Track } => MeshPass.Track,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
+                { Surface: SurfaceKind.Picture } => MeshPass.Picture,
                 { IsTransparent: true } => MeshPass.Transparent,
                 _ => MeshPass.Opaque,
             },

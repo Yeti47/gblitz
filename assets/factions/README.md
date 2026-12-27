@@ -4,12 +4,14 @@
 |---|---|
 | `talon_federation/crest.png` | Generated with OpenAI's GPT Image 2.6 Sunburst through OpenRouter, for the project's author |
 
-The game doesn't load these images. `../fonts/hud/build.py` turns them into layers of the HUD's atlas, makes both halves
-exactly alike, and leaves the colours to the game. The simple shapes of light in a faction's home are in its C# file
-(such as `TalonFederation.cs`), and follow the image by hand.
+The game uses each image twice:
 
-A crest needs a transparent background and three flat colours: a dark outline, and a light and a dark tone. Its folder's
-name is what the game calls it.
+- **In a faction's home** it loads the image as it is, and shows it as light on the floor.
+- **In menus** it draws the emblem from the HUD's atlas. Run `../fonts/hud/build.py` after changing an image: it turns the
+  image into layers, makes both halves exactly alike, and leaves the colours to the game.
+
+A crest needs a square image with a transparent background and three flat colours: a dark outline, and a light and a dark
+tone. Its folder's name is what the game calls it.
 
 ## Prompts
 

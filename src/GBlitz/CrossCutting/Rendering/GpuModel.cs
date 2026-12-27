@@ -68,6 +68,7 @@ internal enum MeshPass
 {
     Opaque,
     Track,
+    Picture,
     Transparent,
     Glow,
 }

@@ -91,4 +91,10 @@ public enum SurfaceKind
     /// X of 0, it is also soft towards the outline.
     /// </summary>
     Glow,
+
+    /// <summary>
+    /// The base colour image, shining by itself. It is laid onto another surface, which stays visible where the image is
+    /// transparent.
+    /// </summary>
+    Picture,
 }

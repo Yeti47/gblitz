@@ -232,6 +232,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Sky);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
+        DrawMeshes(commands, pass, scene, MeshPass.Picture, _pipelines.Picture);
         DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent);
         DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow);
         SDL_EndGPURenderPass(pass);

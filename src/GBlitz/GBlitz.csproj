@@ -44,6 +44,11 @@
       LinkBase="Assets/fonts"
       CopyToOutputDirectory="PreserveNewest"
     />
+    <Content
+      Include="../../assets/factions/*/crest.png"
+      Link="Assets/factions/%(RecursiveDir)crest.png"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 
   <!-- GLSL -> SPIR-V, embedded as "<name>.spv". Needs glslc (package "shaderc", or the Vulkan SDK). -->
