@@ -337,6 +337,7 @@ G-Blitz is a desktop game built directly on SDL3, without a game engine. In user
 /tests/GBlitz.Tests/                    # mirrors src/GBlitz
 /tests/GBlitz.Simulation.Tests/         # mirrors src/GBlitz.Simulation
 /assets/                                # game assets and the sources that generate them
+/release/                               # packaging, and what players find next to the game
 ```
 
 ### Simulation and rendering

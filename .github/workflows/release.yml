@@ -1,0 +1,122 @@
+name: release
+
+# A tag like v0.1.0 or v0.1.0-alpha.1 tests and packages the game, and prepares a release. It stays a draft until someone has tried the
+# downloads and publishes it. Started by hand, the workflow only builds the packages.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Both platforms are built on Linux. The image has to contain the SDK version from global.json.
+    container: mcr.microsoft.com/dotnet/sdk@sha256:ea6d09bb67f2edf18b69a5e94c74f510ef8bf32ffd51cc43898945c7ef622a9c # 11.0.100-resolute-amd64
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Ubuntu's packages as they were on this day: the counterpart of a lock file
+      APT_SNAPSHOT: 20261220T000000Z
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Choose the version
+        run: |
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=0.0.0-dev.g${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+
+      # Mesa brings a Vulkan driver that needs no graphics card, for the tests
+      - name: Install the shader compiler and a Vulkan driver
+        run: |
+          apt-get update -qq --snapshot "$APT_SNAPSHOT"
+          apt-get install -y -qq --no-install-recommends --snapshot "$APT_SNAPSHOT" \
+            glslc libvulkan1 mesa-vulkan-drivers zip
+
+      - name: Test
+        run: |
+          dotnet restore GBlitz.slnx --locked-mode
+          dotnet test --solution GBlitz.slnx --configuration Release --no-restore --filter-not-trait Category=Integration
+
+      - name: Package for Linux
+        run: release/package.sh "$VERSION" linux-x64
+
+      - name: Package for Windows
+        run: release/package.sh "$VERSION" win-x64
+
+      - name: Race for a moment with the Linux package
+        run: |
+          mkdir "$RUNNER_TEMP/try"
+          tar -xzf "dist/G-Blitz-$VERSION-linux-x64.tar.gz" -C "$RUNNER_TEMP/try"
+          cd "$RUNNER_TEMP/try/G-Blitz-$VERSION-linux-x64"
+          timeout 300 ./GBlitz --benchmark 3 --width 640 --height 360 --screenshot "$RUNNER_TEMP/race.png"
+          test -s "$RUNNER_TEMP/race.png"
+        env:
+          SDL_VIDEO_DRIVER: offscreen
+          SDL_AUDIO_DRIVER: dummy
+
+      - name: Add checksums
+        run: |
+          cd dist
+          sha256sum -- *.tar.gz *.zip | tee SHA256SUMS
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0 # already compressed
+          retention-days: 7
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # creates the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: packages
+
+      - name: Draft the release
+        run: |
+          (cd packages && sha256sum --check SHA256SUMS)
+
+          # the message of the tag, if it has one, tells what is new
+          read -r type sha < <(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
+          if [[ $type == tag ]]; then
+            gh api "repos/$GH_REPO/git/tags/$sha" --jq .message > notes.md
+          fi
+          cat >> notes.md <<'NOTES'
+
+          ## How to play
+
+          Download the package for your system, unpack all of it, and start `GBlitz.exe` (Windows) or `./GBlitz` (Linux).
+          You need a graphics card that supports Vulkan and has at least 3 GB of memory. Windows may warn about an unknown
+          publisher, because the game isn't signed: choose "More info", then "Run anyway".
+          NOTES
+
+          options=(--draft --verify-tag --title "G-Blitz ${TAG#v}" --notes-file notes.md)
+          if [[ $TAG == *-* ]]; then
+            options+=(--prerelease)
+          fi
+          gh release create "$TAG" "${options[@]}" packages/*
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}

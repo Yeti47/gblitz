@@ -53,11 +53,20 @@ using var services = new ServiceCollection()
     .AddShowroom(configuration)
     .BuildServiceProvider();
 
-if (isShowroom)
+try
 {
-    services.RunShowroom();
+    if (isShowroom)
+    {
+        services.RunShowroom();
+    }
+    else
+    {
+        services.RunGame();
+    }
 }
-else
+catch (Exception exception) when (!isOffscreen)
 {
-    services.RunGame();
+    // most players start the game without a terminal, and would never learn why it doesn't open
+    ErrorDialog.Show(exception.Message);
+    throw;
 }

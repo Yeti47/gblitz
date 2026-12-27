@@ -3,6 +3,7 @@ obj/
 .vs/
 .idea/
 *.user
+dist/
 TestResults/
 __pycache__/
 *.blend1

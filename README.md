@@ -5,6 +5,12 @@ a game engine. Its gliders can leave the track: charge the boost pads, jump over
 
 Early days: twelve gliders in two factions, one track, and a time trial over three laps.
 
+## Play
+
+Download the newest version for Windows or Linux from the [releases](https://github.com/Yeti47/gblitz/releases), unpack
+all of it, and start `GBlitz.exe` or `./GBlitz`. You need a graphics card that supports Vulkan and has at least 3 GB of
+memory. There is no version for macOS yet, as it doesn't come with Vulkan.
+
 ## Build and run
 
 Needs the .NET SDK version from [`global.json`](global.json), `glslc` (package `shaderc`, or the Vulkan SDK), and a
@@ -20,6 +26,23 @@ dotnet test
 
 Contributors: install [pre-commit](https://pre-commit.com) and run `pre-commit install` once per clone. It scans every
 commit for secrets.
+
+## Release a version
+
+```bash
+git tag -a v0.1.0-alpha.1 -m "The first playable demo."   # the message becomes the release notes
+git push origin v0.1.0-alpha.1
+```
+
+```mermaid
+flowchart LR
+  Tag[Tag v0.1.0-alpha.1] --> Test[Tests] --> Package[Packages for Linux and Windows] --> Race[Short race with the Linux package]
+  Race --> Draft[Draft release] -->|tried and published by hand| Release
+```
+
+The [workflow](.github/workflows/release.yml) prepares a draft that only maintainers can see. Try the downloads, then
+publish it on GitHub. Demos get a tag that says so, like `v0.1.0-alpha.1`, and become pre-releases. To build a package
+yourself, run `release/package.sh 0.1.0-alpha.1 linux-x64` (or `win-x64`).
 
 ## Controls
 
