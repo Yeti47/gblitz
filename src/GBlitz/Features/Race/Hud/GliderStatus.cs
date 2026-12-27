@@ -17,6 +17,10 @@ internal sealed class GliderStatus(HudCanvas canvas)
     private const float HalfHealth = 0.5f;
     private const float BadgeRadius = 62;
 
+    // Arrays instead of spans in the loops: in debug builds, creating a span of constants allocates every time.
+    private static readonly float[] Sides = [-1, 1];
+    private static readonly float[] ArrowHeights = [-4, 7];
+
     /// <summary>Draws everything.</summary>
     /// <param name="race">The race.</param>
     /// <param name="health">The glider's health.</param>
@@ -99,7 +103,7 @@ internal sealed class GliderStatus(HudCanvas canvas)
             !turbo.IsUnlocked ? RaceColors.Locked
             : color == RaceColors.Red ? RaceColors.Red
             : RaceColors.White;
-        foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+        foreach (var side in Sides)
         {
             canvas.Triangle(
                 center + new Vector2(-12, 36) * side,
@@ -138,7 +142,7 @@ internal sealed class GliderStatus(HudCanvas canvas)
     private void DrawShield(Vector2 center, Vector4 color)
     {
         ReadOnlySpan<Vector2> half = [new(0, -20), new(17, -14), new(16, 4), new(0, 21)];
-        foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+        foreach (var side in Sides)
         {
             var flip = new Vector2(side, 1);
             for (var i = 0; i < half.Length - 1; i++)
@@ -157,7 +161,7 @@ internal sealed class GliderStatus(HudCanvas canvas)
     /// <summary>Two arrows that point upwards.</summary>
     private void DrawJump(Vector2 center, Vector4 color)
     {
-        foreach (var y in (ReadOnlySpan<float>)[-4, 7])
+        foreach (var y in ArrowHeights)
         {
             var tip = center + new Vector2(0, y - 8);
             canvas.Line(tip + new Vector2(-13, 10), tip, 4.5f, color);
