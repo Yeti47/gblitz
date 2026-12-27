@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
+using GBlitz.Features.Gliders;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -35,14 +36,15 @@ public sealed class Showroom : IDisposable
     {
         _renderer = renderer;
         var started = Stopwatch.GetTimestamp();
-        _model = uploader.Upload(loader.Load(options.Value.Model));
+        var glider = GliderRoster.Find(options.Value.Glider);
+        _model = uploader.Upload(loader.Load(glider.Model));
         _grid = new StartingGrid(options.Value.Gliders);
         _models = [new SceneModel(_model, 0, options.Value.Gliders)];
         _shadowRadius = _grid.Radius + Margin;
         Camera = new OrbitCamera(9 + _grid.Radius * 1.6f);
         logger.LogInformation(
-            "Loaded {Model} in {Milliseconds:F0} ms: {Triangles} triangles, {TextureMegabytes} MB of textures, shown {Copies}x",
-            options.Value.Model,
+            "Loaded {Glider} in {Milliseconds:F0} ms: {Triangles} triangles, {TextureMegabytes} MB of textures, shown {Copies}x",
+            glider.Name,
             Stopwatch.GetElapsedTime(started).TotalMilliseconds,
             _model.Triangles,
             _model.TextureBytes / 1_000_000,

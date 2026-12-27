@@ -41,6 +41,17 @@ Every stat goes from 0 to 10, and 5 is average. Each point changes these values 
 
 The percentages differ because the values matter differently: at full speed most of the time, 1% of top speed saves about as much time as 11% of acceleration. They are defined in `GliderStats.ToTuning`.
 
+## Gliders
+
+The stats of every glider add up to 30.
+
+| | Durability | Max Speed | Turbo | Aerodynamics | Acceleration | Grip |
+| --- | --- | --- | --- | --- | --- | --- |
+| Arctic Eagle | 5 | 5 | 5 | 5 | 5 | 5 |
+| Night Raven | 2 | 2 | 6.5 | 7 | 6 | 6.5 |
+
+They are defined in `GliderRoster`.
+
 ## Tuning Limit
 
 Tuning can move a stat at most 2 points away from the glider's own value. This also applies to stats that pay for others, so a glider always keeps its character.

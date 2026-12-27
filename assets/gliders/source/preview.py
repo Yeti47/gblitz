@@ -1,16 +1,16 @@
 """Re-imports the exported GLB (so previews show exactly what a game engine receives) and renders it.
 blender -b -P preview.py -- <asset_dir> <out_dir> [view ...]"""
-import bpy, sys, math
+import bpy, os, sys, math
 from mathutils import Vector
 a = sys.argv[sys.argv.index('--')+1:]; A, OUT, sel = a[0], a[1], a[2:]
-bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{A}/glider_01.glb'); sc = bpy.context.scene
+bpy.ops.wm.read_factory_settings(use_empty=True); bpy.ops.import_scene.gltf(filepath=f'{A}/{os.path.basename(os.path.abspath(A))}.glb'); sc = bpy.context.scene
 p = bpy.context.preferences.addons['cycles'].preferences; sc.render.engine = 'CYCLES'
 for t in ('OPTIX', 'HIP', 'CUDA'):
     try:
         p.compute_device_type = t; p.get_devices()
         if any(x.type == t for x in p.devices): sc.cycles.device = 'GPU'; [setattr(x, 'use', x.type == t) for x in p.devices]; break
     except TypeError: pass
-import os; sc.cycles.samples = int(os.environ.get('SPP', 96)); sc.cycles.use_denoising = True; sc.cycles.transparent_max_bounces = 16
+sc.cycles.samples = int(os.environ.get('SPP', 96)); sc.cycles.use_denoising = True; sc.cycles.transparent_max_bounces = 16
 sc.render.resolution_x, sc.render.resolution_y = 1600, 1000; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; nt = w.node_tree; N = nt.nodes.new; bg = nt.nodes['Background']
 tc, sx, rp = N('ShaderNodeTexCoord'), N('ShaderNodeSeparateXYZ'), N('ShaderNodeValToRGB'); nt.links.new(tc.outputs['Generated'], sx.inputs[0]); mr = N('ShaderNodeMapRange'); mr.inputs[1].default_value = -1; nt.links.new(sx.outputs[2], mr.inputs[0]); nt.links.new(mr.outputs[0], rp.inputs[0]); nt.links.new(rp.outputs[0], bg.inputs[0])

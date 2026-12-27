@@ -1,0 +1,45 @@
+using GBlitz.CrossCutting.Models;
+using GBlitz.Features.Gliders;
+using GBlitz.Features.Race;
+using GBlitz.Simulation.Gliders;
+
+namespace GBlitz.Tests.Features.Gliders;
+
+public sealed class GliderRosterTests
+{
+    public static TheoryData<string> Names => [.. GliderRoster.All.Select(glider => glider.Name)];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void EveryGlider_HasTheSameSumOfStats(string name)
+    {
+        var stats = GliderRoster.Find(name).Stats;
+
+        Assert.Equal(GliderStats.Balanced.Total, stats.Total);
+        Assert.NotNull(stats.ToTuning());
+    }
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void EveryModel_HasItsJetsAndPads(string name)
+    {
+        var model = new GlbModelLoader().Load(GliderRoster.Find(name).Model);
+        var effects = new GliderEffects(model.Sockets);
+
+        Assert.Equal((3, 6), (effects.Jets, effects.Pads));
+    }
+
+    [Fact]
+    public void Find_AcceptsPartOfAName() =>
+        Assert.Same(GliderRoster.NightRaven, GliderRoster.Find("raven"));
+
+    [Theory]
+    [InlineData("penguin")]
+    [InlineData("")]
+    public void Find_WithoutAnUnambiguousMatch_ListsTheGliders(string name)
+    {
+        var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
+
+        Assert.Contains("Arctic Eagle, Night Raven", error.Message);
+    }
+}

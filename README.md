@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
 
-Early days: one glider, one track, and a time trial over three laps.
+Early days: two gliders, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -12,6 +12,7 @@ Vulkan driver.
 
 ```bash
 dotnet run --project src/GBlitz -c Release                           # race
+dotnet run --project src/GBlitz -c Release -- --glider raven         # race with another glider
 dotnet run --project src/GBlitz -c Release -- --demo true            # watch the autopilot
 dotnet run --project src/GBlitz -c Release -- showroom --gliders 30  # look at the gliders
 dotnet test
@@ -38,6 +39,15 @@ commit for secrets.
 | Music on/off | M | |
 | Quit | Escape | |
 
+## Gliders
+
+| | Character | Strengths | Weaknesses |
+|---|---|---|---|
+| **Arctic Eagle** | All-rounder | None | None |
+| **Night Raven** | Thief | Control in the air, turbo, grip, acceleration | Durability, top speed |
+
+Their exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).
+
 ## Health
 
 Hitting rails and obstacles damages your glider, the more the harder the hit, and so does scraping along a rail.
@@ -52,6 +62,7 @@ end of you.
 | Option | Meaning |
 |---|---|
 | `--laps <n>` | Length of the race |
+| `--glider <name>` | Race or showroom: which glider, e.g. `raven` |
 | `--tune <changes>` | Changes the glider's [stats](docs/stats.md) by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
 | `--demo true` | The autopilot drives |
 | `--music <0-1>`, `--effects <0-1>` | Volume of the music and of the sound effects |

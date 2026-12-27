@@ -1,3 +1,4 @@
+using GBlitz.Features.Gliders;
 using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 using Microsoft.Extensions.Configuration;
@@ -21,10 +22,16 @@ public static class RaceModule
     {
         services.AddOptions<RaceOptions>().Bind(configuration.GetSection(RaceOptions.SectionName));
         services.AddSingleton(provider =>
+            GliderRoster.Find(provider.GetRequiredService<IOptions<RaceOptions>>().Value.Glider)
+        );
+        services.AddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
-            var stats = TuneOption.Apply(GliderStats.Balanced, options.Tune);
-            provider.GetRequiredService<ILogger<GliderStats>>().LogInformation("{Stats}", stats);
+            var glider = provider.GetRequiredService<GliderDesign>();
+            var stats = TuneOption.Apply(glider.Stats, options.Tune);
+            provider
+                .GetRequiredService<ILogger<GliderDesign>>()
+                .LogInformation("{Glider}: {Stats}", glider.Name, stats);
             return stats.ToTuning();
         });
         services.AddSingleton(_ => new Track(FrostlineRing.Layout));

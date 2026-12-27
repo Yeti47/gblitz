@@ -1,3 +1,5 @@
+using GBlitz.Features.Gliders;
+
 namespace GBlitz.Features.Showroom;
 
 /// <summary>What the showroom shows.</summary>
@@ -6,8 +8,8 @@ public sealed class ShowroomOptions
     /// <summary>The configuration section these options are bound to.</summary>
     public const string SectionName = "Showroom";
 
-    /// <summary>The model on display, below the asset folder.</summary>
-    public string Model { get; set; } = "gliders/glider_01.glb";
+    /// <summary>The glider on display: its name, or a part of it.</summary>
+    public string Glider { get; set; } = GliderRoster.ArcticEagle.Name;
 
     /// <summary>How many copies to show. 30 is a full starting grid.</summary>
     public int Gliders { get; set; } = 1;

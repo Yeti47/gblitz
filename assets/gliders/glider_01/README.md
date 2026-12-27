@@ -1,4 +1,4 @@
-# Glider 01
+# Glider 01: Arctic Eagle
 
 | File | Contents |
 |---|---|
@@ -7,7 +7,7 @@
 | `glider_01_collision.glb` | Four convex hulls (`UCX_` prefix): fuselage, left/right nacelle, wing |
 | `glider_01.blend` | Editable scene with all of the above |
 | `textures/` | Base colour, normal (OpenGL, +Y), ORM (R = AO, G = roughness, B = metallic), emissive |
-| `source/` | Blender/Python scripts that generate everything. `./build.sh [resolution]` overwrites the files above, including manual edits to the `.blend` |
+| `source/` | The shape (`geometry.py`) and the livery (`paint.py`). `../source/build.sh 01 [resolution]` generates everything from them and overwrites the files above, including manual edits to the `.blend` |
 
 **Conventions:** metres. Nose points to -Y in Blender and +Z in glTF. Origin is the approximate centre of mass; the
 lowest point is 0.39 m below it. `_L` is the pilot's left.

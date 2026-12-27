@@ -1,22 +1,27 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Models;
+using GBlitz.Features.Gliders;
 using GBlitz.Features.Race;
-using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Tests.Features.Race;
 
 public sealed class GroundClearanceTests
 {
-    private static readonly ModelData Model = new GlbModelLoader().Load("gliders/glider_01.glb");
-    private static readonly GroundClearance Clearance = new(Model);
+    private static readonly Dictionary<string, ModelData> Models = GliderRoster.All.ToDictionary(
+        glider => glider.Name,
+        glider => new GlbModelLoader().Load(glider.Model)
+    );
 
-    [Fact]
-    public void LevelGlider_IsNotMoved()
+    public static TheoryData<string> Names => [.. Models.Keys];
+
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void LevelGlider_IsNotMoved(string name)
     {
         var pose = Pose(lean: 0, Quaternion.Identity);
 
-        Assert.Equal(pose.Transform, Clearance.Place(pose));
+        Assert.Equal(pose.Transform, new GroundClearance(Models[name]).Place(pose));
     }
 
     [Theory]
@@ -28,14 +33,23 @@ public sealed class GroundClearanceTests
     {
         var pose = Pose(lean, Quaternion.CreateFromAxisAngle(Vector3.UnitX, pitch));
 
-        Assert.InRange(LowestPoint(Clearance.Place(pose), pose), 0.05f, 0.12f);
+        foreach (var model in Models.Values)
+        {
+            var transform = new GroundClearance(model).Place(pose);
+
+            Assert.InRange(LowestPoint(model, transform, pose), 0.05f, 0.12f);
+        }
     }
 
-    [Fact]
-    public void WholeRace_NeverTouchesTheGround()
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void WholeRace_NeverTouchesTheGround(string name)
     {
+        var model = Models[name];
+        var clearance = new GroundClearance(model);
+        var tuning = GliderRoster.Find(name).Stats.ToTuning();
         var track = new Track(FrostlineRing.Layout);
-        var session = new RaceSession(track, new GliderTuning(), laps: 1, isDemo: true);
+        var session = new RaceSession(track, tuning, laps: 1, isDemo: true);
         for (var i = 0; i < 40 * 60; i++)
         {
             session.Advance(default, 1 / 60.0);
@@ -43,7 +57,7 @@ public sealed class GroundClearanceTests
             {
                 var pose = session.Pose;
                 Assert.True(
-                    LowestPoint(Clearance.Place(pose), pose) > 0.02f,
+                    LowestPoint(model, clearance.Place(pose), pose) > 0.02f,
                     $"touches after {i / 60f:F1} s"
                 );
             }
@@ -61,10 +75,10 @@ public sealed class GroundClearanceTests
         };
 
     /// <summary>Height above the surface, over all vertices.</summary>
-    private static float LowestPoint(Matrix4x4 transform, GliderPose pose)
+    private static float LowestPoint(ModelData model, Matrix4x4 transform, GliderPose pose)
     {
         var ground = pose.Position - pose.SurfaceUp * pose.Height;
-        return Model
+        return model
             .Meshes.SelectMany(mesh => mesh.Vertices)
             .Min(vertex =>
                 Vector3.Dot(Vector3.Transform(vertex.Position, transform) - ground, pose.SurfaceUp)

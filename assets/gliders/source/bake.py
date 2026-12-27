@@ -1,28 +1,36 @@
 """Stage 1: geometry -> normals -> UV atlas -> bake geometric data maps (Cycles).
-Run: blender -b -P bake.py -- <work_dir> <resolution>"""
+Run: blender -b -P bake.py -- <work_dir> <resolution> <glider_dir>"""
 import bpy, sys, os, math, time
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+WORK, RES, DIR = sys.argv[sys.argv.index('--')+1:][:3]; RES = int(RES); NAME = os.path.basename(os.path.abspath(DIR)).capitalize()
+sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), f'{DIR}/source']
 import geometry as g
-WORK, RES = sys.argv[sys.argv.index('--')+1], int(sys.argv[sys.argv.index('--')+2])
 os.makedirs(WORK, exist_ok=True); T = time.time()
 def log(*a): print(f'[{time.time()-T:5.1f}s]', *a, flush=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
-B, G = g.build(); body = g.to_object(B, 'Glider_01_Body'); glass = g.to_object(G, 'Glider_01_Canopy')
+B, G = g.build(); body = g.to_object(B, f'{NAME}_Body'); glass = g.to_object(G, f'{NAME}_Canopy')
 
-def cull_hidden(o, rays=160):
-    """Delete faces that no exterior viewpoint can see (wing roots inside nacelles etc.)."""
+def cull_hidden(o, rays=(160, 900)):
+    """Delete faces that no exterior viewpoint can see (wing roots inside nacelles etc.). What seems hidden is checked again
+    with more rays: some faces deep in a cockpit or an engine are visible from a few directions only."""
     import bmesh
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    bm = bmesh.new(); bm.from_mesh(o.data); bvh = BVHTree.FromBMesh(bm); k = np.arange(rays)+.5
-    ph, y = np.arccos(1-2*k/rays), np.pi*(1+5**.5)*k
-    dirs = [Vector(d) for d in np.random.RandomState(1).permutation(np.stack([np.cos(y)*np.sin(ph), np.sin(y)*np.sin(ph), np.cos(ph)], 1))]
-    dead = []
-    for fc in bm.faces:
+    bm = bmesh.new(); bm.from_mesh(o.data); bvh = BVHTree.FromBMesh(bm); bm.faces.index_update()
+    def directions(n):
+        k = np.arange(n)+.5; ph, y = np.arccos(1-2*k/n), np.pi*(1+5**.5)*k
+        return [Vector(d) for d in np.random.RandomState(1).permutation(np.stack([np.cos(y)*np.sin(ph), np.sin(y)*np.sin(ph), np.cos(ph)], 1))]
+    def escapes(fc, p, d):
+        hit, _, i, _ = bvh.ray_cast(p, d)
+        if i == fc.index: hit = bvh.ray_cast(hit+d*1e-4, d)[0]       # a twisted face is folded, and can be in its own way
+        return hit is None
+    def is_hidden(fc, dirs):
         n, c = fc.normal, fc.calc_center_median()
         pts = [c] + [c.lerp(v.co, .93) for v in fc.verts] + [c.lerp((a.co+b.co)/2, .93) for a, b in ((e.verts[0], e.verts[1]) for e in fc.edges)]
-        if not any(d.dot(n) > .02 and bvh.ray_cast(q+n*2e-4, d)[0] is None for q in pts for d in dirs): dead.append(fc)
+        return not any(d.dot(n) > .02 and escapes(fc, q+n*2e-4, d) for q in pts for d in dirs)
+    dead = list(bm.faces)
+    for n in rays:
+        dirs = directions(n); dead = [fc for fc in dead if is_hidden(fc, dirs)]
     log(f'culled {len(dead)} hidden faces of {len(bm.faces)}'); bmesh.ops.delete(bm, geom=dead, context='FACES'); bm.to_mesh(o.data); bm.free()
 cull_hidden(body)
 

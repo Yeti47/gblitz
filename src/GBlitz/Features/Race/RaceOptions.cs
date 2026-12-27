@@ -1,3 +1,5 @@
+using GBlitz.Features.Gliders;
+
 namespace GBlitz.Features.Race;
 
 /// <summary>How a race is set up.</summary>
@@ -8,6 +10,9 @@ public sealed class RaceOptions
 
     /// <summary>Laps until the finish.</summary>
     public int Laps { get; set; } = 3;
+
+    /// <summary>The glider's name, or a part of it.</summary>
+    public string Glider { get; set; } = GliderRoster.ArcticEagle.Name;
 
     /// <summary>
     /// Changes to the glider's stats, like "speed+2,grip-1". Each one costs or returns points elsewhere. Empty for none.

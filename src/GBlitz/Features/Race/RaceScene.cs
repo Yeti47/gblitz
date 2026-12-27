@@ -3,6 +3,7 @@ using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Features.Gliders;
 using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 
@@ -11,7 +12,6 @@ namespace GBlitz.Features.Race;
 /// <summary>Everything that is visible in a race, except for the HUD.</summary>
 internal sealed class RaceScene : IDisposable
 {
-    private const string GliderModel = "gliders/glider_01.glb";
     private const float ShadowRadius = 60;
     private const float ShadowLead = 35; // most of what is visible is ahead
     private const float HazeDensity = 0.00055f;
@@ -19,7 +19,6 @@ internal sealed class RaceScene : IDisposable
     private const float Vignette = 0.45f; // at full speed
     private const float FullSpeed = 160;
 
-    private static readonly Vector3 JetColor = new(0.5f, 1.9f, 5.5f);
     private static readonly Vector3 TurboColor = new(4.2f, 0.9f, 5.5f);
     private static readonly Vector3 PadColor = new(0.4f, 3.0f, 4.0f);
     private static readonly Vector3 IceColor = new(1.1f, 1.35f, 1.6f);
@@ -50,11 +49,13 @@ internal sealed class RaceScene : IDisposable
 
     /// <summary>Loads the glider and builds the track.</summary>
     /// <param name="track">The track.</param>
-    /// <param name="loader">Reads the glider.</param>
+    /// <param name="design">The glider.</param>
+    /// <param name="loader">Reads its model.</param>
     /// <param name="uploader">Moves everything to the GPU.</param>
     /// <param name="renderer">Draws it.</param>
     public RaceScene(
         Track track,
+        GliderDesign design,
         IModelLoader loader,
         IModelUploader uploader,
         ISceneRenderer renderer
@@ -62,12 +63,12 @@ internal sealed class RaceScene : IDisposable
     {
         _track = track;
         _renderer = renderer;
-        var glider = loader.Load(GliderModel);
+        var glider = loader.Load(design.Model);
         _effects = new GliderEffects(glider.Sockets);
         _clearance = new GroundClearance(glider);
         _glider = uploader.Upload(glider);
         _landscape = uploader.Upload(new TrackModel(track).Build());
-        _flame = uploader.Upload(LightShapes.Cone(JetColor));
+        _flame = uploader.Upload(LightShapes.Cone(design.JetColor));
         _turboFlame = uploader.Upload(LightShapes.Cone(TurboColor));
         _padGlow = uploader.Upload(LightShapes.Cone(PadColor));
         _marker = uploader.Upload(LightShapes.Ring(MarkerColor, inner: 1.7f, outer: 2.1f));
