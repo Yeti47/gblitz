@@ -7,57 +7,22 @@ SHARP_ANGLE = 15                                    # every plate has its edges;
 NOSE, TAIL = 2.96, -2.40
 PODX, PODZ, POD_F, POD_R = 1.06, .43, -2.22, .270   # the engines at the sides
 ROCKETS = [(0, .445, .150), (.29, .300, .118), (-.29, .300, .118), (.29, .590, .118), (-.29, .590, .118)]       # x, z, radius
-line = lambda *keys: (lambda f, k=sorted(keys): float(np.interp(f, [a for a, _ in k], [b for _, b in k])))
-
-class Plates(Fuselage):
-    """A hull with flat sides and hard edges. The canopy is a flat roof between two slanted windows."""
-    def half(s, f):
-        w, zc, wr, zr, H, zb, wb = (c(f) for c in (s.w, s.zc, s.wr, s.zr, s.H, s.zb, s.wb)); flat = 5; e = .012
-        roof = wr*.62; go = lambda a, b, n: [(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t) for t in np.linspace(0, 1, n+1)]
-        pts = go((0, zr+H), (roof, zr+H), flat) + go((roof, zr+H), (wr, zr), K-flat)[1:] + go((wr, zr), (w, zc+e), SH)[1:] + go((w, zc-e), (wb, zb), LO) + go((wb, zb), (0, zb), BE)[1:]
-        return [(x, f, z) for x, z in pts]
 
 HULL = Plates(
     [NOSE,2.90,2.55,2.2,1.9,1.74,1.62,1.55,1.40,1.24,1.08,.92,.76,.6,.44,.30,.18,.02,-.14,-.30,-.42,-.50,-.58,-.68,-.95,-1.3,-1.65,-2.0,-2.30,TAIL], can_f=1.62, can_r=-0.42,
-    w=line((NOSE,.47),(2.90,.50),(2.55,.60),(1.9,.66),(-1.9,.66),(TAIL,.60)),
-    zc=line((NOSE,.395),(2.55,.40),(-.4,.46),(TAIL,.52)),
-    wr=line((NOSE,.42),(2.90,.44),(2.55,.48),(1.62,.44),(.18,.44),(-.42,.46),(-.68,.52),(TAIL,.52)),
-    zr=line((NOSE,.455),(2.90,.478),(1.62,.590),(.18,.650),(-.68,.705),(TAIL,.745)),
-    H=line((NOSE,.006),(2.90,.012),(1.62,.020),(.18,.470),(-.42,.415),(-.58,.375),(-.68,.006),(TAIL,.006)),
-    zb=line((NOSE,.265),(2.90,.235),(2.55,.13),(-1.9,.12),(TAIL,.20)),
-    wb=line((NOSE,.36),(2.55,.44),(1.6,.48),(-1.9,.48),(TAIL,.44)),
+    w=linear((NOSE,.47),(2.90,.50),(2.55,.60),(1.9,.66),(-1.9,.66),(TAIL,.60)),
+    zc=linear((NOSE,.395),(2.55,.40),(-.4,.46),(TAIL,.52)),
+    wr=linear((NOSE,.42),(2.90,.44),(2.55,.48),(1.62,.44),(.18,.44),(-.42,.46),(-.68,.52),(TAIL,.52)),
+    zr=linear((NOSE,.455),(2.90,.478),(1.62,.590),(.18,.650),(-.68,.705),(TAIL,.745)),
+    H=linear((NOSE,.006),(2.90,.012),(1.62,.020),(.18,.470),(-.42,.415),(-.58,.375),(-.68,.006),(TAIL,.006)),
+    zb=linear((NOSE,.265),(2.90,.235),(2.55,.13),(-1.9,.12),(TAIL,.20)),
+    wb=linear((NOSE,.36),(2.55,.44),(1.6,.48),(-1.9,.48),(TAIL,.44)),
 )
 GLASS = (.012, .018, .024, 1)
 # attachment points: (x, f, z), optionally followed by a scale for the effects there
 SOCKETS = {'Socket_Jet_L': (PODX, -2.50, PODZ, .82), 'Socket_Jet_R': (-PODX, -2.50, PODZ, .82), 'Socket_Jet_C': (0, -2.70, .445, 1.05),
            'Socket_Pad_Front': (0, 2.05, .058, .9), 'Socket_Pad_Center': (0, -.55, .058), 'Socket_Pad_FL': (1.06, 1.02, .078, .78), 'Socket_Pad_FR': (-1.06, 1.02, .078, .78),
            'Socket_Pad_RL': (PODX, -1.30, .068, .85), 'Socket_Pad_RR': (-PODX, -1.30, .068, .85), 'Socket_Pilot_Eye': (0, .02, .86)}
-
-def solid(B, loops, part, ends=None):
-    """A convex body through loops of points. Every face looks away from the middle, whatever the order of the points."""
-    mid = np.mean([(x, -f, z) for loop in loops for x, f, z in loop], 0)
-    def face(points, part):
-        v = [B.vert(p) for p in points]; q = np.array([B.v[i] for i in v]); n = np.cross(q[1]-q[0], q[2]-q[0])
-        if np.linalg.norm(n) < 1e-9: n = np.cross(q[2]-q[0], q[-1]-q[0])
-        c = q.mean(0); flip = n @ (c-mid) < 0; a, b = q[1]-q[0], q[-1]-q[0]
-        w = max(np.linalg.norm(b), .02); B.face(v, part, flip, [(p[1], k/len(v), w) for k, p in enumerate(points)])
-        for i in range(len(v)): B.seam(v[i-1], v[i])
-    for one, two in zip(loops, loops[1:]):
-        for j in range(len(one)): face([one[j-1], one[j], two[j], two[j-1]], part)
-    face(loops[0], ends or part); face(loops[-1], ends or part)
-
-def beam(B, a, b, size, end=None, part='nacelle', side=(1, 0, 0), chamfer=.22):
-    """A bar from a to b with cut corners. size: along `side`, and across it."""
-    a, b = np.array(a, float), np.array(b, float); t = b-a; t /= np.linalg.norm(t); u = np.array(side, float); u -= t*(u@t); u /= np.linalg.norm(u); v = np.cross(t, u)
-    def loop(p, size, k=1.):
-        X, Y = size[0]/2*k, size[1]/2*k; c = min(size)*chamfer
-        return [tuple(p+u*x+v*y) for x, y in ((X-c, Y), (X, Y-c), (X, -Y+c), (X-c, -Y), (-X+c, -Y), (-X, -Y+c), (-X, Y-c), (-X+c, Y))]
-    e = min(.018, np.linalg.norm(b-a)*.2); solid(B, [loop(a, size, .88), loop(a+t*e, size), loop(b-t*e, end or size), loop(b, end or size, .88)], part)
-
-def joint(B, c, r, width, part='trim'):
-    """A motor in a joint, with its axis from left to right."""
-    x, f, z = c
-    for w, k, p in ((width, 1., part), (width+.05, .62, 'spoiler'), (width+.075, .30, part)): B.tube([(x-w/2, f, z), (x+w/2, f, z)], r*k, p, 26)
 
 def bell(B, c, R, wall):
     """A rocket's nozzle: open at the rear, with a pipe to the wall."""

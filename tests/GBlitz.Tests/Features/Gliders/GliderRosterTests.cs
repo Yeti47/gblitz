@@ -29,7 +29,7 @@ public sealed class GliderRosterTests
         var jets = glider.Name switch
         {
             "Sparking Kestrel" => 4,
-            "Phantom Crane" => 2,
+            "Phantom Crane" or "LD-900" => 2,
             _ => 3,
         };
         Assert.Equal((jets, 6), (effects.Jets, effects.Pads));
@@ -50,15 +50,23 @@ public sealed class GliderRosterTests
     public void Find_AcceptsPartOfAName() =>
         Assert.Same(GliderRoster.NightRaven, GliderRoster.Find("raven"));
 
+    [Fact]
+    public void Find_PrefersTheFullName_OverALongerOneThatContainsIt()
+    {
+        Assert.Same(GliderRoster.Ld900, GliderRoster.Find("ld-900"));
+        Assert.Same(GliderRoster.Ld900PremiumPro, GliderRoster.Find("premium"));
+    }
+
     [Theory]
     [InlineData("penguin")]
+    [InlineData("900")]
     [InlineData("")]
     public void Find_WithoutAnUnambiguousMatch_ListsTheGliders(string name)
     {
         var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
 
         Assert.Contains(
-            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan, Money Maker, The Mecha Rig",
+            "Arctic Eagle, Night Raven, Raging Phoenix, Sparking Kestrel, Phantom Crane, Valkyrie Swan, Money Maker, The Mecha Rig, LD-900, LD-900 Premium Pro, Union Buster",
             error.Message
         );
     }

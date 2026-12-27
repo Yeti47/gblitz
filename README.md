@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
 
-Early days: eight gliders in two factions, one track, and a time trial over three laps.
+Early days: eleven gliders in two factions, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -62,6 +62,9 @@ While choosing and tuning a glider:
 | **Valkyrie Swan** | Guardian | Durability, control in the air | Turbo, top speed, acceleration, grip |
 | **Money Maker** | Tycoon | Top speed, turbo | Control in the air, durability, acceleration |
 | **The Mecha Rig** | Visionary | Control in the air, turbo, acceleration | Durability, grip, top speed |
+| **LD-900** | Minimalist | Turbo, top speed | Durability, acceleration, grip |
+| **LD-900 Premium Pro** | Influencer | Top speed, turbo | Control in the air, acceleration |
+| **Union Buster** | Enforcer | Durability, grip, turbo | Control in the air, acceleration, top speed |
 
 Every glider belongs to a faction, which has its own theme, crest, story, and home. The selection opens with a flight over
 the faction's crest, and shows its gliders at home; pressing anything speeds the flight up. There are two:
@@ -148,8 +151,8 @@ surfaces come from [`assets/materials`](assets/materials/README.md), and the sky
 the scripts in [`assets/factions`](assets/factions/README.md).
 
 The gliders' 4K images are stored as PNG files. While loading, a compute shader compresses them into the formats that the
-GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all eight
-gliders in the selection, the game uses about 1.9 GB of graphics memory. Without compression, it was 3.6 GB with only six
+GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all eleven
+gliders in the selection, the game uses about 2.3 GB of graphics memory. Without compression, it was 3.6 GB with only six
 of them, even before the surroundings had textures.
 
 ```mermaid

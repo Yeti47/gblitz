@@ -55,6 +55,9 @@ The stats of every glider add up to 30.
 | Valkyrie Swan | 8 | 4 | 3 | 7 | 4 | 4 |
 | Money Maker | 4 | 7.5 | 7.5 | 2 | 4 | 5 |
 | The Mecha Rig | 1 | 4.5 | 6.5 | 8 | 6 | 4 |
+| LD-900 | 4 | 6 | 7.5 | 4.5 | 4 | 4 |
+| LD-900 Premium Pro | 5 | 7 | 7 | 3 | 3 | 5 |
+| Union Buster | 9 | 4 | 6 | 1.5 | 2.5 | 7 |
 
 They are defined in `GliderRoster`.
 
@@ -64,6 +67,6 @@ Tuning can move a stat at most 2 points away from the glider's own value. This a
 
 If one of the opposing stats is already at its limit, the other opposing stats take over its share: first the opposite, then its neighbors in equal parts. A stat can therefore always be changed until it reaches its own limit, and the sum still never changes. Example: with the Raging Phoenix's Acceleration at its maximum of 4.5, lowering Max Speed raises only Grip and Aerodynamics.
 
-A stat can't go below 0 or above 10 either. The Mecha Rig, with a Durability of 1, can therefore lose only one point of it. That is also the one exception to the rule above: it has less to give than the other gliders, so after a lot of tuning, all three opposing stats can be at their limits before the stat itself is.
+A stat can't go below 0 or above 10 either. The Mecha Rig, with a Durability of 1, can therefore lose only one point of it, and the Union Buster, with 9, can gain only one. That is also the one exception to the rule above: it has less to give than the other gliders, so after a lot of tuning, all three opposing stats can be at their limits before the stat itself is.
 
 The `--tune` option is stricter: it doesn't redistribute anything and reports an error if any stat ends up beyond its limit.

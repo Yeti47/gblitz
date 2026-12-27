@@ -46,8 +46,10 @@ def font(sz):
         try: return ImageFont.truetype(p, sz)
         except OSError: pass
     return ImageFont.load_default(sz)
-def text(t, sz=220):
-    F = font(sz); b = F.getbbox(t); im = Image.new('L', (b[2]-b[0]+20, b[3]-b[1]+20)); ImageDraw.Draw(im).text((10-b[0], 10-b[1]), t, 255, F); return np.asarray(im, np.float32)/255
+LIGHT = '/usr/share/fonts/noto/NotoSans-Light.ttf'
+def text(t, sz=220, face=None):
+    """A line of text in the usual bold letters, or in another font."""
+    F = ImageFont.truetype(face, sz) if face else font(sz); b = F.getbbox(t); im = Image.new('L', (b[2]-b[0]+20, b[3]-b[1]+20)); ImageDraw.Draw(im).text((10-b[0], 10-b[1]), t, 255, F); return np.asarray(im, np.float32)/255
 CJK, RUNIC = '/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc', '/usr/share/fonts/noto/NotoSansRunic-Regular.ttf'
 def calligraphy(t, sz=260, path=CJK):
     """Characters from top to bottom. Japanese and runes need the Noto fonts (index 0 of the CJK collection is Japanese)."""
@@ -67,12 +69,14 @@ DIGITS = {
 }
 HOLES = {6: [(580, 310, 700, 405)], 8: [(580, 115, 700, 212), (580, 308, 700, 405)]}
 def number(n):
-    """A start number like 01, slanted."""
+    """A start number like 01, slanted. From 10 to 19, the first digit is a 1."""
     im = Image.new('L', (900, 520)); d = ImageDraw.Draw(im); sl = lambda pts: [(X+(520-Y)*.28, Y) for X, Y in pts]
-    d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
-    d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
-    d.polygon(sl(DIGITS[n]), 255)
-    for l, t, r, b in HOLES.get(n, ()): d.polygon(sl([(l, t), (r, t), (r, b), (l, b)]), 0)
+    if n > 9: d.polygon(sl([(X-330, Y) for X, Y in DIGITS[1]]), 255)
+    else:
+        d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
+        d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
+    d.polygon(sl(DIGITS[n % 10]), 255)
+    for l, t, r, b in HOLES.get(n % 10, ()): d.polygon(sl([(l, t), (r, t), (r, b), (l, b)]), 0)
     return np.asarray(im, np.float32)/255
 def stamp(img, a, b, ca, cb, height, stretch=1.):
     """a: reading direction, b: up (metres)."""
@@ -130,14 +134,14 @@ def paint_cockpit(accent, light, warn):
     emi += (fs*ui)[:, None]*light*.55; ss = sc*(f < .8); bt = ss*(np.mod(f*32, 1) < .6)*(np.abs(ax-.283) < .013); emi += bt[:, None]*np.where((np.floor(f*32) % 4 == 0)[:, None], warn, light)*.35
     mix(is_('lens'), rgb('C9DCE8'), .08, .1)
 
-def finish(paint, soot, worn_paint=rgb('DCE8F0')):
-    """Wear and grime, then writes the textures. soot: where exhaust gases settle, 0..1."""
+def finish(paint, soot, worn_paint=rgb('DCE8F0'), wear=1.):
+    """Wear and grime, then writes the textures. soot: where exhaust gases settle, 0..1. wear: 0 for a glider that is always new."""
     global col
-    worn = np.clip(edge*1.6-.5, 0, 1)*S(.50, .72, fbm+.12)*(paint | is_('trim', 'pad', 'frame'))
+    worn = np.clip(edge*1.6-.5, 0, 1)*S(.50, .72, fbm+.12)*(paint | is_('trim', 'pad', 'frame'))*wear
     mix(worn*.35*paint, worn_paint, .4); mix(worn*.4*(~paint), rgb('9AA3AB'), .35, .9)
-    dirt = (1-ao)**1.5*.35*(~is_('intake', 'fan', 'duct', 'engine_core'))+S(.55, .8, fbm)*.05; col *= (1-dirt*.45)[:, None]
+    dirt = (1-ao)**1.5*.35*(~is_('intake', 'fan', 'duct', 'engine_core'))+S(.55, .8, fbm)*.05*wear; col *= (1-dirt*.45)[:, None]
     soot = soot*S(.35, .7, fbm)*.25; mix(soot, rgb('20262C'), .5)
-    rough[:] = np.clip(rough+(fbm-.5)*.14+dirt*.12, .05, 1)
+    rough[:] = np.clip(rough+(fbm-.5)*.14*wear+dirt*.12, .05, 1)
 
     def full(a, bg=0.):
         o = np.full((RES, RES)+a.shape[1:], bg, np.float32); o[M] = a; return o

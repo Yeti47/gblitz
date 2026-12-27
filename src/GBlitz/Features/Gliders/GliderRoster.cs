@@ -183,6 +183,72 @@ public static class GliderRoster
             Accent = new Vector3(0.76f, 0.84f, 0.92f),
         };
 
+    /// <summary>A white glider with a single camera and engines like earbuds. Good at turbo, and at looking simple.</summary>
+    public static GliderDesign Ld900 { get; } =
+        new()
+        {
+            Name = "LD-900",
+            Faction = LucrumDynamics.Faction,
+            Character = "Minimalist",
+            Description = "Beautifully simple. The charger is sold separately.",
+            Model = "gliders/glider_09.glb",
+            Stats = new GliderStats(
+                Durability: 4,
+                MaxSpeed: 6,
+                Turbo: 7.5f,
+                Aerodynamics: 4.5f,
+                Acceleration: 4,
+                Grip: 4
+            ),
+            JetColor = new Vector3(2.9f, 3.7f, 5.0f),
+            Accent = new Vector3(0.62f, 0.82f, 1.0f),
+        };
+
+    /// <summary>The LD-900 in black and gold, with a third engine and nine cameras. Faster, heavier, and more expensive.</summary>
+    public static GliderDesign Ld900PremiumPro { get; } =
+        new()
+        {
+            Name = "LD-900 Premium Pro",
+            Faction = LucrumDynamics.Faction,
+            Character = "Influencer",
+            Description = "Everything you loved about the LD-900, at twice the price.",
+            Model = "gliders/glider_10.glb",
+            Stats = new GliderStats(
+                Durability: 5,
+                MaxSpeed: 7,
+                Turbo: 7,
+                Aerodynamics: 3,
+                Acceleration: 3,
+                Grip: 5
+            ),
+            JetColor = new Vector3(5.4f, 3.0f, 0.8f),
+            Accent = new Vector3(0.97f, 0.76f, 0.38f),
+        };
+
+    /// <summary>
+    /// A tank in blue camouflage with pinstripes, sent by the department for human resources. Hard to break and hard to push
+    /// aside, but it takes its time, and it doesn't like to fly.
+    /// </summary>
+    public static GliderDesign UnionBuster { get; } =
+        new()
+        {
+            Name = "Union Buster",
+            Faction = LucrumDynamics.Faction,
+            Character = "Enforcer",
+            Description = "Your opinion matters. Please step away from the vehicle.",
+            Model = "gliders/glider_11.glb",
+            Stats = new GliderStats(
+                Durability: 9,
+                MaxSpeed: 4,
+                Turbo: 6,
+                Aerodynamics: 1.5f,
+                Acceleration: 2.5f,
+                Grip: 7
+            ),
+            JetColor = new Vector3(1.1f, 2.4f, 5.8f),
+            Accent = new Vector3(0.38f, 0.60f, 1.0f),
+        };
+
     /// <summary>How many gliders a faction has once it is complete.</summary>
     public const int FactionSize = 6;
 
@@ -190,19 +256,30 @@ public static class GliderRoster
     public static IReadOnlyList<IReadOnlyList<GliderDesign>> Factions { get; } =
     [
         [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel, PhantomCrane, ValkyrieSwan],
-        [MoneyMaker, MechaRig],
+        [MoneyMaker, MechaRig, Ld900, Ld900PremiumPro, UnionBuster],
     ];
 
     /// <summary>Every glider, one faction after the other.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =
     [.. Factions.SelectMany(gliders => gliders)];
 
-    /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
+    /// <summary>
+    /// Finds a glider by its name or a part of it, like "raven". A full name always finds its glider, even if another
+    /// glider's name contains it.
+    /// </summary>
     /// <param name="name">The name, in upper or lower case.</param>
     /// <returns>The glider.</returns>
     /// <exception cref="ArgumentException">There is no such glider, or more than one.</exception>
     public static GliderDesign Find(string name)
     {
+        var exact = All.FirstOrDefault(glider =>
+            glider.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+        );
+        if (exact is not null)
+        {
+            return exact;
+        }
+
         var matches = All.Where(glider =>
                 glider.Name.Contains(name, StringComparison.OrdinalIgnoreCase)
             )

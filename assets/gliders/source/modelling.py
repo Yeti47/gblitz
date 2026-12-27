@@ -11,6 +11,10 @@ PARTS = dict(hull=1, belly=2, wing=3, nacelle=4, fin=5, frame=6, tub=7, bulkhead
              screen=10, seat=11, yoke=12, nozzle=13, duct=14, engine_core=15, pad=16,
              pad_glow=17, intake=18, fan=19, spoiler=20, trim=21, pad_core=22, tail=23, lens=24)
 
+def linear(*keys):
+    """Straight lines through (f, value) keys, for hulls made of flat plates."""
+    k = sorted(keys); return lambda f: float(np.interp(f, [a for a, _ in k], [b for _, b in k]))
+
 def curve(keys):
     """Smooth monotone interpolation through (f, value) keys."""
     k = sorted(keys); xs = np.array([a for a, _ in k], float); ys = np.array([b for _, b in k], float)
@@ -247,6 +251,40 @@ class Fuselage:
         B.box((0, .705, .52), (.10, .035, .06), 'yoke', .01, rot=-.2)
         for sx in (-1, 1):
             B.tube([(sx*.04, .705, .52), (sx*.10, .70, .515), (sx*.125, .69, .54), (sx*.12, .675, .60)], [.012, .012, .017, .015], 'yoke')
+
+class Plates(Fuselage):
+    """A hull with flat sides and hard edges. The canopy is a flat roof between two slanted windows."""
+    def half(s, f):
+        w, zc, wr, zr, H, zb, wb = (c(f) for c in (s.w, s.zc, s.wr, s.zr, s.H, s.zb, s.wb)); flat = 5; e = .012
+        roof = wr*.62; go = lambda a, b, n: [(a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t) for t in np.linspace(0, 1, n+1)]
+        pts = go((0, zr+H), (roof, zr+H), flat) + go((roof, zr+H), (wr, zr), K-flat)[1:] + go((wr, zr), (w, zc+e), SH)[1:] + go((w, zc-e), (wb, zb), LO) + go((wb, zb), (0, zb), BE)[1:]
+        return [(x, f, z) for x, z in pts]
+
+def solid(B, loops, part, ends=None):
+    """A convex body through loops of points. Every face looks away from the middle, whatever the order of the points."""
+    mid = np.mean([(x, -f, z) for loop in loops for x, f, z in loop], 0)
+    def face(points, part):
+        v = [B.vert(p) for p in points]; q = np.array([B.v[i] for i in v]); n = np.cross(q[1]-q[0], q[2]-q[0])
+        if np.linalg.norm(n) < 1e-9: n = np.cross(q[2]-q[0], q[-1]-q[0])
+        c = q.mean(0); flip = n @ (c-mid) < 0; a, b = q[1]-q[0], q[-1]-q[0]
+        w = max(np.linalg.norm(b), .02); B.face(v, part, flip, [(p[1], k/len(v), w) for k, p in enumerate(points)])
+        for i in range(len(v)): B.seam(v[i-1], v[i])
+    for one, two in zip(loops, loops[1:]):
+        for j in range(len(one)): face([one[j-1], one[j], two[j], two[j-1]], part)
+    face(loops[0], ends or part); face(loops[-1], ends or part)
+
+def beam(B, a, b, size, end=None, part='nacelle', side=(1, 0, 0), chamfer=.22):
+    """A bar from a to b with cut corners. size: along `side`, and across it."""
+    a, b = np.array(a, float), np.array(b, float); t = b-a; t /= np.linalg.norm(t); u = np.array(side, float); u -= t*(u@t); u /= np.linalg.norm(u); v = np.cross(t, u)
+    def loop(p, size, k=1.):
+        X, Y = size[0]/2*k, size[1]/2*k; c = min(size)*chamfer
+        return [tuple(p+u*x+v*y) for x, y in ((X-c, Y), (X, Y-c), (X, -Y+c), (X-c, -Y), (-X+c, -Y), (-X, -Y+c), (-X, Y-c), (-X+c, Y))]
+    e = min(.018, np.linalg.norm(b-a)*.2); solid(B, [loop(a, size, .88), loop(a+t*e, size), loop(b-t*e, end or size), loop(b, end or size, .88)], part)
+
+def joint(B, c, r, width, part='trim'):
+    """A motor in a joint, with its axis from left to right."""
+    x, f, z = c
+    for w, k, p in ((width, 1., part), (width+.05, .62, 'spoiler'), (width+.075, .30, part)): B.tube([(x-w/2, f, z), (x+w/2, f, z)], r*k, p, 26)
 
 def jet(B, c, R, seg=32, vanes=12):
     """Rear-facing boost jet: shroud, petals, dark duct, plug and flame-holder. Unlit."""
