@@ -50,6 +50,7 @@ The stats of every glider add up to 30.
 | Arctic Eagle | 5 | 5 | 5 | 5 | 5 | 5 |
 | Night Raven | 2 | 2 | 6.5 | 7 | 6 | 6.5 |
 | Raging Phoenix | 5.5 | 8 | 6.5 | 3 | 2.5 | 4.5 |
+| Sparking Kestrel | 4 | 6 | 8 | 2 | 7 | 3 |
 
 They are defined in `GliderRoster`.
 

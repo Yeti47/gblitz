@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
 
-Early days: three gliders, one track, and a time trial over three laps.
+Early days: four gliders, one track, and a time trial over three laps.
 
 ## Build and run
 
@@ -57,6 +57,7 @@ While choosing and tuning a glider:
 | **Arctic Eagle** | All-rounder | None | None |
 | **Night Raven** | Thief | Control in the air, turbo, grip, acceleration | Durability, top speed |
 | **Raging Phoenix** | Sprinter | Top speed, turbo | Acceleration, control in the air |
+| **Sparking Kestrel** | Daredevil | Turbo, acceleration | Control in the air, grip |
 
 Before a race, you can tune your glider: raise one stat at the cost of others. The game remembers each glider's tuning
 until you close it. The exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).

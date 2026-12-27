@@ -15,9 +15,10 @@ def verts(names, cond=lambda p: True):
     ids = {i for f, p in zip(fv, part) if inv[p] in names for i in f}; return [tuple(co[i]) for i in ids if cond(co[i])]
 import bmesh
 root = D.objects.new(f'{NAME}', None); root.empty_display_size = .5; sc.collection.objects.link(root)
+EX = getattr(g, 'ENGINE_X', .8)                   # engines begin this far from the middle
 cc = D.collections.new('Collision'); sc.collection.children.link(cc); cols = []
 for i, pts in enumerate([verts({'hull', 'belly', 'frame', 'tail'}) + [tuple(v.co) for v in glass.data.vertices],
-                         verts({'nacelle', 'nozzle'}, lambda c: c[0] > .8), verts({'nacelle', 'nozzle'}, lambda c: c[0] < -.8),
+                         verts({'nacelle', 'nozzle'}, lambda c: c[0] > EX), verts({'nacelle', 'nozzle'}, lambda c: c[0] < -EX),
                          verts({'wing', 'spoiler'}, lambda c: c[2] < .8)]):
     P = np.array(pts); dirs = np.array([[math.cos(a)*math.cos(b), math.sin(a)*math.cos(b), math.sin(b)] for b in np.radians([-90, -50, -15, 15, 50, 90]) for a in np.linspace(0, 2*math.pi, 12, False)])
     P = P[np.unique((P @ dirs.T).argmax(0))]; bm = bmesh.new(); [bm.verts.new(p-np.array(PIV)) for p in P]

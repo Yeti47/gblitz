@@ -98,8 +98,11 @@ public sealed class GliderSelectionTests
     [Fact]
     public void Tuning_LowersAStat_EvenIfItsOppositeIsAtTheLimit()
     {
-        _selection.Handle(Left);
-        Assert.Same(GliderRoster.RagingPhoenix, _selection.Current.Design);
+        while (_selection.Current.Design != GliderRoster.RagingPhoenix)
+        {
+            _selection.Handle(Right);
+        }
+
         _selection.Handle(Confirm);
         TuneToTheLimit(GliderStat.MaxSpeed, Right);
         Assert.Equal(10, _selection.Current.Stats.MaxSpeed);

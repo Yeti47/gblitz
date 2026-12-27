@@ -59,9 +59,32 @@ public static class GliderRoster
             Accent = new Vector3(1, 0.56f, 0.16f),
         };
 
+    /// <summary>
+    /// A kestrel in a thunderstorm: four engines, but hardly any wings. It leaps out of every corner and has the best
+    /// turbo, but slides on the ground and drops like a stone in the air.
+    /// </summary>
+    public static GliderDesign SparkingKestrel { get; } =
+        new()
+        {
+            Name = "Sparking Kestrel",
+            Character = "Daredevil",
+            Description = "Explosive out of every corner, but hard to tame.",
+            Model = "gliders/glider_04.glb",
+            Stats = new GliderStats(
+                Durability: 4,
+                MaxSpeed: 6,
+                Turbo: 8,
+                Aerodynamics: 2,
+                Acceleration: 7,
+                Grip: 3
+            ),
+            JetColor = new Vector3(5, 3.9f, 0.45f),
+            Accent = new Vector3(1, 0.87f, 0.12f),
+        };
+
     /// <summary>Every glider, in the order in which they are offered.</summary>
     public static IReadOnlyList<GliderDesign> All { get; } =
-    [ArcticEagle, NightRaven, RagingPhoenix];
+    [ArcticEagle, NightRaven, RagingPhoenix, SparkingKestrel];
 
     /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
     /// <param name="name">The name, in upper or lower case.</param>
