@@ -25,3 +25,22 @@ Full weight is half a point for every point gained, half weight a quarter. What 
 | Aerodynamics +1 | Durability −½ | Grip −¼, Max Speed −¼ |
 | Acceleration +1 | Max Speed −½ | Durability −¼, Turbo −¼ |
 | Grip +1 | Turbo −½ | Max Speed −¼, Aerodynamics −¼ |
+
+## What a Point Does
+
+Every stat goes from 0 to 10, and 5 is average. Each point changes these values by a fixed percentage of what they were one point before:
+
+| Stat | Per point |
+| --- | --- |
+| Durability | 12% more damage until destroyed |
+| Acceleration | 11% more acceleration |
+| Max Speed | 1% more top speed |
+| Grip | 3.5% faster turning, 7% more grip (also in a slide), 4% stronger brakes |
+| Aerodynamics | In the air: 7% faster turning, 7% more grip, 5% more thrust, 6% more hover time, 6% less speed lost with the nose up |
+| Turbo | 5% stronger boost, 8% less health per boost |
+
+The percentages differ because the values matter differently: at full speed most of the time, 1% of top speed saves about as much time as 11% of acceleration. They are defined in `GliderStats.ToTuning`.
+
+## Tuning Limit
+
+Tuning can move a stat at most 2 points away from the glider's own value. This also applies to stats that pay for others, so a glider always keeps its character.

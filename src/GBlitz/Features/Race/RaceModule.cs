@@ -2,6 +2,7 @@ using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace GBlitz.Features.Race;
@@ -19,7 +20,13 @@ public static class RaceModule
     )
     {
         services.AddOptions<RaceOptions>().Bind(configuration.GetSection(RaceOptions.SectionName));
-        services.AddSingleton<GliderTuning>();
+        services.AddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
+            var stats = TuneOption.Apply(GliderStats.Balanced, options.Tune);
+            provider.GetRequiredService<ILogger<GliderStats>>().LogInformation("{Stats}", stats);
+            return stats.ToTuning();
+        });
         services.AddSingleton(_ => new Track(FrostlineRing.Layout));
         services.AddSingleton(provider =>
         {

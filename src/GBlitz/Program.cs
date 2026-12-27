@@ -24,6 +24,7 @@ var configuration = new ConfigurationBuilder()
             ["--effects"] = "Audio:EffectsVolume",
             ["--motion-blur"] = "Graphics:MotionBlur",
             ["--laps"] = "Race:Laps",
+            ["--tune"] = "Race:Tune",
             ["--demo"] = "Race:Demo",
             ["--start"] = "Race:BenchmarkStart",
             ["--model"] = "Showroom:Model",

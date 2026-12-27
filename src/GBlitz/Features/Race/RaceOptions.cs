@@ -9,6 +9,11 @@ public sealed class RaceOptions
     /// <summary>Laps until the finish.</summary>
     public int Laps { get; set; } = 3;
 
+    /// <summary>
+    /// Changes to the glider's stats, like "speed+2,grip-1". Each one costs or returns points elsewhere. Empty for none.
+    /// </summary>
+    public string Tune { get; set; } = "";
+
     /// <summary>The autopilot drives. Always on in benchmarks.</summary>
     public bool Demo { get; set; }
 

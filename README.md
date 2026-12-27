@@ -44,7 +44,7 @@ Hitting rails and obstacles damages your glider, the more the harder the hit, an
 Landings are harmless. At zero the glider is destroyed and the race is over. The green lane behind the start line
 restores health for as long as you are on it, so going slower gives you more.
 
-Finishing the first lap unlocks the turbo. Every burst costs 12% of your health, and it doesn't fire if that would be the
+Finishing the first lap unlocks the turbo. Every burst costs some of your health (12% with an average turbo), and it doesn't fire if that would be the
 end of you.
 
 ## Options
@@ -52,6 +52,7 @@ end of you.
 | Option | Meaning |
 |---|---|
 | `--laps <n>` | Length of the race |
+| `--tune <changes>` | Changes the glider's [stats](docs/stats.md) by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
 | `--demo true` | The autopilot drives |
 | `--music <0-1>`, `--effects <0-1>` | Volume of the music and of the sound effects |
 | `--motion-blur <0-1>` | Strength of the motion blur, 0 turns it off |
