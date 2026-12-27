@@ -104,6 +104,27 @@ public sealed class RaceAudioTests
     }
 
     [Fact]
+    public void Fall_IsHeardWhenTheGliderDissolves_AndWhenItComesBack()
+    {
+        // jumps, and leaves the track over the rail
+        Play(new GliderInput(Throttle: 1), 2);
+        Play(new GliderInput(Throttle: 1, LeftTrigger: true, RightTrigger: true), 1);
+        while (_session.Race.Glider.Falls == 0)
+        {
+            Play(new GliderInput(Steer: 1, Throttle: 1), Frame);
+        }
+
+        Play(default, Teleport.DissolveSeconds + 0.4f);
+        Assert.Equal("dissolve", _sounds.Played[^1]);
+        _sounds.Played.Clear();
+        Assert.True(_sounds.Loops["engine"].Volume < 0.05f);
+
+        Play(default, 2);
+        Assert.Equal(["materialize"], _sounds.Played);
+        Assert.True(_sounds.Loops["engine"].Volume > 0.2f);
+    }
+
+    [Fact]
     public void Pause_SilencesEverything()
     {
         Play(new GliderInput(Throttle: 1), 2);

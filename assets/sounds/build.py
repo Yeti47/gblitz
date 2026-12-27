@@ -156,3 +156,27 @@ shot("menu_confirm", note(0.55, ((0, 880), (0.07, 1320), (0.14, 1760)), 9), 0.6)
 shot("menu_back", note(0.3, ((0, 990), (0.06, 660)), 16), 0.5)
 t = times(0.22)
 shot("menu_deny", np.tanh(2 * (np.sin(2 * np.pi * 165 * t) + 0.6 * np.sin(2 * np.pi * 175 * t))) * np.exp(-11 * t), 0.45)
+
+# --- Teleport, after a fall: the same glittering bits, scattering upwards and coming together again.
+def bits(seconds, count, start, end, spread):
+    """Many tiny, clear blips whose pitch moves from one frequency to another."""
+    t = times(seconds)
+    signal = np.zeros_like(t)
+    for i in range(count):
+        at = (i + rng.random()) / count * (seconds - 0.12)
+        pitch = start * (end / start) ** (at / seconds) * 2 ** (rng.integers(-2, 3) * spread / 12)
+        blip = np.maximum(0, t - at)
+        signal += np.sin(2 * np.pi * pitch * blip) * np.exp(-55 * blip) * (t >= at)
+    return signal
+
+
+t = times(1.1)
+fizz = noise(1.1, band(2500, 11000, 0.5)) * np.exp(-3.2 * t) * (noise(1.1, band(30, 160)) > 0.2)
+shot("dissolve", 0.5 * bits(1.1, 46, 700, 3400, 5) * np.exp(-1.2 * t) + 0.35 * fizz + 0.8 * sweep(t, 160, 620, 2.2) * np.exp(-3.5 * t), 0.7)
+
+t = times(1.15)
+gather = np.clip(t / 0.85, 0, 1) ** 1.5 * np.exp(-9 * np.maximum(0, t - 0.88))
+lock = np.maximum(0, t - 0.86)  # everything is in place
+chime = sum(np.sin(2 * np.pi * f * lock) / n for n, f in enumerate((587, 880, 1175, 1760), 1)) * np.exp(-9 * lock) * (t >= 0.86)
+fizz = noise(1.15, band(2500, 11000, 0.5)) * (noise(1.15, band(30, 160)) > 0.2)
+shot("materialize", (0.5 * bits(1.15, 50, 3400, 900, 5) + 0.3 * fizz + 0.7 * sweep(t, 90, 420, 1.6)) * gather + 0.8 * chime + 1.2 * sweep(lock, 150, 48, 16) * np.exp(-10 * lock) * (t >= 0.86), 0.75)

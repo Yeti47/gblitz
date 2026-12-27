@@ -56,6 +56,24 @@ internal static class LightShapes
         return Light(mesh, color, opacity: 0.8f);
     }
 
+    /// <summary>A square of even brightness, 2 m wide and facing +Z.</summary>
+    /// <param name="color">Colour, in linear HDR.</param>
+    /// <returns>The model.</returns>
+    public static ModelData Square(Vector3 color)
+    {
+        var mesh = new MeshBuilder();
+        var first = Add(-1, -1);
+        Add(1, -1);
+        Add(1, 1);
+        Add(-1, 1);
+        mesh.Triangle(first, first + 1, first + 2);
+        mesh.Triangle(first, first + 2, first + 3);
+        return Light(mesh, color);
+
+        uint Add(float x, float y) =>
+            mesh.Add(new Vertex(new Vector3(x, y, 0), Vector3.UnitZ, Vector4.UnitW, Vector2.UnitX));
+    }
+
     /// <summary>A flat ring of light around the origin, facing +Y.</summary>
     /// <param name="color">Colour, in linear HDR.</param>
     /// <param name="inner">Inner radius.</param>

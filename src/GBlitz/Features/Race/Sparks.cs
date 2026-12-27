@@ -61,7 +61,8 @@ internal sealed class Sparks
 
         var isScraping = glider.Scraping != 0 && glider.Speed > 15;
         _due = isScraping ? MathF.Min(_due + ScrapingRate * seconds, 10) : 0;
-        _damageDue = glider.Hull.IsCritical ? MathF.Min(_damageDue + DamageRate * seconds, 5) : 0;
+        var isDamaged = glider.Hull.IsCritical && !glider.Teleport.IsActive;
+        _damageDue = isDamaged ? MathF.Min(_damageDue + DamageRate * seconds, 5) : 0;
         for (; _damageDue >= 1; _damageDue--)
         {
             Throw(glider.Position - glider.Forward * 1.5f, glider.Up, glider.Velocity, spread: 4);

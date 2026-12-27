@@ -59,4 +59,7 @@ public readonly record struct SceneModel(GpuModel Model, int FirstTransform, int
 {
     /// <summary>Stays sharp in motion blur, because the camera follows it.</summary>
     public bool MovesWithCamera { get; init; }
+
+    /// <summary>How much of it has dissolved into glowing blocks, from 0 to 1. Only for ordinary surfaces.</summary>
+    public float Dissolved { get; init; }
 }

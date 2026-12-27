@@ -1,4 +1,5 @@
 using GBlitz.CrossCutting.Platform;
+using GBlitz.CrossCutting.Rendering;
 using GBlitz.CrossCutting.Rendering.Hud;
 using GBlitz.Features.Race.Hud;
 using GBlitz.Simulation.Gliders;
@@ -29,6 +30,8 @@ internal sealed class RaceView(
     private readonly float _exposure = ExposureSeconds * Math.Clamp(options.Value.MotionBlur, 0, 1);
     private ImpactWatcher _impacts;
     private RaceCameraView _view;
+    private Camera? _shown; // in the last frame
+    private Camera _departure; // where the camera was when the glider had dissolved
     private bool _wasAirborne;
     private bool _wasDestroyed;
     private int _turboUses;
@@ -64,11 +67,13 @@ internal sealed class RaceView(
 
         var elapsed = (float)seconds;
         _health.Update(session.Race.Glider.Hull, elapsed);
-        var previous = _camera.Camera;
+        var previous = _shown ?? _camera.Camera;
         _camera.Update(session.Pose, elapsed);
-        var isContinuous = elapsed > 0 && !_camera.WasCut;
+        var camera = Follow(session.Pose.Teleport);
+        _shown = camera;
+        var isContinuous = elapsed > 0 && (!_camera.WasCut || session.Pose.Teleport.IsTravelling);
         _view = new RaceCameraView(
-            _camera.Camera,
+            camera,
             previous,
             isContinuous ? _exposure / elapsed : 0,
             _health.Alarm
@@ -87,6 +92,18 @@ internal sealed class RaceView(
 
     /// <inheritdoc />
     public void Dispose() => scene.Dispose();
+
+    /// <summary>The camera behind the glider, or on its way to where the glider will appear again.</summary>
+    private Camera Follow(Teleport teleport)
+    {
+        if (teleport.IsTravelling)
+        {
+            return CameraFlight.Between(_departure, _camera.Camera, teleport.Travel);
+        }
+
+        _departure = _camera.Camera;
+        return _departure;
+    }
 
     private void ShowEvents(Glider glider)
     {

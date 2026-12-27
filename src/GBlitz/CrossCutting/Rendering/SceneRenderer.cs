@@ -23,7 +23,10 @@ public interface ISceneRenderer
 public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 {
     /// <summary>The most models in one frame, counting every copy.</summary>
-    public const int MaxInstances = 512;
+    public const int MaxInstances = 2048;
+
+    // The shadow map knows nothing about the blocks. Half of them still cast about the same shadow as all.
+    private const float MaxShadowDissolved = 0.5f;
 
     // the haze has swallowed the ground well before its edge
     private const float GroundHalfSize = 6000;
@@ -155,6 +158,11 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         BindInstances(pass);
         foreach (ref readonly var item in scene.Models)
         {
+            if (item.Dissolved > MaxShadowDissolved)
+            {
+                continue;
+            }
+
             foreach (ref readonly var mesh in item.Model.Meshes)
             {
                 if (mesh.Pass is MeshPass.Opaque or MeshPass.Track)
@@ -265,12 +273,14 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
                 samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
                 SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-                var material = item.MovesWithCamera
-                    ? mesh.Material with
+                var material = mesh.Material with
+                {
+                    MetallicRoughness = mesh.Material.MetallicRoughness with
                     {
-                        MetallicRoughness = mesh.Material.MetallicRoughness with { Z = 1 },
-                    }
-                    : mesh.Material;
+                        Z = item.MovesWithCamera ? 1 : 0,
+                        W = item.Dissolved,
+                    },
+                };
                 SDL_PushGPUFragmentUniformData(
                     commands,
                     1,

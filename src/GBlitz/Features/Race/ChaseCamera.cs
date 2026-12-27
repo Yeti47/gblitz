@@ -207,7 +207,10 @@ internal sealed class ChaseCamera
 
         _usualSpeed = float.Lerp(_usualSpeed, pose.Speed, Share(SurgeResponse));
         // smoothed once more, so that a collision's sudden loss of speed doesn't make the view jump
-        var surge = Math.Clamp(pose.Speed - _usualSpeed, -MaxSurge, MaxSurge);
+        // a teleport stops the glider, too, but the camera has to keep all of it in view
+        var surge = pose.Teleport.IsActive
+            ? 0
+            : Math.Clamp(pose.Speed - _usualSpeed, -MaxSurge, MaxSurge);
         _surge = float.Lerp(_surge, surge, Share(6));
         _hit = WasCut ? 0 : MathF.Max(0, _hit - HitFade * seconds);
         _time += seconds;

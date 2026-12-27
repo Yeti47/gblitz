@@ -9,6 +9,7 @@ layout(location = 0) centroid out vec3 outPosition;
 layout(location = 1) centroid out vec3 outNormal;
 layout(location = 2) centroid out vec4 outTangent;
 layout(location = 3) centroid out vec2 outUv;
+layout(location = 4) centroid out vec3 outLocal; // position in the model
 
 void main() {
     mat4 transform = transforms[gl_InstanceIndex];
@@ -17,5 +18,6 @@ void main() {
     outNormal = mat3(transform) * inNormal;
     outTangent = vec4(mat3(transform) * inTangent.xyz, inTangent.w);
     outUv = inUv;
+    outLocal = inPosition;
     gl_Position = viewProjection * world;
 }

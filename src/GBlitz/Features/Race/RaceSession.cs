@@ -65,17 +65,20 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
                 input = _autopilot.Decide(Race.Glider);
             }
 
-            var falls = Race.Glider.Falls;
+            var hadMoved = Race.Glider.Teleport.HasMoved;
             var wasAirborne = Race.Glider.IsAirborne;
             Race.Step(input);
-            Throttle = Race.Phase is RacePhase.Countdown or RacePhase.Racing ? input.Throttle : 0;
+            var isPowered =
+                Race.Phase is RacePhase.Countdown or RacePhase.Racing
+                && !Race.Glider.Teleport.IsActive;
+            Throttle = isPowered ? input.Throttle : 0;
             _previous = _current;
             _current = Settle(GliderPose.Of(Race.Glider), wasAirborne);
-            if (Race.Glider.Falls != falls)
+            if (Race.Glider.Teleport.HasMoved && !hadMoved)
             {
                 _landing = Quaternion.Identity;
                 _current = GliderPose.Of(Race.Glider);
-                _previous = _current; // put back on the track: don't glide there
+                _previous = _current; // moved back to the track: don't glide there
             }
         }
     }

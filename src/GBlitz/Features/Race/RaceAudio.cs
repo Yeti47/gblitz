@@ -36,6 +36,8 @@ internal sealed class RaceAudio
     private readonly int _alarm;
     private readonly int _turbo;
     private readonly int _sideThrust;
+    private readonly int _dissolve;
+    private readonly int _materialize;
 
     private ImpactWatcher _impacts;
     private Levels _levels;
@@ -45,6 +47,7 @@ internal sealed class RaceAudio
     private bool _wasDestroyed;
     private int _turboUses;
     private int _dashes;
+    private Teleport _teleport;
     private int _scrapedSide;
 
     /// <summary>Loads the sounds.</summary>
@@ -70,6 +73,8 @@ internal sealed class RaceAudio
         _alarm = sounds.AddEffect("sounds/alarm.wav");
         _turbo = sounds.AddEffect("sounds/turbo.wav");
         _sideThrust = sounds.AddEffect("sounds/side_thrust.wav");
+        _dissolve = sounds.AddEffect("sounds/dissolve.wav");
+        _materialize = sounds.AddEffect("sounds/materialize.wav");
     }
 
     /// <summary>Starts the music.</summary>
@@ -99,7 +104,7 @@ internal sealed class RaceAudio
 
         var hull = glider.Hull;
         var target = new Levels(
-            Power: hull.IsDestroyed ? 0 : 1,
+            Power: hull.IsDestroyed ? 0 : 1 - glider.Teleport.Absence,
             Speed: Math.Clamp(pose.Speed / FullSpeed, 0, 1.3f),
             Throttle: session.Throttle,
             Left: MathF.Min(1, pose.LeftBoost),
@@ -141,7 +146,23 @@ internal sealed class RaceAudio
             }
         }
 
+        PlayTeleport(glider.Teleport);
         PlayWarnings(hull, seconds);
+    }
+
+    private void PlayTeleport(Teleport teleport)
+    {
+        if (teleport.IsActive && !_teleport.IsActive)
+        {
+            _sounds.Play(_dissolve, 0.7f);
+        }
+
+        if (teleport.IsMaterializing && !_teleport.IsMaterializing)
+        {
+            _sounds.Play(_materialize, 0.7f);
+        }
+
+        _teleport = teleport;
     }
 
     private void PlayWarnings(Hull hull, float seconds)

@@ -53,6 +53,9 @@ internal readonly record struct GliderPose
     /// <summary>Away from the track.</summary>
     public Vector3 SurfaceUp { get; init; }
 
+    /// <summary>The way back after a fall.</summary>
+    public Teleport Teleport { get; init; }
+
     /// <summary>Where the nose points.</summary>
     public Vector3 Forward => Vector3.Transform(Vector3.UnitZ, Rotation);
 
@@ -98,6 +101,7 @@ internal readonly record struct GliderPose
             RightBoost = MathF.Max(hover, MathF.Max(-glider.Slide * boost, -dash * DashBoost)),
             Height = glider.Height,
             SurfaceUp = glider.SurfaceUp,
+            Teleport = glider.Teleport,
         };
     }
 
@@ -121,6 +125,7 @@ internal readonly record struct GliderPose
             RightBoost = float.Lerp(a.RightBoost, b.RightBoost, amount),
             Height = float.Lerp(a.Height, b.Height, amount),
             SurfaceUp = Vector3.Lerp(a.SurfaceUp, b.SurfaceUp, amount),
+            Teleport = Teleport.Lerp(a.Teleport, b.Teleport, amount),
         };
 
     private static Vector3 TravelOf(Glider glider)

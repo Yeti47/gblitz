@@ -9,15 +9,31 @@ layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(set = 3, binding = 1) uniform Material {
     vec4 baseColor;
     vec4 emissive;
-    vec4 metallicRoughness; // x: metallic, y: roughness, z: 1 if it moves along with the camera
+    vec4 metallicRoughness; // x: metallic, y: roughness, z: 1 if it moves along with the camera, w: how dissolved it is
 } material;
 layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
 layout(location = 2) centroid in vec4 inTangent;
 layout(location = 3) centroid in vec2 inUv;
+layout(location = 4) centroid in vec3 inLocal;
 layout(location = 0) out vec4 outColor;
 
+const float BLOCK = 0.13; // metres
+const float HEAT = 0.35;  // how long a block glows before it vanishes. The particles in TeleportParticles.cs expect this.
+
+// Takes the model apart into blocks, from its nose (+Z) to its tail. Returns the light of those that vanish next.
+vec3 dissolve(float amount) {
+    vec3 block = floor(inLocal / BLOCK);
+    float random = hash(block.xy + block.z * vec2(17.0, 59.0));
+    float order = mix(random, clamp(0.5 - inLocal.z / 9.0, 0.0, 1.0), 0.5);
+    float left = order - mix(-HEAT, 1.0, amount);
+    if (left <= 0.0) discard;
+    float heat = max(1.0 - left / HEAT, 0.0);
+    return mix(vec3(0.02, 2.2, 3.4), vec3(7.0), step(0.7, fract(random * 7.0))) * heat * heat;
+}
+
 void main() {
+    vec3 heat = material.metallicRoughness.w > 0.0 ? dissolve(material.metallicRoughness.w) : vec3(0.0);
     vec4 base = texture(baseColorMap, inUv) * material.baseColor;
     vec3 orm = texture(ormMap, inUv).rgb;
     vec3 geometric = normalize(inNormal) * (gl_FrontFacing ? 1.0 : -1.0);
@@ -36,7 +52,7 @@ void main() {
     roughness = sqrt(sqrt(clamp(pow(roughness, 4.0) + variance, 0.0, 1.0)));
 
     vec3 color = shade(inPosition, n, base.rgb, orm.b * material.metallicRoughness.x, roughness, orm.r, visibility);
-    color += texture(emissiveMap, inUv).rgb * material.emissive.rgb;
+    color += texture(emissiveMap, inUv).rgb * material.emissive.rgb + heat;
 
     color = applyHaze(color, inPosition);
 

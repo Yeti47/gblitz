@@ -18,12 +18,15 @@ internal sealed class RaceScene : IDisposable
     private const float HazeStart = 150;
     private const float Vignette = 0.45f; // at full speed
     private const float FullSpeed = 160;
+    private const int GliderIndex = 1; // among the models
 
     private static readonly Vector3 TurboColor = new(4.2f, 0.9f, 5.5f);
     private static readonly Vector3 PadColor = new(0.4f, 3.0f, 4.0f);
     private static readonly Vector3 IceColor = new(1.1f, 1.35f, 1.6f);
     private static readonly Vector3 SparkColor = new(9, 3.6f, 0.8f);
     private static readonly Vector3 FireColor = new(2.1f, 0.5f, 0.05f); // adds up where fireballs overlap
+    private static readonly Vector3 CyanColor = new(0.02f, 1.9f, 3.0f);
+    private static readonly Vector3 WhiteColor = new(6, 7, 7);
     private static readonly Vector3 MarkerColor = new(0.1f, 0.9f, 1.3f);
 
     // matches the light in assets/skies/frostline.png, only with a higher sun, or everything would lie in shadow
@@ -43,6 +46,7 @@ internal sealed class RaceScene : IDisposable
     private readonly IceParticles _ice = new();
     private readonly Sparks _sparks = new();
     private readonly Explosion _explosion = new();
+    private readonly TeleportParticles _teleport;
     private readonly GpuModel _landscape;
     private readonly GpuModel _glider;
     private readonly GpuModel _flame;
@@ -52,10 +56,13 @@ internal sealed class RaceScene : IDisposable
     private readonly GpuModel _iceStreak;
     private readonly GpuModel _spark;
     private readonly GpuModel _fireball;
+    private readonly GpuModel _cyanBit;
+    private readonly GpuModel _whiteBit;
     private readonly SceneModel[] _models;
     private readonly Matrix4x4[] _transforms;
     private readonly int _firstIce;
     private readonly int _firstSpark;
+    private readonly int _firstBit;
 
     /// <summary>Loads the glider and builds the track.</summary>
     /// <param name="track">The track.</param>
@@ -76,6 +83,7 @@ internal sealed class RaceScene : IDisposable
         var glider = gliders.Get(design);
         _effects = new GliderEffects(glider.Data.Sockets);
         _clearance = new GroundClearance(glider.Data);
+        _teleport = new TeleportParticles(glider.Data);
         _glider = glider.Model;
         _landscape = uploader.Upload(new TrackModel(track).Build());
         _flame = uploader.Upload(LightShapes.Cone(design.JetColor));
@@ -85,8 +93,11 @@ internal sealed class RaceScene : IDisposable
         _iceStreak = uploader.Upload(LightShapes.Streak(IceColor));
         _spark = uploader.Upload(LightShapes.Streak(SparkColor));
         _fireball = uploader.Upload(LightShapes.Disc(FireColor));
+        _cyanBit = uploader.Upload(LightShapes.Square(CyanColor));
+        _whiteBit = uploader.Upload(LightShapes.Square(WhiteColor));
         _firstIce = 3 + _effects.Count;
         _firstSpark = _firstIce + IceParticles.Count;
+        _firstBit = _firstSpark + Sparks.Count + Explosion.Count;
         _models =
         [
             new SceneModel(_landscape, 0, 1),
@@ -98,8 +109,14 @@ internal sealed class RaceScene : IDisposable
             new SceneModel(_iceStreak, _firstIce, IceParticles.Count),
             new SceneModel(_spark, _firstSpark, Sparks.Count),
             new SceneModel(_fireball, _firstSpark + Sparks.Count, Explosion.Count),
+            new SceneModel(_cyanBit, _firstBit, TeleportParticles.CyanCount),
+            new SceneModel(
+                _whiteBit,
+                _firstBit + TeleportParticles.CyanCount,
+                TeleportParticles.WhiteCount
+            ),
         ];
-        _transforms = new Matrix4x4[_firstSpark + Sparks.Count + Explosion.Count];
+        _transforms = new Matrix4x4[_firstBit + TeleportParticles.Count];
         _transforms[0] = Matrix4x4.Identity;
     }
 
@@ -157,6 +174,7 @@ internal sealed class RaceScene : IDisposable
             view.Camera.Position,
             _transforms.AsSpan(_firstSpark + Sparks.Count)
         );
+        ShowTeleport(pose, view.Camera);
         if (session.Race.Glider.Hull.IsDestroyed)
         {
             _transforms.AsSpan(1, _firstIce - 1).Clear(); // the glider and everything attached to it
@@ -195,6 +213,35 @@ internal sealed class RaceScene : IDisposable
         _iceStreak.Dispose();
         _spark.Dispose();
         _fireball.Dispose();
+        _cyanBit.Dispose();
+        _whiteBit.Dispose();
+    }
+
+    /// <summary>Takes the glider apart after a fall, and puts it together again.</summary>
+    private void ShowTeleport(in GliderPose pose, in Camera camera)
+    {
+        var absence = pose.Teleport.Absence;
+        _models[GliderIndex] = _models[GliderIndex] with
+        {
+            Dissolved = TeleportParticles.Dissolved(absence),
+        };
+        _teleport.Write(_transforms[1], absence, camera, _transforms.AsSpan(_firstBit));
+        if (!pose.Teleport.IsActive)
+        {
+            return;
+        }
+
+        _transforms.AsSpan(3, _effects.Count).Clear(); // no power for the jets and pads
+        if (pose.Teleport.IsTravelling)
+        {
+            _transforms[1] = default;
+        }
+        else if (pose.Teleport.HasMoved)
+        {
+            // shows where it will be, and shrinks as it takes shape
+            _transforms[2] =
+                Matrix4x4.CreateScale(MathF.Sqrt(absence)) * LandingMarker(pose.Position);
+        }
     }
 
     /// <summary>A ring on the track below a flying glider. Without one below, it would fall: no ring.</summary>

@@ -10,6 +10,6 @@ how high each one plays at any moment is decided in `RaceAudio.cs` and `Selectio
 | `charge` | While the pads charge, rising |
 | `scrape` | While touching a rail |
 | `recharge` | On a recharge strip, until the health is full |
-| `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `side_thrust`, `explosion` | Once per event |
+| `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `side_thrust`, `explosion`, `dissolve`, `materialize` | Once per event |
 | `menu_move`, `menu_confirm`, `menu_back`, `menu_deny` | In the glider selection |
 | `alarm` | Again and again while the health is critical |

@@ -29,8 +29,12 @@ public sealed class Glider
     private const float MinLandingSpeed = 4;
     private const float ImpactLoss = 0.6f; // forward speed lost per sideways speed into a rail
     private const float FallDepth = 20;
+    private const float DepthBelowEverything = 2; // when no part of the track is lower, there is no need to wait any longer
+
+    // Per second: something catches the glider while it dissolves. Its fall ends first, before it reaches the ground.
+    private const float TeleportDrag = 5;
+    private const float TeleportFallDrag = 10;
     private const float RespawnSetback = 140; // a run-up for the gap that was missed
-    private const float RespawnSpeed = 55;
     private const float WreckDrag = 4; // per second: comes to rest within a second, and before leaving the track far behind
 
     private readonly Track _track;
@@ -53,7 +57,7 @@ public sealed class Glider
         Hull = new Hull(tuning.Durability);
         Turbo = new Turbo(tuning);
         SideThrust = new SideThrust(tuning);
-        PlaceOnTrack(track.Wrap(distance), lateral, speed: 0);
+        PlaceOnTrack(track.Wrap(distance), lateral);
     }
 
     /// <summary>The glider's centre of mass.</summary>
@@ -130,6 +134,9 @@ public sealed class Glider
     /// <summary>How often it fell off the track.</summary>
     public int Falls { get; private set; }
 
+    /// <summary>The way back after a fall. Until it is over, the glider can't be controlled.</summary>
+    public Teleport Teleport { get; private set; }
+
     /// <summary>Advances by one step.</summary>
     /// <param name="input">What the pilot does.</param>
     /// <param name="seconds">Length of the step.</param>
@@ -139,6 +146,12 @@ public sealed class Glider
         if (Hull.IsDestroyed)
         {
             Drift(seconds);
+            return;
+        }
+
+        if (Teleport.IsActive)
+        {
+            Return(seconds);
             return;
         }
 
@@ -282,9 +295,12 @@ public sealed class Glider
                 Land(below);
             }
         }
-        else if (Position.Y < _safeAltitude - FallDepth)
+        else if (
+            Position.Y < _safeAltitude - FallDepth
+            || Position.Y < _track.LowestAltitude - DepthBelowEverything
+        )
         {
-            Respawn();
+            GiveUp(seconds);
         }
     }
 
@@ -548,21 +564,49 @@ public sealed class Glider
         }
     }
 
-    private void Respawn()
+    /// <summary>There is nothing left to land on: begins to dissolve.</summary>
+    private void GiveUp(float seconds)
     {
         Falls++;
-        var distance = _track.Wrap(_safeDistance - RespawnSetback);
-        PlaceOnTrack(distance, lateral: 0, RespawnSpeed);
+        Teleport = Teleport.Advance(seconds);
+        IsHovering = false;
+        PadCharge = 0;
+        Slide = 0;
+        _yawRate = 0;
+        Turbo.Stop();
+        EndSideThrust();
     }
 
-    private void PlaceOnTrack(float distance, float lateral, float speed)
+    /// <summary>Dissolves where it is, and materializes on the track, standing still.</summary>
+    private void Return(float seconds)
+    {
+        var hadMoved = Teleport.HasMoved;
+        Teleport = Teleport.Advance(seconds);
+        SideThrust.Update(default, seconds); // forgets a tap from before the fall
+        if (!Teleport.IsActive || hadMoved)
+        {
+            return;
+        }
+
+        if (Teleport.HasMoved)
+        {
+            PlaceOnTrack(_track.Wrap(_safeDistance - RespawnSetback), lateral: 0);
+            return;
+        }
+
+        var drag = MathF.Exp(-TeleportDrag * seconds);
+        Velocity *= new Vector3(drag, MathF.Exp(-TeleportFallDrag * seconds), drag);
+        Position += Velocity * seconds;
+    }
+
+    private void PlaceOnTrack(float distance, float lateral)
     {
         var frame = _track.FrameAt(distance);
         Distance = distance;
         Forward = frame.Forward;
         Up = frame.Up;
         Position = frame.Position + frame.Right * lateral + frame.Up * _tuning.HoverHeight;
-        Velocity = frame.Forward * speed;
+        Velocity = Vector3.Zero;
         IsAirborne = false;
         IsHovering = false;
         PadCharge = 0;

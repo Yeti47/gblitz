@@ -59,6 +59,39 @@ public sealed class RaceSessionTests
         Assert.Equal(0, session.Pose.Speed);
     }
 
+    [Fact]
+    public void Fall_ShowsTheGliderInOnlyTwoPlaces_NeverInBetween()
+    {
+        var session = new RaceSession(Track, new GliderTuning(), laps: 3, isDemo: false);
+        Advance(new GliderInput(Throttle: 1), 5);
+        Advance(new GliderInput(Throttle: 1, LeftTrigger: true, RightTrigger: true), 1);
+        while (session.Race.Glider.Falls == 0)
+        {
+            Advance(new GliderInput(Steer: 1, Throttle: 1), 1 / 240f);
+        }
+
+        var jumps = 0;
+        while (session.Race.Glider.Teleport.IsActive)
+        {
+            var before = session.Pose;
+            Advance(new GliderInput(Throttle: 1), 1 / 240f);
+            var hasJumped = Vector3.Distance(before.Position, session.Pose.Position) > 3;
+            Assert.Equal(hasJumped, session.Pose.Teleport.HasMoved && !before.Teleport.HasMoved);
+            Assert.True(session.Throttle == 0 || !session.Race.Glider.Teleport.IsActive);
+            jumps += hasJumped ? 1 : 0;
+        }
+
+        Assert.Equal(1, jumps);
+
+        void Advance(GliderInput input, float seconds)
+        {
+            for (var time = 0f; time < seconds; time += 1 / 240f)
+            {
+                session.Advance(input, 1 / 240f);
+            }
+        }
+    }
+
     private static RaceSession Drive(int framesPerSecond, int seconds)
     {
         var session = new RaceSession(Track, new GliderTuning(), laps: 3, isDemo: true);

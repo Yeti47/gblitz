@@ -48,6 +48,10 @@ public sealed class Track
         Length = length;
         _spacing = length / points.Length;
         _frames = BuildFrames(points);
+        // banking lowers one of the edges
+        LowestAltitude = _frames.Min(frame =>
+            frame.Position.Y - MathF.Abs(frame.Right.Y) * layout.HalfWidth
+        );
     }
 
     /// <summary>The layout it was built from.</summary>
@@ -61,6 +65,9 @@ public sealed class Track
 
     /// <summary>One lap along the centre line, in metres.</summary>
     public float Length { get; }
+
+    /// <summary>Altitude of its lowest point. Whatever is below can't land on it any more.</summary>
+    public float LowestAltitude { get; }
 
     /// <summary>The track at a distance from the start line.</summary>
     /// <param name="distance">In metres; wraps around after a lap.</param>

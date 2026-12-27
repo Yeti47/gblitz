@@ -86,6 +86,10 @@ Hitting rails and obstacles damages your glider, the more the harder the hit, an
 Landings are harmless. At zero the glider is destroyed and the race is over. The green lane behind the start line
 restores health for as long as you are on it, so going slower gives you more.
 
+Falling off the track costs no health, but time: the glider dissolves, the camera flies back to a place before the fall, and
+the glider materializes there. It can't be controlled until it is complete, and starts from a standstill. The clock keeps
+running.
+
 Finishing the first lap unlocks the turbo. Every burst costs some of your health (12% with an average turbo), and it doesn't fire if that would be the
 end of you.
 

@@ -318,14 +318,64 @@ public sealed class GliderTests
         var holed = Plain with { Gaps = [new(Start: 400, Length: 80)] };
         var (_, glider) = Create(holed);
 
-        for (var i = 0; i < 30 * 120 && glider.Falls == 0; i++)
+        FallOff(glider);
+        Assert.Equal(1, glider.Falls);
+        while (glider.Teleport.IsActive)
         {
             glider.Step(new GliderInput(Throttle: 1), Step);
         }
 
-        Assert.Equal(1, glider.Falls);
         Assert.False(glider.IsAirborne);
         Assert.InRange(glider.Distance, 200, 390);
+    }
+
+    [Fact]
+    public void Teleport_DissolvesTheGlider_AndHoldsItStillUntilItIsBack()
+    {
+        var holed = Plain with { Gaps = [new(Start: 400, Length: 80)] };
+        var (_, glider) = Create(holed);
+        FallOff(glider);
+        var fallen = glider.Position;
+        var held = new GliderInput(Steer: 1, Throttle: 1, LeftTrigger: true, Turbo: true);
+        var steps = 0;
+        for (; !glider.Teleport.HasMoved; steps++)
+        {
+            glider.Step(held, Step);
+        }
+
+        var place = glider.Position;
+        Assert.True(Vector3.Distance(fallen, place) > 100);
+        for (; glider.Teleport.IsActive; steps++)
+        {
+            Assert.Equal(place, glider.Position);
+            Assert.Equal(Vector3.Zero, glider.Velocity);
+            glider.Step(held, Step);
+        }
+
+        const float seconds =
+            Teleport.DissolveSeconds + Teleport.TravelSeconds + Teleport.MaterializeSeconds;
+        Assert.Equal(seconds, steps * Step, tolerance: 0.03f);
+        Run(glider, new GliderInput(Throttle: 1), 1);
+        Assert.True(glider.Speed > 25, $"{glider.Speed}");
+    }
+
+    [Fact]
+    public void Fall_FromALowTrack_EndsBeforeTheGround()
+    {
+        const float ice = -12; // where it is drawn
+        var track = new Track(FrostlineRing.Layout);
+        var gap = Assert.Single(track.Layout.Gaps);
+        var glider = new Glider(track, Tuning, gap.Start - 200);
+        FallOff(glider);
+
+        var lowest = glider.Position.Y;
+        while (!glider.Teleport.HasMoved)
+        {
+            lowest = glider.Position.Y;
+            glider.Step(default, Step);
+        }
+
+        Assert.True(lowest > ice + 1, $"{lowest}");
     }
 
     [Fact]
@@ -606,6 +656,14 @@ public sealed class GliderTests
             .MinBy(distance => Vector3.DistanceSquared(track.FrameAt(distance).Position, point));
 
     /// <summary>Which way the infield between the hairpin's straights is.</summary>
+    private static void FallOff(Glider glider)
+    {
+        for (var i = 0; i < 30 * 120 && glider.Falls == 0; i++)
+        {
+            glider.Step(new GliderInput(Throttle: 1), Step);
+        }
+    }
+
     private static float Side(Track track, Glider glider) =>
         MathF.Sign(Vector3.Dot(new Vector3(330, 6, 180) - glider.Position, glider.Right));
 }
