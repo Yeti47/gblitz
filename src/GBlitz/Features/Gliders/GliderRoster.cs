@@ -16,6 +16,7 @@ public static class GliderRoster
             Character = "All-rounder",
             Description = "Good at everything, and never caught off guard.",
             Model = "gliders/glider_01.glb",
+            Callout = "announcer/arctic_eagle.wav",
             Stats = GliderStats.Balanced,
             JetColor = new Vector3(0.5f, 1.9f, 5.5f),
             Accent = new Vector3(0.42f, 0.80f, 1),
@@ -30,6 +31,7 @@ public static class GliderRoster
             Character = "Thief",
             Description = "Nimble on the ground and in the air, but fragile.",
             Model = "gliders/glider_02.glb",
+            Callout = "announcer/night_raven.wav",
             Stats = new GliderStats(
                 Durability: 2,
                 MaxSpeed: 2,
@@ -51,6 +53,7 @@ public static class GliderRoster
             Character = "Sprinter",
             Description = "Slow to get going, but unbeatable on a straight.",
             Model = "gliders/glider_03.glb",
+            Callout = "announcer/raging_phoenix.wav",
             Stats = new GliderStats(
                 Durability: 5.5f,
                 MaxSpeed: 8,
@@ -75,6 +78,7 @@ public static class GliderRoster
             Character = "Daredevil",
             Description = "Explosive out of every corner, but hard to tame.",
             Model = "gliders/glider_04.glb",
+            Callout = "announcer/sparking_kestrel.wav",
             Stats = new GliderStats(
                 Durability: 4,
                 MaxSpeed: 6,
@@ -99,6 +103,7 @@ public static class GliderRoster
             Character = "Swordmaster",
             Description = "Slices through the tightest bends, and leaves top speed to others.",
             Model = "gliders/glider_05.glb",
+            Callout = "announcer/phantom_crane.wav",
             Stats = new GliderStats(
                 Durability: 6,
                 MaxSpeed: 3,
@@ -123,6 +128,7 @@ public static class GliderRoster
             Character = "Guardian",
             Description = "Shrugs off every blow and rules the air, but never hurries.",
             Model = "gliders/glider_06.glb",
+            Callout = "announcer/valkyrie_swan.wav",
             Stats = new GliderStats(
                 Durability: 8,
                 MaxSpeed: 4,
@@ -147,6 +153,7 @@ public static class GliderRoster
             Character = "Tycoon",
             Description = "Buys its way down every straight, but flies like a safe.",
             Model = "gliders/glider_07.glb",
+            Callout = "announcer/money_maker.wav",
             Stats = new GliderStats(
                 Durability: 4,
                 MaxSpeed: 7.5f,
@@ -171,6 +178,7 @@ public static class GliderRoster
             Character = "Visionary",
             Description = "Rules the air, as promised. Everything else is still in beta.",
             Model = "gliders/glider_08.glb",
+            Callout = "announcer/mecha_rig.wav",
             Stats = new GliderStats(
                 Durability: 1,
                 MaxSpeed: 4.5f,
@@ -192,6 +200,7 @@ public static class GliderRoster
             Character = "Minimalist",
             Description = "Beautifully simple. The charger is sold separately.",
             Model = "gliders/glider_09.glb",
+            Callout = "announcer/ld_900.wav",
             Stats = new GliderStats(
                 Durability: 4,
                 MaxSpeed: 6,
@@ -213,6 +222,7 @@ public static class GliderRoster
             Character = "Influencer",
             Description = "Everything you loved about the LD-900, at twice the price.",
             Model = "gliders/glider_10.glb",
+            Callout = "announcer/ld_900_premium_pro.wav",
             Stats = new GliderStats(
                 Durability: 5,
                 MaxSpeed: 7,
@@ -237,6 +247,7 @@ public static class GliderRoster
             Character = "Enforcer",
             Description = "Your opinion matters. Please step away from the vehicle.",
             Model = "gliders/glider_11.glb",
+            Callout = "announcer/union_buster.wav",
             Stats = new GliderStats(
                 Durability: 9,
                 MaxSpeed: 4,
@@ -261,6 +272,7 @@ public static class GliderRoster
             Character = "Speculator",
             Description = "Takes off like a hot tip, and peaks just as early.",
             Model = "gliders/glider_12.glb",
+            Callout = "announcer/pump_and_dump.wav",
             Stats = new GliderStats(
                 Durability: 3.5f,
                 MaxSpeed: 2,

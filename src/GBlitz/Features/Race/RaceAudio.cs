@@ -4,7 +4,7 @@ using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.Race;
 
-/// <summary>Everything audible in a race: the music, and a glider that sounds the way it is flown.</summary>
+/// <summary>Everything audible in a race: the music, the announcer, and a glider that sounds the way it is flown.</summary>
 internal sealed class RaceAudio
 {
     private const string Music = "music/track_01.mp3";
@@ -19,6 +19,7 @@ internal sealed class RaceAudio
 
     private readonly IMusicPlayer _music;
     private readonly ISoundPlayer _sounds;
+    private readonly RaceAnnouncer _announcer;
     private readonly Random _random = new();
     private readonly int _engine;
     private readonly int _thrust;
@@ -53,10 +54,12 @@ internal sealed class RaceAudio
     /// <summary>Loads the sounds.</summary>
     /// <param name="music">Plays the music.</param>
     /// <param name="sounds">Plays everything else.</param>
-    public RaceAudio(IMusicPlayer music, ISoundPlayer sounds)
+    /// <param name="announcer">Comments on the race.</param>
+    public RaceAudio(IMusicPlayer music, ISoundPlayer sounds, RaceAnnouncer announcer)
     {
         _music = music;
         _sounds = sounds;
+        _announcer = announcer;
         _engine = sounds.AddLoop("sounds/engine.wav");
         _thrust = sounds.AddLoop("sounds/thrust.wav");
         _wind = sounds.AddLoop("sounds/wind.wav");
@@ -148,6 +151,7 @@ internal sealed class RaceAudio
 
         PlayTeleport(glider.Teleport);
         PlayWarnings(hull, seconds);
+        _announcer.Update(session.Race, seconds);
     }
 
     private void PlayTeleport(Teleport teleport)

@@ -36,6 +36,15 @@ public sealed class GliderRosterTests
         Assert.Equal((jets, 6), (effects.Jets, effects.Pads));
     }
 
+    [Theory]
+    [MemberData(nameof(Names))]
+    public void EveryName_IsRecorded(string name) =>
+        Assert.True(
+            File.Exists(
+                Path.Combine(AppContext.BaseDirectory, "Assets", GliderRoster.Find(name).Callout)
+            )
+        );
+
     [Fact]
     public void Factions_ListOnlyTheirOwnGliders_AndNotTooMany()
     {

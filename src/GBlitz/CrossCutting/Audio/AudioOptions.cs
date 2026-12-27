@@ -9,6 +9,6 @@ public sealed class AudioOptions
     /// <summary>Volume of the music, from 0 (off) to 1.</summary>
     public float MusicVolume { get; set; } = 0.65f;
 
-    /// <summary>Volume of the sound effects, from 0 (off) to 1.</summary>
+    /// <summary>Volume of the sound effects and the announcer, from 0 (off) to 1.</summary>
     public float EffectsVolume { get; set; } = 0.8f;
 }

@@ -1,7 +1,7 @@
-using GBlitz.CrossCutting.Audio;
 using GBlitz.Features.Race;
 using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Tracks;
+using GBlitz.Tests.CrossCutting.Audio;
 
 namespace GBlitz.Tests.Features.Race;
 
@@ -9,7 +9,7 @@ public sealed class RaceAudioTests
 {
     private const float Frame = 1 / 60f;
 
-    private readonly FakeSounds _sounds = new();
+    private readonly FakeSoundPlayer _sounds = new();
     private readonly RaceSession _session = new(
         new Track(FrostlineRing.Layout),
         new GliderTuning(),
@@ -20,7 +20,11 @@ public sealed class RaceAudioTests
 
     public RaceAudioTests()
     {
-        _audio = new RaceAudio(new FakeMusic(), _sounds);
+        _audio = new RaceAudio(
+            new FakeMusicPlayer(),
+            _sounds,
+            new RaceAnnouncer(new FakeAnnouncer())
+        );
         Play(default, 3.1f); // the countdown
     }
 
@@ -140,43 +144,6 @@ public sealed class RaceAudioTests
         {
             _session.Advance(input, Frame);
             _audio.Update(_session, Frame);
-        }
-    }
-
-    private sealed class FakeMusic : IMusicPlayer
-    {
-        public void Loop(string file) { }
-
-        public void ToggleMute() { }
-    }
-
-    private sealed class FakeSounds : ISoundPlayer
-    {
-        private readonly List<string> _names = [];
-
-        public Dictionary<string, (float Volume, float Pitch)> Loops { get; } = [];
-
-        public List<string> Played { get; } = [];
-
-        public float LastPan { get; private set; }
-
-        public int AddLoop(string file) => Add(file);
-
-        public int AddEffect(string file) => Add(file);
-
-        public void SetLoop(int loop, float volume, float pitch = 1, float pan = 0) =>
-            Loops[_names[loop]] = (volume, pitch);
-
-        public void Play(int effect, float volume, float pitch = 1, float pan = 0)
-        {
-            Played.Add(_names[effect]);
-            LastPan = pan;
-        }
-
-        private int Add(string file)
-        {
-            _names.Add(Path.GetFileNameWithoutExtension(file));
-            return _names.Count - 1;
         }
     }
 }

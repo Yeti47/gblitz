@@ -101,7 +101,7 @@ end of you.
 | `--glider <name>` | Race or showroom: which glider, e.g. `raven`. The race starts right away, without the selection |
 | `--tune <changes>` | Race right away, with the glider's [stats](docs/stats.md) changed by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
 | `--demo true` | The autopilot drives, right away |
-| `--music <0-1>`, `--effects <0-1>` | Volume of the music and of the sound effects |
+| `--music <0-1>`, `--effects <0-1>` | Volume of the music, and of the sound effects and the announcer |
 | `--motion-blur <0-1>` | Strength of the motion blur, 0 turns it off |
 | `--gliders <n>` | Showroom: number of gliders, up to 64 |
 | `--width <px>`, `--height <px>` | Window or image size |
@@ -172,5 +172,6 @@ Conventions for contributors, human or not, are in [`AGENTS.md`](AGENTS.md).
 
 ## License
 
-G-Blitz is open source under the [MIT License](LICENSE), including its models, textures, music, and sounds. The one
+G-Blitz is open source under the [MIT License](LICENSE), including its models, textures, music, sounds, and the
+[announcer's voice](assets/announcer/README.md). The one
 exception is the HUD font, Noto Sans, which has its own [license](assets/fonts/hud/LICENSE) (SIL Open Font License 1.1).

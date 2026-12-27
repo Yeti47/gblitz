@@ -22,6 +22,9 @@ public sealed record GliderDesign
     /// <summary>Its model, below the asset folder.</summary>
     public required string Model { get; init; }
 
+    /// <summary>Its name, said by the announcer. Below the asset folder.</summary>
+    public required string Callout { get; init; }
+
     /// <summary>What it is good at, before any tuning.</summary>
     public required GliderStats Stats { get; init; }
 

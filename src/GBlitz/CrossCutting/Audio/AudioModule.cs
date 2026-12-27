@@ -21,6 +21,7 @@ public static class AudioModule
         services.AddSingleton<AudioMixer>();
         services.AddSingleton<IMusicPlayer, MusicPlayer>();
         services.AddSingleton<ISoundPlayer, SoundPlayer>();
+        services.AddSingleton<IAnnouncer, Announcer>();
         return services;
     }
 }

@@ -50,6 +50,7 @@ public static class RaceModule
                 );
             }
         );
+        services.AddSingleton<RaceAnnouncer>();
         services.AddSingleton<RaceAudio>();
         services.AddSingleton<RaceGame>();
         services.AddSingleton<RaceBenchmark>();

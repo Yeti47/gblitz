@@ -40,6 +40,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
+      Include="../../assets/announcer/*.wav"
+      LinkBase="Assets/announcer"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
       Include="../../assets/fonts/hud/hud.*;../../assets/fonts/hud/LICENSE"
       LinkBase="Assets/fonts"
       CopyToOutputDirectory="PreserveNewest"

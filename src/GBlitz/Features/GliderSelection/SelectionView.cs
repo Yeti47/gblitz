@@ -14,6 +14,9 @@ internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
     private readonly SelectionHud _hud = new(canvas);
     private float _refusal;
 
+    /// <summary>The camera has arrived at the gliders.</summary>
+    public bool HasArrived => scene.Arrival >= 1;
+
     /// <summary>Starts with a flight to the gliders.</summary>
     public void Enter() => scene.Enter();
 

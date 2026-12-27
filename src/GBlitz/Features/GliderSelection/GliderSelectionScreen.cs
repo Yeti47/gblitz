@@ -46,9 +46,10 @@ internal sealed class GliderSelectionScreen(
 
             var step = selection.Handle(user);
             setup = selection.Current;
-            audio.Play(step);
+            audio.Play(step, selection);
             view.Show(step);
             view.Update(selection, user.Turn, MathF.Min(elapsed, MaxFrameSeconds));
+            audio.Follow(view.HasArrived);
             if (isVisible)
             {
                 view.Draw(frame, selection);
