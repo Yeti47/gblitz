@@ -4,7 +4,7 @@ using GBlitz.CrossCutting.Rendering;
 namespace GBlitz.Features.Race;
 
 /// <summary>How far the camera is from the glider.</summary>
-internal enum CameraSetting
+internal enum CameraDistance
 {
     /// <summary>Right behind it.</summary>
     Close,
@@ -14,6 +14,25 @@ internal enum CameraSetting
 
     /// <summary>With an overview of the track.</summary>
     Far,
+}
+
+/// <summary>How steeply the camera looks down.</summary>
+internal enum CameraAngle
+{
+    /// <summary>The default: sees the farthest ahead.</summary>
+    Flat,
+
+    /// <summary>A bit more of the glider and the track below it.</summary>
+    Tilted,
+
+    /// <summary>The glider from above, with the track ahead.</summary>
+    Steep,
+
+    /// <summary>Less of what is ahead.</summary>
+    VerySteep,
+
+    /// <summary>Mostly the track around the glider.</summary>
+    Steepest,
 }
 
 /// <summary>
@@ -37,7 +56,7 @@ internal sealed class ChaseCamera
     // Looking partly where the glider goes, not only where it points, shows the nose turning into a slide.
     private const float TravelShare = 0.55f;
 
-    // behind and above the glider, by setting
+    // behind and above the glider, by distance
     private static readonly Vector2[] Offsets =
     [
         new(6.2f, 2.5f),
@@ -45,6 +64,21 @@ internal sealed class ChaseCamera
         new(12.8f, 4.6f),
     ];
     private const float SettingResponse = 7;
+
+    // By angle, in addition to the slight downward view that the offsets already have. There is none below that: with the
+    // turbo, a flatter camera dips into the track where a slope begins.
+    private static readonly float[] Tilts =
+    [
+        0,
+        6 * MathF.PI / 180,
+        12 * MathF.PI / 180,
+        18 * MathF.PI / 180,
+        24 * MathF.PI / 180,
+    ];
+
+    // Above the glider. The arches are 10 m high, and the camera can be up to 2 m higher above the track, because it
+    // follows slopes with a delay.
+    private const float MaxHeight = 7.4f;
     private const float ExtraDistance = 1; // at full speed
     private const float LookAhead = 16;
 
@@ -72,7 +106,8 @@ internal sealed class ChaseCamera
     private Vector3 _position;
     private Vector3 _forward = Vector3.UnitZ;
     private Vector3 _up = Vector3.UnitY;
-    private Vector2 _offset = Offsets[(int)CameraSetting.Normal];
+    private Vector2 _offset = Offsets[(int)CameraDistance.Normal];
+    private float _tilt;
     private float _dashLag;
     private float _altitude;
     private float _speedShare;
@@ -86,7 +121,10 @@ internal sealed class ChaseCamera
     public bool WasCut { get; private set; }
 
     /// <summary>How far away it is.</summary>
-    public CameraSetting Setting { get; private set; } = CameraSetting.Normal;
+    public CameraDistance Distance { get; private set; } = CameraDistance.Normal;
+
+    /// <summary>How steeply it looks down.</summary>
+    public CameraAngle Angle { get; private set; } = CameraAngle.Flat;
 
     /// <summary>The current viewpoint.</summary>
     public Camera Camera
@@ -95,35 +133,51 @@ internal sealed class ChaseCamera
         {
             var right = Vector3.Cross(_forward, _up);
             var anchor = _position with { Y = _altitude } - right * _dashLag;
+            // Tilting swings the camera around the glider, which stays where it is in the picture.
+            var (sin, cos) = MathF.SinCos(_tilt);
+            var ahead = _forward * cos - _up * sin;
+            var above = _up * cos + _forward * sin;
             var distance = _offset.X + ExtraDistance * _speedShare + DistancePerSurge * _surge;
             var height = _offset.Y * float.Lerp(1, FullSpeedHeight, _speedShare);
+            // rather closer than less steep, so that every angle makes a difference at every distance
+            var closeness = MathF.Min(1, MaxHeight / (distance * sin + height * cos));
+            distance *= closeness;
+            height *= closeness;
 
             // Shaking the target more than the position turns the view, which is what being thrown around feels like.
             var shake =
                 SpeedShake * _speedShare * _speedShare * _speedShare + HitShake * _hit * _hit;
-            var jolt = (right * Noise(0) + _up * Noise(2.4f)) * shake;
+            var jolt = (right * Noise(0) + above * Noise(2.4f)) * shake;
             var shift = right * (-ShiftPerSway * _sway);
             return new Camera(
-                anchor - _forward * distance + _up * height + shift + jolt * 0.5f,
-                anchor + _forward * LookAhead + _up * 0.1f + shift * 0.4f + jolt * 1.6f,
+                anchor - ahead * distance + above * height + shift + jolt * 0.5f,
+                anchor + ahead * LookAhead + above * 0.1f + shift * 0.4f + jolt * 1.6f,
                 float.Lerp(MinFieldOfView, MaxFieldOfView, _speedShare)
                     + FieldOfViewPerSurge * _surge
             )
             {
                 Up = Vector3.Normalize(
-                    _up + right * (RollPerSway * _sway + 0.12f * shake * Noise(4.1f))
+                    above + right * (RollPerSway * _sway + 0.12f * shake * Noise(4.1f))
                 ),
             };
         }
     }
 
-    /// <summary>Changes the setting. Stays where it is at either end.</summary>
+    /// <summary>Changes the distance. Stays where it is at either end.</summary>
     /// <param name="step">-1 for closer, 1 for farther away.</param>
     public void Move(int step) =>
-        Setting = (CameraSetting)Math.Clamp((int)Setting + step, 0, Offsets.Length - 1);
+        Distance = (CameraDistance)Math.Clamp((int)Distance + step, 0, Offsets.Length - 1);
 
-    /// <summary>Changes to the next setting, and from the last one back to the first.</summary>
-    public void Cycle() => Setting = (CameraSetting)(((int)Setting + 1) % Offsets.Length);
+    /// <summary>Changes to the next distance, and from the last one back to the first.</summary>
+    public void Cycle() => Distance = (CameraDistance)(((int)Distance + 1) % Offsets.Length);
+
+    /// <summary>Changes the angle. Stays where it is at either end.</summary>
+    /// <param name="step">-1 for flatter, 1 for steeper.</param>
+    public void Tilt(int step) =>
+        Angle = (CameraAngle)Math.Clamp((int)Angle + step, 0, Tilts.Length - 1);
+
+    /// <summary>Changes to the next angle, and from the last one back to the first.</summary>
+    public void CycleTilt() => Angle = (CameraAngle)(((int)Angle + 1) % Tilts.Length);
 
     /// <summary>Shakes the view.</summary>
     /// <param name="strength">0 to 1.</param>
@@ -147,7 +201,8 @@ internal sealed class ChaseCamera
             Share(3)
         );
         _sway = float.Lerp(_sway, pose.Lean, Share(SwayResponse));
-        _offset = Vector2.Lerp(_offset, Offsets[(int)Setting], Share(SettingResponse));
+        _offset = Vector2.Lerp(_offset, Offsets[(int)Distance], Share(SettingResponse));
+        _tilt = float.Lerp(_tilt, Tilts[(int)Angle], Share(SettingResponse));
         _dashLag = (_dashLag + pose.SideSpeed * seconds) * (1 - Share(DashCatchUp));
 
         _usualSpeed = float.Lerp(_usualSpeed, pose.Speed, Share(SurgeResponse));

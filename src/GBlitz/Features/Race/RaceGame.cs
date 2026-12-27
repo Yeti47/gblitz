@@ -98,5 +98,15 @@ internal sealed class RaceGame(
         {
             view.CycleCamera();
         }
+
+        if (user.CameraTilt != 0)
+        {
+            view.TiltCamera(user.CameraTilt);
+        }
+
+        if (user.CycleCameraTilt)
+        {
+            view.CycleCameraTilt();
+        }
     }
 }

@@ -39,6 +39,14 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
         var pressed = HandleEvents();
         var x = Flick(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX, ref _heldX);
         var y = Flick(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY, ref _heldY);
+        var turn =
+            (IsDown(SDL_Scancode.SDL_SCANCODE_E) ? 1f : 0)
+            - (IsDown(SDL_Scancode.SDL_SCANCODE_Q) ? 1 : 0);
+        if (_gamepad is not null)
+        {
+            turn += Stick(Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX), StickDeadZone);
+        }
+
         return new MenuInput(
             Math.Clamp(pressed.Horizontal + x, -1, 1),
             Math.Clamp(pressed.Vertical + y, -1, 1),
@@ -47,7 +55,8 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
             pressed.Escape,
             pressed.Reset,
             pressed.ToggleMusic,
-            pressed.Quit
+            pressed.Quit,
+            Math.Clamp(turn, -1, 1)
         );
     }
 
@@ -96,6 +105,8 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
             turbo,
             pressed.CameraStep,
             pressed.CycleCamera,
+            pressed.CameraTilt,
+            pressed.CycleCameraTilt,
             pressed.Restart,
             pressed.ToggleMusic,
             pressed.Escape || pressed.Start,
@@ -161,6 +172,9 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
             case SDL_Keycode.SDLK_C:
                 pressed.CycleCamera = true;
                 break;
+            case SDL_Keycode.SDLK_V:
+                pressed.CycleCameraTilt = true;
+                break;
             case SDL_Keycode.SDLK_BACKSPACE:
                 pressed.Back = true;
                 break;
@@ -194,9 +208,11 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
         {
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT:
                 pressed.Horizontal = -1;
+                pressed.CameraTilt--;
                 break;
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
                 pressed.Horizontal = 1;
+                pressed.CameraTilt++;
                 break;
             case SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP:
                 pressed.Vertical = -1;
@@ -263,6 +279,7 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
         public int Horizontal;
         public int Vertical;
         public int CameraStep;
+        public int CameraTilt;
         public bool Confirm;
         public bool Back;
         public bool Escape;
@@ -270,6 +287,7 @@ public sealed unsafe class SdlInputReader : IPilotInputReader, IMenuInputReader,
         public bool Reset;
         public bool Restart;
         public bool CycleCamera;
+        public bool CycleCameraTilt;
         public bool ToggleMusic;
         public bool Quit;
     }

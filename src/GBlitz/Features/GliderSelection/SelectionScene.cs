@@ -16,7 +16,6 @@ internal sealed class SelectionScene : IDisposable
     private const float FieldOfView = 35 * MathF.PI / 180;
     private const float CarouselResponse = 7; // per second
     private const float ZoomResponse = 6;
-    private const float SpinSpeed = 0.35f; // radians per second
     private const float FirstAngle = 0.75f; // shows the front and one side
     private const float BobHeight = 0.05f;
     private const float BobSpeed = 1.6f;
@@ -84,7 +83,7 @@ internal sealed class SelectionScene : IDisposable
             ];
             _homes[i] = new Home(
                 new Stage(faction[0].Faction.Backdrop, guests, guests.Length, uploader),
-                faction.Count
+                [.. faction.Select(_ => new Turntable())]
             );
             first += faction.Count;
         }
@@ -100,6 +99,7 @@ internal sealed class SelectionScene : IDisposable
     {
         _flight = 0;
         _isHurried = false;
+        _home.Reset();
     }
 
     /// <summary>Gets there sooner, because the player is already busy.</summary>
@@ -107,10 +107,12 @@ internal sealed class SelectionScene : IDisposable
 
     /// <summary>Lets time pass.</summary>
     /// <param name="selection">What is selected.</param>
+    /// <param name="turn">How the player turns the selected glider, from -1 to 1.</param>
     /// <param name="seconds">Time since the last update.</param>
-    public void Update(GliderSelection selection, float seconds)
+    public void Update(GliderSelection selection, float turn, float seconds)
     {
         _time += seconds;
+        _isHurried |= turn != 0;
         _flight = MathF.Min(
             1,
             _flight + seconds / FlightSeconds * (_isHurried ? HurriedFlight : 1)
@@ -119,6 +121,7 @@ internal sealed class SelectionScene : IDisposable
         var count = home.Count;
         if (home != _home)
         {
+            _home.Reset();
             _home = home;
             _turn = selection.Index;
             _flight = MathF.Min(_flight, ArrivalAtNextHome);
@@ -137,12 +140,20 @@ internal sealed class SelectionScene : IDisposable
         var transforms = home.Stage.Guests;
         for (var i = 0; i < count; i++)
         {
+            var turntable = home.Turntables[i];
+            var isSelected = i == selection.Index;
+            if (!isSelected)
+            {
+                turntable.Release();
+            }
+
+            turntable.Update(isSelected ? turn : 0, seconds);
+            var angle = FirstAngle + _time * Turntable.OwnSpeed + turntable.Offset;
             var (sin, cos) = MathF.SinCos((i - _turn) * MathF.Tau / count);
             var place = new Vector3(sin, 0, cos - 1) * Backdrop.CarouselRadius;
             var bob = Vector3.UnitY * (MathF.Sin(_time * BobSpeed + i * 1.7f) * BobHeight);
             transforms[i] =
-                Matrix4x4.CreateRotationY(FirstAngle + _time * SpinSpeed)
-                * Matrix4x4.CreateTranslation(place + bob);
+                Matrix4x4.CreateRotationY(angle) * Matrix4x4.CreateTranslation(place + bob);
             transforms[count + i] = Matrix4x4.CreateTranslation(place + Vector3.UnitY * RingHeight);
         }
     }
@@ -199,6 +210,19 @@ internal sealed class SelectionScene : IDisposable
 
     /// <summary>Where a faction's gliders are.</summary>
     /// <param name="Stage">The place.</param>
-    /// <param name="Count">How many it has.</param>
-    private sealed record Home(Stage Stage, int Count);
+    /// <param name="Turntables">One for each glider.</param>
+    private sealed record Home(Stage Stage, Turntable[] Turntables)
+    {
+        /// <summary>How many gliders it has.</summary>
+        public int Count => Turntables.Length;
+
+        /// <summary>Puts all gliders back in sync.</summary>
+        public void Reset()
+        {
+            foreach (var turntable in Turntables)
+            {
+                turntable.Reset();
+            }
+        }
+    }
 }

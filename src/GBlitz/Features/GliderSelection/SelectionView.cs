@@ -30,11 +30,12 @@ internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
 
     /// <summary>Lets time pass.</summary>
     /// <param name="selection">What is selected.</param>
+    /// <param name="turn">How the player turns the selected glider, from -1 to 1.</param>
     /// <param name="seconds">Time since the last update.</param>
-    public void Update(GliderSelection selection, float seconds)
+    public void Update(GliderSelection selection, float turn, float seconds)
     {
         _refusal = MathF.Max(0, _refusal - seconds / RefusalSeconds);
-        scene.Update(selection, seconds);
+        scene.Update(selection, turn, seconds);
     }
 
     /// <summary>Draws the current moment.</summary>

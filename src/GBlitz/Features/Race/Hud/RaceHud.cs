@@ -39,26 +39,6 @@ internal sealed class RaceHud(HudCanvas canvas, Track track)
         _map.Draw(session.Pose);
         _messages.Draw(session.Race, hasGamepad);
     }
-
-    /// <summary>Adds the name of the camera setting, for when it has just been changed.</summary>
-    /// <param name="setting">The setting.</param>
-    public void DrawCameraSetting(CameraSetting setting)
-    {
-        var text = setting switch
-        {
-            CameraSetting.Close => "CAMERA: CLOSE",
-            CameraSetting.Far => "CAMERA: FAR",
-            _ => "CAMERA: NORMAL",
-        };
-        canvas.Text(
-            text,
-            canvas.Width / 2,
-            canvas.Height - 60,
-            34,
-            RaceColors.White,
-            HudAlign.Center
-        );
-    }
 }
 
 /// <summary>What the instruments' colours are, as shown on screen (sRGB).</summary>

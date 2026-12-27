@@ -20,7 +20,6 @@ internal sealed class RaceView(
 {
     // The same at every frame rate, or the game would look slower on faster computers.
     private const float ExposureSeconds = 0.018f;
-    private const float CameraNoticeSeconds = 1.6f;
     private const float HardHit = 35; // m/s
     private const float JumpClimbRate = 5;
 
@@ -34,7 +33,6 @@ internal sealed class RaceView(
     private bool _wasDestroyed;
     private int _turboUses;
     private int _dashes;
-    private float _cameraNotice;
 
     /// <summary>The race.</summary>
     public RaceSession Session => session;
@@ -44,18 +42,17 @@ internal sealed class RaceView(
 
     /// <summary>Moves the camera closer or away.</summary>
     /// <param name="step">-1 for closer, 1 for farther away.</param>
-    public void MoveCamera(int step)
-    {
-        _camera.Move(step);
-        _cameraNotice = CameraNoticeSeconds;
-    }
+    public void MoveCamera(int step) => _camera.Move(step);
 
-    /// <summary>Changes to the next camera setting.</summary>
-    public void CycleCamera()
-    {
-        _camera.Cycle();
-        _cameraNotice = CameraNoticeSeconds;
-    }
+    /// <summary>Changes to the next camera distance.</summary>
+    public void CycleCamera() => _camera.Cycle();
+
+    /// <summary>Makes the camera look down less or more.</summary>
+    /// <param name="step">-1 for flatter, 1 for steeper.</param>
+    public void TiltCamera(int step) => _camera.Tilt(step);
+
+    /// <summary>Changes to the next camera angle.</summary>
+    public void CycleCameraTilt() => _camera.CycleTilt();
 
     /// <summary>Lets time pass.</summary>
     /// <param name="input">What the player does.</param>
@@ -66,7 +63,6 @@ internal sealed class RaceView(
         ShowEvents(session.Race.Glider);
 
         var elapsed = (float)seconds;
-        _cameraNotice -= elapsed;
         _health.Update(session.Race.Glider.Hull, elapsed);
         var previous = _camera.Camera;
         _camera.Update(session.Pose, elapsed);
@@ -86,11 +82,6 @@ internal sealed class RaceView(
     public void Draw(in Frame frame, bool hasGamepad)
     {
         _hud.Draw(session, _health, frame.Width, frame.Height, hasGamepad);
-        if (_cameraNotice > 0)
-        {
-            _hud.DrawCameraSetting(_camera.Setting);
-        }
-
         scene.Draw(frame, session, _view, canvas.Quads);
     }
 

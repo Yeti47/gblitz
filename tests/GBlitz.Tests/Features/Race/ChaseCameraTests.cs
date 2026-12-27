@@ -73,12 +73,12 @@ public sealed class ChaseCameraTests
     }
 
     [Fact]
-    public void Settings_ChangeTheDistance_AndStopAtBothEnds()
+    public void Move_ChangesTheDistance_AndStopsAtBothEnds()
     {
         var camera = new ChaseCamera();
         camera.Move(-1);
         camera.Move(-1);
-        Assert.Equal(CameraSetting.Close, camera.Setting);
+        Assert.Equal(CameraDistance.Close, camera.Distance);
         var close = Behind(camera);
 
         camera.Move(1);
@@ -86,17 +86,72 @@ public sealed class ChaseCameraTests
 
         camera.Move(1);
         camera.Move(1);
-        Assert.Equal(CameraSetting.Far, camera.Setting);
+        Assert.Equal(CameraDistance.Far, camera.Distance);
         var far = Behind(camera);
 
         Assert.True(close + 1.5f < normal && normal + 2.5f < far, $"{close}, {normal}, {far}");
         camera.Cycle();
-        Assert.Equal(CameraSetting.Close, camera.Setting);
+        Assert.Equal(CameraDistance.Close, camera.Distance);
 
         static float Behind(ChaseCamera camera)
         {
             Follow(camera, framesPerSecond: 60, seconds: 2);
             return 200 - camera.Camera.Position.Z; // where Pose is after 2 seconds
+        }
+    }
+
+    [Theory]
+    [InlineData(-1)] // close
+    [InlineData(0)]
+    [InlineData(1)] // far
+    public void Tilt_LooksDownMoreWithEveryStep_AndStopsAtBothEnds(int distance)
+    {
+        var camera = new ChaseCamera();
+        camera.Move(distance);
+        camera.Tilt(-1);
+        Assert.Equal(CameraAngle.Flat, camera.Angle);
+        var slope = Slope(camera);
+        while (camera.Angle != CameraAngle.Steepest)
+        {
+            camera.Tilt(1);
+            var steeper = Slope(camera);
+            Assert.True(steeper > slope + 0.08f, $"{camera.Angle}: {steeper} after {slope}");
+            slope = steeper;
+        }
+
+        camera.Tilt(1);
+        Assert.Equal(CameraAngle.Steepest, camera.Angle);
+        camera.CycleTilt();
+        Assert.Equal(CameraAngle.Flat, camera.Angle);
+    }
+
+    [Fact]
+    public void SteepestAngle_FromFarAway_StaysBelowTheArches()
+    {
+        const float archHeight = 10;
+        var camera = new ChaseCamera();
+        camera.Move(1);
+        camera.Tilt(4);
+
+        Follow(camera, framesPerSecond: 60, seconds: 2);
+
+        Assert.InRange(camera.Camera.Position.Y, 6, archHeight - 0.5f);
+    }
+
+    [Fact]
+    public void Tilt_KeepsTheGliderWhereItIsInThePicture()
+    {
+        var flat = new ChaseCamera();
+        var steep = new ChaseCamera();
+        steep.Tilt(2);
+
+        Assert.Equal(GliderBelowMiddle(flat), GliderBelowMiddle(steep), tolerance: 0.01f);
+
+        static float GliderBelowMiddle(ChaseCamera camera)
+        {
+            var slope = Slope(camera);
+            var toGlider = Pose(2).Position - camera.Camera.Position;
+            return MathF.Atan2(-toGlider.Y, toGlider.Z) - slope;
         }
     }
 
@@ -133,6 +188,14 @@ public sealed class ChaseCameraTests
 
         Assert.True(shaken > 0.2f, $"{shaken}");
         Assert.True(settled < 0.05f, $"{settled}");
+    }
+
+    /// <summary>How far down the camera looks after two seconds, in radians.</summary>
+    private static float Slope(ChaseCamera camera)
+    {
+        Follow(camera, framesPerSecond: 60, seconds: 2);
+        var view = camera.Camera.Target - camera.Camera.Position;
+        return MathF.Atan2(-view.Y, view.Z);
     }
 
     private static float Wobble(ChaseCamera camera, float from)

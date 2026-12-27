@@ -9,7 +9,9 @@ namespace GBlitz.CrossCutting.Platform;
 /// <param name="Pitch">-1 pushes the nose down, 1 pulls it up.</param>
 /// <param name="Turbo">The turbo button is held.</param>
 /// <param name="CameraStep">-1 to move the camera closer, 1 to move it away, 0 to leave it.</param>
-/// <param name="CycleCamera">The key for the next camera setting was pressed.</param>
+/// <param name="CycleCamera">The key for the next camera distance was pressed.</param>
+/// <param name="CameraTilt">-1 for a flatter view, 1 for a steeper one, 0 to leave it.</param>
+/// <param name="CycleCameraTilt">The key for the next camera angle was pressed.</param>
 /// <param name="Restart">Restart was pressed.</param>
 /// <param name="ToggleMusic">The music key was pressed.</param>
 /// <param name="Leave">Escape or Start was pressed, to leave the race.</param>
@@ -24,6 +26,8 @@ public readonly record struct PilotInput(
     bool Turbo,
     int CameraStep,
     bool CycleCamera,
+    int CameraTilt,
+    bool CycleCameraTilt,
     bool Restart,
     bool ToggleMusic,
     bool Leave,

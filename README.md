@@ -34,7 +34,8 @@ commit for secrets.
 | **Nose up, in the air:** slower, turns tighter | S or arrow down | Stick back, or B |
 | **Turbo, from lap 2:** a short boost for some health | F | X or Y |
 | **Side thrust:** a quick dash to one side | Tap Q or E twice | Tap a trigger twice |
-| Camera closer, farther away | C (next setting) | D-pad up, down |
+| Camera closer, farther away | C (next distance) | D-pad up, down |
+| Camera flatter, steeper (five angles) | V (next angle) | D-pad left, right |
 | Start over | R | Back |
 | Music on/off | M | |
 | Leave the race, choose another glider | Escape | Start |
@@ -45,6 +46,7 @@ While choosing and tuning a glider:
 |---|---|---|
 | Choose a glider, change a stat | A / D or arrow keys | Left stick or D-pad |
 | Choose a faction, choose a stat | W / S or arrow keys | Left stick or D-pad |
+| Turn the selected glider to look at it | Q, E | Right stick |
 | Next, start the race | Enter or Space | A |
 | Undo the glider's tuning | R | Y |
 | Back | Escape or Backspace | B |
