@@ -16,8 +16,9 @@ public enum HudAlign
 }
 
 /// <summary>
-/// Collects what to draw in front of the scene. The canvas is always 1080 units high, whatever the resolution;
-/// its width depends on the window's shape. Never allocates after creation.
+/// Collects what to draw in front of the scene. Whatever the resolution, the canvas is at least 1920 units wide and 1080
+/// high, and exactly that in one direction: a wide window makes it wider, and a narrow one higher. Never allocates after
+/// creation.
 /// </summary>
 /// <param name="font">The characters.</param>
 public sealed class HudCanvas(HudFont font)
@@ -25,8 +26,11 @@ public sealed class HudCanvas(HudFont font)
     /// <summary>The most characters and bars in one frame.</summary>
     public const int MaxQuads = 1024;
 
-    /// <summary>Height of the canvas.</summary>
-    public const float Height = 1080;
+    /// <summary>The least height of the canvas.</summary>
+    public const float MinHeight = 1080;
+
+    /// <summary>The least width of the canvas. It has the shape of the picture that a camera fills.</summary>
+    public const float MinWidth = MinHeight * Camera.FullAspectRatio;
 
     private readonly HudQuad[] _quads = new HudQuad[MaxQuads];
     private int _count;
@@ -34,6 +38,9 @@ public sealed class HudCanvas(HudFont font)
 
     /// <summary>Width of the canvas.</summary>
     public float Width { get; private set; }
+
+    /// <summary>Height of the canvas.</summary>
+    public float Height { get; private set; }
 
     /// <summary>Everything added since <see cref="Clear"/>.</summary>
     public ReadOnlySpan<HudQuad> Quads => _quads.AsSpan(0, _count);
@@ -44,8 +51,9 @@ public sealed class HudCanvas(HudFont font)
     public void Clear(uint pixelWidth, uint pixelHeight)
     {
         _count = 0;
-        _scale = pixelHeight / Height;
+        _scale = MathF.Min(pixelWidth / MinWidth, pixelHeight / MinHeight);
         Width = pixelWidth / _scale;
+        Height = pixelHeight / _scale;
     }
 
     /// <summary>Adds a line of text.</summary>

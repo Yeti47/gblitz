@@ -14,11 +14,10 @@ internal sealed class SelectionHud(HudCanvas canvas)
 
     private const float Margin = 56;
     private const float Padding = 44;
-    private const float PanelTop = 56;
-    private const float PanelBottom = 968;
-    private const float HexagonY = 262;
+    private const float PanelHeight = 912;
+    private const float HexagonY = 206; // from the top of the panel, like the list
     private const float HexagonRadius = 128;
-    private const float ListTop = 508;
+    private const float ListTop = 452;
     private const float RowHeight = 66;
     private const float BarHeight = 12;
     private const int StatCount = 6;
@@ -52,6 +51,11 @@ internal sealed class SelectionHud(HudCanvas canvas)
         "HOW QUICKLY YOU GAIN SPEED",
         "CONTROL ON THE GROUND",
     ];
+
+    // the panel and the arrows are next to the glider, which is always halfway up
+    private float PanelTop => (canvas.Height - HudCanvas.MinHeight) / 2 + Margin;
+
+    private float PanelBottom => PanelTop + PanelHeight;
 
     // written out once, because a frame must not allocate
     private readonly Dictionary<string, string> _upper = [];
@@ -93,14 +97,14 @@ internal sealed class SelectionHud(HudCanvas canvas)
         }
 
         DrawFaction(design.Faction);
-        canvas.Text(Upper(design.Character), Margin, 832, 36, accent);
-        canvas.Text(Upper(design.Name), Margin - 4, 918, 96, White);
-        canvas.Text(Upper(design.Description), Margin, 964, 24, Muted);
+        canvas.Text(Upper(design.Character), Margin, canvas.Height - 248, 36, accent);
+        canvas.Text(Upper(design.Name), Margin - 4, canvas.Height - 162, 96, White);
+        canvas.Text(Upper(design.Description), Margin, canvas.Height - 116, 24, Muted);
         if (!selection.IsTuning)
         {
             var end = canvas.Width - PanelWidth - Margin;
-            canvas.Text("<", Margin, 560, 84, accent);
-            canvas.Text(">", end, 560, 84, accent, HudAlign.Right);
+            canvas.Text("<", Margin, canvas.Height / 2 + 20, 84, accent);
+            canvas.Text(">", end, canvas.Height / 2 + 20, 84, accent, HudAlign.Right);
         }
     }
 
@@ -149,7 +153,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
 
         var stats = selection.Current.Stats;
         var original = selection.Current.Design.Stats;
-        DrawHexagon(new Vector2((left + right) / 2, HexagonY), stats, original, accent);
+        DrawHexagon(new Vector2((left + right) / 2, PanelTop + HexagonY), stats, original, accent);
         for (var i = 0; i < StatCount; i++)
         {
             DrawStat(selection, (GliderStat)i, left + Padding, right - Padding, accent, refusal);
@@ -245,7 +249,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
         var value = selection.Current.Stats[stat];
         var original = selection.Current.Design.Stats[stat];
         var isSelected = selection.IsTuning && selection.Stat == stat;
-        var baseline = ListTop + (int)stat * RowHeight;
+        var baseline = PanelTop + ListTop + (int)stat * RowHeight;
         if (isSelected)
         {
             canvas.Quad(
@@ -304,7 +308,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
             (true, true) =>
                 "UP, DOWN: STAT     LEFT, RIGHT: CHANGE     Y: RESET     B: BACK     A: RACE",
         };
-        canvas.Text(text, Margin, 1034, 28, White);
+        canvas.Text(text, Margin, canvas.Height - 46, 28, White);
     }
 
     private string Upper(string text)

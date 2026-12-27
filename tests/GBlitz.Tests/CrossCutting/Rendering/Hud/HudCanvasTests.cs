@@ -25,6 +25,26 @@ public sealed class HudCanvasTests
         Assert.Equal((small.Top * 2, small.Bottom * 2), (large.Top, large.Bottom));
     }
 
+    [Theory]
+    [InlineData(1920, 1080, 1920, 1080)]
+    [InlineData(2560, 1080, 2560, 1080)]
+    [InlineData(960, 1080, 1920, 2160)]
+    [InlineData(1280, 800, 1920, 1200)]
+    public void Canvas_HasRoomForA16To9Picture_InEveryWindow(
+        uint pixelWidth,
+        uint pixelHeight,
+        float width,
+        float height
+    )
+    {
+        var canvas = new HudCanvas(Font);
+
+        canvas.Clear(pixelWidth, pixelHeight);
+
+        Assert.Equal(width, canvas.Width, tolerance: 0.01f);
+        Assert.Equal(height, canvas.Height, tolerance: 0.01f);
+    }
+
     [Fact]
     public void Align_MovesTheTextByItsWidth()
     {

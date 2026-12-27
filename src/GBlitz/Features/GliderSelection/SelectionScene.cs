@@ -19,7 +19,8 @@ internal sealed class SelectionScene : IDisposable
     private const float BobHeight = 0.05f;
     private const float BobSpeed = 1.6f;
 
-    // the longest glider is 7.4 m long, and its nose is 4.6 m from the centre; closer while tuning, as the attention is on this one glider
+    // the longest glider is 7.4 m long, and its nose is 4.6 m from the centre; closer while tuning, as the attention is on
+    // this one glider
     private const float ChoosingWidth = 10;
     private const float TuningWidth = 8.8f;
     private const float CameraHeight = 0.125f; // of the distance; low enough to see the sky
@@ -109,10 +110,12 @@ internal sealed class SelectionScene : IDisposable
     /// <summary>Draws the gliders.</summary>
     /// <param name="frame">The frame to draw into.</param>
     /// <param name="hud">What to show in front.</param>
-    /// <param name="panelWidth">How much of the right side is covered, relative to the frame's height.</param>
+    /// <param name="panelWidth">How much of the right side is covered, relative to the height of a 16:9 picture.</param>
     public void Draw(in Frame frame, ReadOnlySpan<HudQuad> hud, float panelWidth)
     {
-        var camera = CameraFor((float)frame.Width / frame.Height, panelWidth);
+        // the camera shows a narrower picture as if it were 16:9, with more above and below
+        var aspectRatio = MathF.Max(Camera.FullAspectRatio, (float)frame.Width / frame.Height);
+        var camera = CameraFor(aspectRatio, panelWidth);
         _stage.Draw(_renderer, frame, camera, hud);
     }
 

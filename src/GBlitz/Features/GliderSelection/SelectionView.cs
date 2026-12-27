@@ -39,6 +39,6 @@ internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
     public void Draw(in Frame frame, GliderSelection selection, bool hasGamepad)
     {
         _hud.Draw(selection, _refusal, frame.Width, frame.Height, hasGamepad);
-        scene.Draw(frame, canvas.Quads, SelectionHud.PanelWidth / HudCanvas.Height);
+        scene.Draw(frame, canvas.Quads, SelectionHud.PanelWidth / HudCanvas.MinHeight);
     }
 }

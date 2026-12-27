@@ -360,3 +360,5 @@ G-Blitz is a desktop game built directly on SDL3, without a game engine. In user
 
 - Metres, seconds, and radians. Right-handed, +Y up, and +Z forward, matching glTF.
 - Use `System.Numerics` for vectors and matrices.
+- Lay out the HUD for 1920 × 1080 units, and place things relative to the edges or the middle of the canvas: a wide window
+  makes it wider, and a narrow one higher.

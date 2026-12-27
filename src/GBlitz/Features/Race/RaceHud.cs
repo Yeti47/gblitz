@@ -59,7 +59,7 @@ internal sealed class RaceHud(HudCanvas canvas)
             CameraSetting.Far => "CAMERA: FAR",
             _ => "CAMERA: NORMAL",
         };
-        canvas.Text(text, canvas.Width / 2, 1020, 34, White, HudAlign.Center);
+        canvas.Text(text, canvas.Width / 2, canvas.Height - 60, 34, White, HudAlign.Center);
     }
 
     private void DrawTimes(TimeTrial race)
@@ -92,12 +92,12 @@ internal sealed class RaceHud(HudCanvas canvas)
         canvas.Text(
             text[..length],
             canvas.Width - Margin - 92,
-            1020,
+            canvas.Height - 60,
             124,
             isTurbo ? Violet : White,
             HudAlign.Right
         );
-        canvas.Text("KM/H", canvas.Width - Margin, 1020, 30, Muted, HudAlign.Right);
+        canvas.Text("KM/H", canvas.Width - Margin, canvas.Height - 60, 30, Muted, HudAlign.Right);
     }
 
     private void DrawTurbo(TimeTrial race)
@@ -113,13 +113,13 @@ internal sealed class RaceHud(HudCanvas canvas)
             : turbo.IsActive ? ("TURBO!", White)
             : turbo.IsAffordable(race.Glider.Hull) ? ("TURBO READY", Violet)
             : ("TURBO: LOW HEALTH", Red);
-        canvas.Text(text, Margin + 10, 852, 30, color);
+        canvas.Text(text, Margin + 10, canvas.Height - 228, 30, color);
     }
 
     private void DrawHealth(Hull hull, HealthGauge health)
     {
         const float x = Margin;
-        const float top = 906;
+        var top = canvas.Height - 174;
         const float height = 26;
         var color =
             hull.IsRecharging ? Green
@@ -141,7 +141,7 @@ internal sealed class RaceHud(HudCanvas canvas)
     private void DrawPads(TimeTrial race)
     {
         const float width = GaugeWidth;
-        const float top = 984;
+        var top = canvas.Height - 96;
         var glider = race.Glider;
         const float x = Margin;
         var isBoosting = glider.IsHovering || (glider.IsAirborne && MathF.Abs(glider.Slide) > 0.2f);
@@ -164,23 +164,24 @@ internal sealed class RaceHud(HudCanvas canvas)
     {
         Span<char> text = stackalloc char[32];
         var center = canvas.Width / 2;
+        var middle = canvas.Height / 2;
         switch (race.Phase)
         {
             case RacePhase.Countdown:
                 text.TryWrite($"{race.Countdown}", out var length);
-                canvas.Text(text[..length], center, 460, 260, White, HudAlign.Center);
+                canvas.Text(text[..length], center, middle - 80, 260, White, HudAlign.Center);
                 break;
             case RacePhase.Racing when race.Time.TotalSeconds < GoSeconds:
-                canvas.Text("GO!", center, 460, 260, Ice, HudAlign.Center);
+                canvas.Text("GO!", center, middle - 80, 260, Ice, HudAlign.Center);
                 break;
             case RacePhase.Finished:
-                canvas.Text("FINISH", center, 400, 170, White, HudAlign.Center);
-                canvas.Text(Format(race.Time, text), center, 500, 90, Ice, HudAlign.Center);
-                DrawRestartHint(570, hasGamepad);
+                canvas.Text("FINISH", center, middle - 140, 170, White, HudAlign.Center);
+                canvas.Text(Format(race.Time, text), center, middle - 40, 90, Ice, HudAlign.Center);
+                DrawRestartHint(middle + 30, hasGamepad);
                 break;
             case RacePhase.Destroyed:
-                canvas.Text("DESTROYED", center, 400, 170, Red, HudAlign.Center);
-                DrawRestartHint(480, hasGamepad);
+                canvas.Text("DESTROYED", center, middle - 140, 170, Red, HudAlign.Center);
+                DrawRestartHint(middle - 60, hasGamepad);
                 break;
             case RacePhase.Racing
                 when race.LapTimes.Count == 1 && race.LapTime.TotalSeconds < UnlockSeconds:
