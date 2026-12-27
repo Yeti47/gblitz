@@ -124,6 +124,8 @@ def bez(a, c, b, n):
 def full(half):          # right half (top->bottom) + mirrored left half, closed ring starting at top centre
     return half + [(-x, f, z) for x, f, z in half[-2:0:-1]]
 
+GLASS = (.012, .05, .075, 1)                        # tint of the canopy, unless a glider has its own
+
 class Fuselage:
     """A hull with an open cockpit. w: widest half width and zc: its height; wr/zr: canopy rim; H: height of the canopy above it;
     zb/wb: height and half width of the belly. All are curves over f; can_f and can_r are where the glass begins and ends.

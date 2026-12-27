@@ -27,14 +27,9 @@ mix(spo, WHITE); mix(spo*S(1.18-px, 1.18+px, ax), DEEP); mix(spo*line(ax-1.14, .
 bl = is_('belly'); mix(bl, NAVY, .42); mix(bl*line(ax-.055, .012), DEEP)
 
 # --- decals (projected from outside each side)
-def number01():
-    im = Image.new('L', (900, 520)); d = ImageDraw.Draw(im); sl = lambda pts: [(X+(520-Y)*.28, Y) for X, Y in pts]
-    d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
-    d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
-    d.polygon(sl([(500, 20), (690, 20), (690, 500), (580, 500), (580, 125), (500, 125)]), 255); return np.asarray(im, np.float32)/255
 read = np.where(x > 0, -f, f)                                         # text runs aft on +x, forward on -x
 outer = nac*(np.sign(x)*nx > .35)
-num, name = number01(), text('G-BLITZ')
+num, name = number(1), text('G-BLITZ')
 sgn = lambda c: np.where(x > 0, -c, c)
 mix(outer*stamp(num, read, z, sgn(-.42), .56, .27), WHITE); mix(outer*stamp(name, read, z, sgn(.87), .47, .072, 1.15), DEEP)
 fo = tf*(np.sign(x)*nx > .2); mix(fo*stamp(num, read, z, sgn(-2.08), .925, .17), WHITE)

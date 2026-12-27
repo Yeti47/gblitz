@@ -39,13 +39,7 @@ mix(tail*S(.35, .95, u), PETROL); mix(tail*S(.72, 1., u), TEAL); mix(tail*line(u
 bl = is_('belly'); mix(bl, INK, .45, .2); mix(bl*line(ax-.055, .012), PETROL)
 
 # --- decals
-def number02():
-    im = Image.new('L', (900, 520)); d = ImageDraw.Draw(im); sl = lambda pts: [(X+(520-Y)*.28, Y) for X, Y in pts]
-    d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
-    d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
-    d.polygon(sl([(470, 20), (770, 20), (810, 60), (810, 270), (770, 310), (580, 310), (580, 400), (810, 400), (810, 500), (470, 500), (470, 250), (510, 210), (700, 210), (700, 120), (470, 120)]), 255)
-    return np.asarray(im, np.float32)/255
-num, name = number02(), text('G-BLITZ')
+num, name = number(2), text('G-BLITZ')
 read = np.where(x > 0, -f, f); sgn = lambda c: np.where(x > 0, -c, c); outer = nac*(np.sign(x)*nx > .35)
 mix(outer*stamp(num, read, z, sgn(-.62), .475, .17), SILVER, .3, .3)
 mix(tail*(np.sign(x)*nx > .05)*stamp(num, read, z, sgn(-2.12), .93, .15)*(u < .68), SILVER, .3, .3)

@@ -21,8 +21,8 @@ def box(a, b, ca, cb, ha, hb, r=.015):
 
 # --- tileable-ish 3D value noise
 rs = np.random.RandomState(7); LAT = rs.rand(32, 32, 32).astype(np.float32)
-def noise(s, o=0):
-    q = np.stack([x*s+o, f*s+o*1.7, z*s+o*.3], 1); i = np.floor(q).astype(np.int32); t = q-i; t = t*t*(3-2*t); r = 0
+def noise(s, o=0, at=None):
+    a, b, c = at or (x, f, z); q = np.stack([a*s+o, b*s+o*1.7, c*s+o*.3], 1); i = np.floor(q).astype(np.int32); t = q-i; t = t*t*(3-2*t); r = 0
     for a in (0, 1):
         for b in (0, 1):
             for c in (0, 1):
@@ -48,6 +48,18 @@ def font(sz):
     return ImageFont.load_default(sz)
 def text(t, sz=220):
     F = font(sz); b = F.getbbox(t); im = Image.new('L', (b[2]-b[0]+20, b[3]-b[1]+20)); ImageDraw.Draw(im).text((10-b[0], 10-b[1]), t, 255, F); return np.asarray(im, np.float32)/255
+# second digit of a start number, as polygons in a 900 x 520 image
+DIGITS = {
+    1: [(500, 20), (690, 20), (690, 500), (580, 500), (580, 125), (500, 125)],
+    2: [(470, 20), (770, 20), (810, 60), (810, 270), (770, 310), (580, 310), (580, 400), (810, 400), (810, 500), (470, 500), (470, 250), (510, 210), (700, 210), (700, 120), (470, 120)],
+    3: [(470, 20), (770, 20), (810, 60), (810, 225), (775, 260), (810, 295), (810, 460), (770, 500), (470, 500), (470, 400), (700, 400), (700, 310), (530, 310), (530, 210), (700, 210), (700, 120), (470, 120)],
+}
+def number(n):
+    """A start number like 01, slanted."""
+    im = Image.new('L', (900, 520)); d = ImageDraw.Draw(im); sl = lambda pts: [(X+(520-Y)*.28, Y) for X, Y in pts]
+    d.polygon(sl([(70, 20), (370, 20), (410, 60), (410, 460), (370, 500), (70, 500), (30, 460), (30, 60)]), 255)
+    d.polygon(sl([(140, 120), (300, 120), (300, 400), (140, 400)]), 0); d.polygon(sl([(30, 235), (140, 235), (140, 260), (30, 260)]), 0)
+    d.polygon(sl(DIGITS[n]), 255); return np.asarray(im, np.float32)/255
 def stamp(img, a, b, ca, cb, height, stretch=1.):
     """a: reading direction, b: up (metres)."""
     H, L = img.shape; wd = height*L/H*stretch; X = ((a-ca)/wd+.5)*(L-1); Y = (.5-(b-cb)/height)*(H-1); ok = (X > 0) & (X < L-1) & (Y > 0) & (Y < H-1)

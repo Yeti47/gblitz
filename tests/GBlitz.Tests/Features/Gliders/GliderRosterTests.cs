@@ -40,6 +40,6 @@ public sealed class GliderRosterTests
     {
         var error = Assert.Throws<ArgumentException>(() => GliderRoster.Find(name));
 
-        Assert.Contains("Arctic Eagle, Night Raven", error.Message);
+        Assert.Contains("Arctic Eagle, Night Raven, Raging Phoenix", error.Message);
     }
 }

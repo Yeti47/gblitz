@@ -39,7 +39,7 @@ L(tex('emissive', 0, -500).outputs[0], b.inputs['Emission Color']); b.inputs['Em
 grp = D.node_groups.new('glTF Material Output', 'ShaderNodeTree'); grp.interface.new_socket('Occlusion', in_out='INPUT', socket_type='NodeSocketFloat')
 gn = nt.nodes.new('ShaderNodeGroup'); gn.node_tree = grp; gn.location = (0, -400); L(sp.outputs[0], gn.inputs[0])
 gm = D.materials.new(f'M_{NAME}_Glass'); gm.use_nodes = True; q = gm.node_tree.nodes['Principled BSDF']; gm.surface_render_method = 'BLENDED'
-for k, v_ in {'Base Color': (.012, .05, .075, 1), 'Alpha': .24, 'Roughness': .04, 'Metallic': 0.}.items(): q.inputs[k].default_value = v_
+for k, v_ in {'Base Color': g.GLASS, 'Alpha': .24, 'Roughness': .04, 'Metallic': 0.}.items(): q.inputs[k].default_value = v_
 for o, mm in ((body, m), (glass, gm)): o.data.materials.clear(); o.data.materials.append(mm); o.data.polygons.foreach_set('material_index', [0]*len(o.data.polygons))
 # --- sockets (glTF nodes): VFX / camera / hover-ray attachment points. Local -Y (glTF +Z) = thrust direction for jets, down for pads
 for n, (sx, sf, sz, *size) in g.SOCKETS.items():

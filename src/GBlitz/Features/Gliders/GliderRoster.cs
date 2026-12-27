@@ -31,8 +31,25 @@ public static class GliderRoster
             JetColor: new Vector3(0.3f, 4.2f, 3.2f)
         );
 
+    /// <summary>The sprinter: slow to get going and heavy to steer, but nothing is faster on a straight.</summary>
+    public static GliderDesign RagingPhoenix { get; } =
+        new(
+            "Raging Phoenix",
+            "gliders/glider_03.glb",
+            new GliderStats(
+                Durability: 5.5f,
+                MaxSpeed: 8,
+                Turbo: 6.5f,
+                Aerodynamics: 3,
+                Acceleration: 2.5f,
+                Grip: 4.5f
+            ),
+            JetColor: new Vector3(5.5f, 1.7f, 0.25f)
+        );
+
     /// <summary>Every glider, in the order in which they are offered.</summary>
-    public static IReadOnlyList<GliderDesign> All { get; } = [ArcticEagle, NightRaven];
+    public static IReadOnlyList<GliderDesign> All { get; } =
+    [ArcticEagle, NightRaven, RagingPhoenix];
 
     /// <summary>Finds a glider by its name or a part of it, like "raven".</summary>
     /// <param name="name">The name, in upper or lower case.</param>
