@@ -61,8 +61,8 @@ While choosing and tuning a glider:
 | **Phantom Crane** | Swordmaster | Grip, durability, acceleration | Top speed, control in the air, turbo |
 | **Valkyrie Swan** | Guardian | Durability, control in the air | Turbo, top speed, acceleration, grip |
 
-Every glider belongs to a faction, which has its own theme, crest, story, and home. The selection shows a glider at the
-home of its faction. So far there is one:
+Every glider belongs to a faction, which has its own theme, crest, story, and home. The selection opens with a flight over
+the faction's crest, and shows its gliders at home; pressing anything speeds the flight up. So far there is one:
 
 - **Talon Federation:** *The sky belongs to those who dive.* High above the clouds, every element chose a bird. Now all of
   them share one nest, and they settle their quarrels on the track.
@@ -138,9 +138,15 @@ flowchart LR
   Tone --> Offscreen[Offscreen image]
 ```
 
+Everything that isn't a glider is generated in code: the track, its structures, and the selection's platform. Their
+surfaces come from [`assets/materials`](assets/materials/README.md), and the sky behind the track from
+[`assets/skies`](assets/skies/README.md). The crest in the platform's floor, the talons, and the mountains are made by
+the scripts in [`assets/factions`](assets/factions/README.md).
+
 The gliders' 4K images are stored as PNG files. While loading, a compute shader compresses them into the formats that the
 GPU reads directly: BC7 for colours and materials, and BC5 for normals. That takes a quarter of the memory. With all six
-gliders in the selection, the game uses about 1.3 GB of graphics memory instead of 3.6 GB.
+gliders in the selection, the game uses about 1.4 GB of graphics memory. Without compression, it was 3.6 GB even before
+the surroundings had textures.
 
 ```mermaid
 flowchart LR

@@ -23,9 +23,6 @@ public readonly record struct MenuInput(
 /// <summary>Reads the controls for menus.</summary>
 public interface IMenuInputReader
 {
-    /// <summary>A gamepad is connected.</summary>
-    bool HasGamepad { get; }
-
     /// <summary>Handles all pending window events. Call once per frame.</summary>
     /// <returns>What was pressed since the last call.</returns>
     MenuInput Read();

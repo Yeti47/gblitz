@@ -43,6 +43,32 @@ public readonly record struct Vertex(Vector3 Position, Vector3 Normal, Vector4 T
 /// <summary>A glTF metallic-roughness material. Images are encoded files (PNG); empty when not used.</summary>
 public sealed record MaterialData
 {
+    /// <summary>Loads a material made by <c>assets/materials/build.py</c>. It repeats without seams.</summary>
+    /// <param name="name">Name of its folder.</param>
+    /// <returns>The material.</returns>
+    public static MaterialData Load(string name)
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "Assets", "materials", name);
+        return new MaterialData
+        {
+            BaseColorImage = File.ReadAllBytes(Path.Combine(folder, "color.png")),
+            NormalImage = File.ReadAllBytes(Path.Combine(folder, "normal.png")),
+            OrmImage = File.ReadAllBytes(Path.Combine(folder, "orm.png")),
+        };
+    }
+
+    /// <summary>Loads a sky from <c>assets/skies</c>.</summary>
+    /// <param name="name">Name of its file.</param>
+    /// <returns>A material for the inside of a mesh that surrounds the camera.</returns>
+    public static MaterialData LoadSky(string name) =>
+        new()
+        {
+            Surface = SurfaceKind.Sky,
+            BaseColorImage = File.ReadAllBytes(
+                Path.Combine(AppContext.BaseDirectory, "Assets", "skies", $"{name}.png")
+            ),
+        };
+
     /// <summary>Tint and opacity, multiplied with the base colour image.</summary>
     public Vector4 BaseColor { get; init; } = Vector4.One;
 
@@ -93,8 +119,21 @@ public enum SurfaceKind
     Glow,
 
     /// <summary>
-    /// The base colour image, shining by itself. It is laid onto another surface, which stays visible where the image is
-    /// transparent.
+    /// A vast, level surface. Its images are combined so that their repetition doesn't show. Texture coordinates are
+    /// metres.
     /// </summary>
-    Picture,
+    Terrain,
+
+    /// <summary>
+    /// Mountains, with snow where it would stay. The base colour image is the rock, and repeats. The normal map and the ORM
+    /// image cover the whole landscape once, seen from above with -Z at the top; there, green is where snow gathers. The
+    /// tangent's X is how deep a place is in the mist, from 0 to 1.
+    /// </summary>
+    Mountain,
+
+    /// <summary>
+    /// The base colour image as a panorama of the sky, infinitely far away: all around from left to right, with the sun in
+    /// the middle, and from straight up to the horizon. The mesh only has to surround the camera.
+    /// </summary>
+    Sky,
 }

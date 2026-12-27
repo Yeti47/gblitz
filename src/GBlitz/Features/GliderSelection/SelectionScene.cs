@@ -23,8 +23,19 @@ internal sealed class SelectionScene : IDisposable
     // this one glider
     private const float ChoosingWidth = 10;
     private const float TuningWidth = 8.8f;
-    private const float CameraHeight = 0.125f; // of the distance; low enough to see the sky
-    private const float TargetHeight = 0.05f;
+    private const float CameraHeight = 0.19f; // of the distance; sees into the pit, but also the sky
+    private const float TargetHeight = 0.45f;
+
+    // the flight at the beginning: from above the crest, over the gliders, to the place in front of them
+    private const float FlightSeconds = 4.2f;
+    private const float HurriedFlight = 4; // times as fast, once the player does something
+    private static readonly Vector3 FlightStart = new(0, 15.5f, 3.2f - Backdrop.CarouselRadius);
+    private static readonly Vector3 FlightTurn = new(-7, 13, 9);
+    private static readonly Vector3 FlightTarget = new(
+        0,
+        Backdrop.FloorHeight,
+        -Backdrop.CarouselRadius
+    );
 
     private const float RingHeight = Backdrop.FloorHeight + 0.03f;
     private const float RingInner = 3.7f;
@@ -41,6 +52,8 @@ internal sealed class SelectionScene : IDisposable
     private float _turn;
     private float _zoom;
     private float _time;
+    private float _flight = 1;
+    private bool _isHurried;
 
     /// <summary>Loads all gliders.</summary>
     /// <param name="gliders">Their models.</param>
@@ -76,12 +89,29 @@ internal sealed class SelectionScene : IDisposable
         _stage = _stages[GliderRoster.All[0].Faction];
     }
 
+    /// <summary>How far the camera has come on its way to the gliders, from 0 to 1.</summary>
+    public float Arrival => _flight;
+
+    /// <summary>Starts with a view of the faction's crest from above, and flies to the gliders from there.</summary>
+    public void Enter()
+    {
+        _flight = 0;
+        _isHurried = false;
+    }
+
+    /// <summary>Gets there sooner, because the player is already busy.</summary>
+    public void Hurry() => _isHurried = true;
+
     /// <summary>Lets time pass.</summary>
     /// <param name="selection">What is selected.</param>
     /// <param name="seconds">Time since the last update.</param>
     public void Update(GliderSelection selection, float seconds)
     {
         _time += seconds;
+        _flight = MathF.Min(
+            1,
+            _flight + seconds / FlightSeconds * (_isHurried ? HurriedFlight : 1)
+        );
         // the short way around, also from the last glider to the first
         var way = MathF.IEEERemainder(selection.Index - _turn, _count);
         _turn += way * (1 - MathF.Exp(-CarouselResponse * seconds));
@@ -140,10 +170,20 @@ internal sealed class SelectionScene : IDisposable
         var height = width / (aspectRatio - panelWidth);
         var distance = height / 2 / MathF.Tan(FieldOfView / 2);
         var aside = Vector3.UnitX * (height * panelWidth / 2);
+        var place = aside + new Vector3(0, distance * CameraHeight, distance);
+        var target = aside + Vector3.UnitY * TargetHeight;
+        // rests above the crest for a moment, and slows down at the end
+        var way = Ease(Math.Clamp((_flight - 0.12f) / 0.88f, 0, 1));
         return new Camera(
-            aside + new Vector3(0, distance * CameraHeight, distance),
-            aside + Vector3.UnitY * TargetHeight,
+            Vector3.Lerp(
+                Vector3.Lerp(FlightStart, FlightTurn, way),
+                Vector3.Lerp(FlightTurn, place, way),
+                way
+            ),
+            Vector3.Lerp(FlightTarget, target, way),
             FieldOfView
         );
+
+        static float Ease(float t) => t * t * t * (t * (t * 6 - 15) + 10);
     }
 }

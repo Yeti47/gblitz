@@ -45,8 +45,18 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
-      Include="../../assets/factions/*/crest.png"
-      Link="Assets/factions/%(RecursiveDir)crest.png"
+      Include="../../assets/materials/*/*.png"
+      Link="Assets/materials/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../assets/skies/*.png"
+      LinkBase="Assets/skies"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
+      Include="../../assets/factions/*/*.glb"
+      Link="Assets/factions/%(RecursiveDir)%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"
     />
   </ItemGroup>

@@ -1,0 +1,23 @@
+# Skies
+
+| File | Origin |
+|---|---|
+| `frostline.png` | Generated with Tencent's HY World 2.1 Panorama (`tencent/hy-world-2.1-panorama`) through OpenRouter, for the project's author |
+
+A sky is the upper half of a 360° panorama (equirectangular): all around from left to right, and from straight up to the
+horizon. The left and the right edge have to match. The sun belongs in the middle, because the game turns the image so
+that the middle is where the scene's light comes from (`Atmosphere.SunDirection`).
+
+The model returns the full panorama with 7680 × 3840 pixels. Of that, `frostline.png` has the upper half, shifted by 1.3%
+to bring the sun to the middle.
+
+## Prompts
+
+`frostline.png`:
+
+> 360 degree panorama from a high viewpoint in the middle of a vast flat frozen lake on an alien ice planet, cold
+> clear morning. All around the horizon a ring of jagged, snow-covered alpine mountains and towering glaciers, hazy
+> blue in the distance. Dramatic sky: deep teal and blue overhead, fading to warm peach and gold light along the
+> horizon, long wispy stretched cirrus clouds, faint green and violet aurora ribbons high up, and one huge pale ringed
+> planet low above the mountains. The lower half is only flat, empty, pale blue ice. Photorealistic, high-end sci-fi
+> game skybox, crisp detail, no people, no buildings, no vehicles, no text.

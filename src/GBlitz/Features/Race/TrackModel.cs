@@ -25,11 +25,18 @@ internal sealed class TrackModel(Track track)
     private const float CrystalMargin = 80; // keeps the hairpin's infield open for shortcuts
     private const float LandscapeMargin = 700;
 
+    private const float IceReach = 6000; // the haze has swallowed the ice well before its edge
+    private const float SkyReach = 2500; // anything between the track and the farthest that cameras see
+    private const float MetalTile = 6;
+    private const float CrystalTile = 16;
+
     private readonly MeshBuilder _surface = new();
-    private readonly MeshBuilder _structure = new();
+    private readonly MeshBuilder _structure = new(MetalTile);
     private readonly MeshBuilder _lights = new();
     private readonly MeshBuilder _warnings = new();
-    private readonly MeshBuilder _crystals = new();
+    private readonly MeshBuilder _crystals = new(CrystalTile);
+    private readonly MeshBuilder _ice = new();
+    private readonly MeshBuilder _sky = new();
     private readonly float _halfWidth = track.Layout.HalfWidth;
 
     /// <summary>Builds the model.</summary>
@@ -43,16 +50,43 @@ internal sealed class TrackModel(Track track)
         AddPoles();
         AddArches();
         AddCrystals();
+        AddSurroundings();
         return new ModelData(
             [
-                _surface.Build("Surface", new MaterialData { Surface = SurfaceKind.Track }),
+                _surface.Build(
+                    "Surface",
+                    MaterialData.Load("road") with
+                    {
+                        Surface = SurfaceKind.Track,
+                        BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
+                    }
+                ),
                 _structure.Build(
                     "Structure",
-                    Painted(new Vector3(0.10f, 0.12f, 0.16f), 0.6f, 0.45f)
+                    MaterialData.Load("metal") with
+                    {
+                        BaseColor = new Vector4(1.7f, 1.7f, 1.8f, 1),
+                    }
                 ),
                 _lights.Build("Lights", Glowing(new Vector3(0.15f, 0.9f, 2.4f))),
                 _warnings.Build("Warnings", Glowing(new Vector3(3.2f, 0.75f, 0.06f))),
-                _crystals.Build("Crystals", Painted(new Vector3(0.42f, 0.62f, 0.80f), 0, 0.22f)),
+                _crystals.Build(
+                    "Crystals",
+                    MaterialData.Load("crystal") with
+                    {
+                        BaseColor = new Vector4(0.62f, 0.82f, 1.05f, 1),
+                        Emissive = new Vector3(0.010f, 0.045f, 0.075f), // light that gets lost inside
+                    }
+                ),
+                _ice.Build(
+                    "Ice",
+                    MaterialData.Load("lake") with
+                    {
+                        Surface = SurfaceKind.Terrain,
+                        BaseColor = new Vector4(0.62f, 0.86f, 1, 1),
+                    }
+                ),
+                _sky.Build("Sky", MaterialData.LoadSky("frostline")),
             ],
             new Dictionary<string, Matrix4x4>()
         );
@@ -71,11 +105,13 @@ internal sealed class TrackModel(Track track)
                 continue;
             }
 
+            var distance = (i * length, (i + 1) * length);
             AddSurface(from, i * length, to, (i + 1) * length);
             Extrude(
                 _structure,
                 from,
                 to,
+                distance,
                 new(-_halfWidth, -Track.Thickness),
                 new(_halfWidth, -Track.Thickness),
                 -from.Up
@@ -85,11 +121,20 @@ internal sealed class TrackModel(Track track)
                 var inner = side * _halfWidth;
                 var outer = side * (_halfWidth + RailWidth);
                 var top = Track.RailHeight;
-                Extrude(_structure, from, to, new(inner, 0), new(inner, top), from.Right * -side);
                 Extrude(
                     _structure,
                     from,
                     to,
+                    distance,
+                    new(inner, top),
+                    new(inner, 0),
+                    from.Right * -side
+                );
+                Extrude(
+                    _structure,
+                    from,
+                    to,
+                    distance,
                     new(outer, -Track.Thickness),
                     new(outer, top),
                     from.Right * side
@@ -98,6 +143,7 @@ internal sealed class TrackModel(Track track)
                     _structure,
                     from,
                     to,
+                    distance,
                     new(inner, -Track.Thickness),
                     new(outer, -Track.Thickness),
                     -from.Up
@@ -108,6 +154,7 @@ internal sealed class TrackModel(Track track)
                     isLit ? _lights : _structure,
                     from,
                     to,
+                    distance,
                     new(inner, top),
                     new(outer, top),
                     from.Up
@@ -160,12 +207,21 @@ internal sealed class TrackModel(Track track)
         MeshBuilder mesh,
         in TrackFrame from,
         in TrackFrame to,
+        (float Start, float End) distance,
         Vector2 start,
         Vector2 end,
         Vector3 outward
     )
     {
-        mesh.Quad(Point(from, start), Point(from, end), Point(to, end), Point(to, start), outward);
+        mesh.Strip(
+            Point(from, start),
+            Point(from, end),
+            Point(to, end),
+            Point(to, start),
+            outward,
+            distance.Start,
+            distance.End
+        );
 
         static Vector3 Point(in TrackFrame frame, Vector2 offset) =>
             frame.Position + frame.Right * offset.X + frame.Up * offset.Y;
@@ -359,6 +415,32 @@ internal sealed class TrackModel(Track track)
         }
     }
 
+    /// <summary>The ice below, and the sky all around.</summary>
+    private void AddSurroundings()
+    {
+        var ice = Vector3.UnitY * GroundHeight;
+        AddLevel(_ice, ice, IceReach);
+
+        var (x, y, z) = (
+            Vector3.UnitX * SkyReach,
+            Vector3.UnitY * SkyReach,
+            Vector3.UnitZ * SkyReach
+        );
+        _sky.Box(-x - y - z, x + y + z, Matrix4x4.Identity);
+
+        static void AddLevel(MeshBuilder mesh, Vector3 center, float reach)
+        {
+            var (right, front) = (Vector3.UnitX * reach, Vector3.UnitZ * reach);
+            mesh.Quad(
+                center - right - front,
+                center + right - front,
+                center + right + front,
+                center - right + front,
+                Vector3.UnitY
+            );
+        }
+    }
+
     private void AddCrystal(Vector3 foot, float radius, float height, Quaternion rotation)
     {
         var axis = Vector3.Transform(Vector3.UnitY, rotation);
@@ -397,14 +479,6 @@ internal sealed class TrackModel(Track track)
             frame.Up
         );
     }
-
-    private static MaterialData Painted(Vector3 color, float metallic, float roughness) =>
-        new()
-        {
-            BaseColor = new Vector4(color, 1),
-            Metallic = metallic,
-            Roughness = roughness,
-        };
 
     private static MaterialData Glowing(Vector3 light) =>
         new()

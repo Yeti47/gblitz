@@ -55,24 +55,33 @@ internal sealed unsafe class Pipelines : IDisposable
                 Blends = true,
             }
         );
+        Terrain = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "terrain.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Mountain = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "mountain.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Panorama = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "panorama.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, CullBack = false }
+        );
         Track = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
             "track.frag",
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
-        );
-        Picture = Create(
-            "mesh.vert",
-            new(StorageBuffers: 1, UniformBuffers: 1),
-            "picture.frag",
-            new(Samplers: 5, UniformBuffers: 2),
-            new()
-            {
-                HasVertices = true,
-                CullBack = false,
-                Blends = true,
-            }
         );
         Glow = Create(
             "mesh.vert",
@@ -131,7 +140,9 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Opaque { get; }
     public SDL_GPUGraphicsPipeline* Transparent { get; }
     public SDL_GPUGraphicsPipeline* Track { get; }
-    public SDL_GPUGraphicsPipeline* Picture { get; }
+    public SDL_GPUGraphicsPipeline* Terrain { get; }
+    public SDL_GPUGraphicsPipeline* Mountain { get; }
+    public SDL_GPUGraphicsPipeline* Panorama { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Ground { get; }
     public SDL_GPUGraphicsPipeline* Sky { get; }
@@ -144,7 +155,9 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Opaque);
         SDL_ReleaseGPUGraphicsPipeline(_device, Transparent);
         SDL_ReleaseGPUGraphicsPipeline(_device, Track);
-        SDL_ReleaseGPUGraphicsPipeline(_device, Picture);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Terrain);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Mountain);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Ground);
         SDL_ReleaseGPUGraphicsPipeline(_device, Hud);

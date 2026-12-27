@@ -1,6 +1,14 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
+layout(set = 2, binding = 0) uniform sampler2D baseColorMap;
+layout(set = 2, binding = 1) uniform sampler2D normalMap;
+layout(set = 2, binding = 2) uniform sampler2D ormMap;
+layout(set = 3, binding = 1) uniform Material {
+    vec4 baseColor;
+    vec4 emissive;
+    vec4 metallicRoughness; // x: metallic, y: roughness
+} material;
 layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
@@ -23,15 +31,19 @@ void main() {
     // patterns fade out where they get smaller than a pixel
     float fine = clamp(2.0 - pixel.y, 0.0, 1.0), coarse = clamp(2.0 - pixel.y / 6.0, 0.0, 1.0);
 
-    float seams = max(line(repeat(along, 10.0), 0.05, pixel.y) * fine, line(repeat(across, 6.5), 0.04, pixel.x));
-    float panel = fract(sin(dot(floor(vec2(across / 6.5, along / 10.0)), vec2(12.9898, 78.233))) * 43758.5);
-    vec3 albedo = vec3(0.060, 0.074, 0.100) * (0.85 + 0.3 * panel * fine);
-    albedo = mix(albedo, vec3(0.015), seams * 0.8);
-    float roughness = mix(0.42, 0.55, panel * fine);
+    // the panels end exactly at the rails and in the middle
+    vec2 uv = vec2(across, -along) / inTrack.x;
+    vec3 surface = texture(baseColorMap, uv).rgb, orm = texture(ormMap, uv).rgb;
+    // long sections of different age keep the panels from looking all the same
+    float section = fract(sin(dot(floor(vec2(across / inTrack.x, along / (inTrack.x * 3.0))), vec2(12.9898, 78.233))) * 43758.5);
+    vec3 albedo = surface * material.baseColor.rgb * (0.85 + 0.3 * section);
+    float roughness = orm.g * material.metallicRoughness.y;
+    // paint is worn where the surface below is dark
+    float paint = 0.55 + 0.45 * smoothstep(0.02, 0.045, surface.g);
 
     float dash = line(across, 0.14, pixel.x) * line(repeat(along, 20.0), 3.0, pixel.y) * coarse;
     float edge = line(side - 1.0, 0.16, pixel.x);
-    albedo = mix(albedo, vec3(0.75, 0.82, 0.90), dash);
+    albedo = mix(albedo, vec3(0.75, 0.82, 0.90), dash * paint);
 
     vec3 glow = vec3(0.10, 0.55, 1.0) * edge * 2.2;
     // orange arrows ahead of a jump, pointing in driving direction
@@ -39,7 +51,7 @@ void main() {
     glow += vec3(1.0, 0.30, 0.03) * arrow * inTrack.y * 0.9;
     // ticks along both edges: something close by to see the speed against
     float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
-    albedo = mix(albedo, vec3(0.55, 0.70, 0.85), tick);
+    albedo = mix(albedo, vec3(0.55, 0.70, 0.85), tick * paint);
     if (inTrack.w > 0.0) {
         // recharge strip: a green lane with chevrons in driving direction
         float beside = across - inTrack.z, inside = clamp((inTrack.w - abs(beside)) / pixel.x + 0.5, 0.0, 1.0);
@@ -51,9 +63,14 @@ void main() {
     // chequered start line
     float start = step(abs(along - 2.0), 2.0);
     float cheque = mod(floor(along) + floor(across + 100.0), 2.0);
-    albedo = mix(albedo, vec3(mix(0.02, 0.85, cheque)), start);
+    albedo = mix(albedo, vec3(mix(0.02, 0.85, cheque)), start * paint);
 
-    vec3 n = normalize(inNormal);
-    vec3 color = shade(inPosition, n, albedo, 0.0, roughness, 1.0, sunVisibility(shadowMap, inPosition, n));
+    vec3 up = normalize(inNormal);
+    vec3 dx = dFdx(inPosition), dy = dFdy(inPosition);
+    vec2 across2 = vec2(dFdx(across), dFdy(across)), along2 = vec2(dFdx(along), dFdy(along));
+    vec3 right = normalize((dx * along2.y - dy * along2.x) * sign(across2.x * along2.y - across2.y * along2.x));
+    vec2 tilt = texture(normalMap, uv).xy * 2.0 - 1.0;
+    vec3 n = normalize(right * tilt.x + cross(right, up) * -tilt.y + up * sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
+    vec3 color = shade(inPosition, n, albedo, 0.0, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
     outColor = vec4(applyHaze(color + glow, inPosition), nearness(inPosition));
 }

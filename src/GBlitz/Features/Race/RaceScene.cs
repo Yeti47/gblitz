@@ -26,6 +26,16 @@ internal sealed class RaceScene : IDisposable
     private static readonly Vector3 FireColor = new(2.1f, 0.5f, 0.05f); // adds up where fireballs overlap
     private static readonly Vector3 MarkerColor = new(0.1f, 0.9f, 1.3f);
 
+    // matches the light in assets/skies/frostline.png, only with a higher sun, or everything would lie in shadow
+    private static readonly Atmosphere Dawn = new()
+    {
+        SunDirection = new Vector3(0.62f, 0.36f, 0.62f),
+        Sun = new Vector3(5.0f, 3.7f, 2.8f),
+        Zenith = new Vector3(0.10f, 0.25f, 0.36f),
+        Horizon = new Vector3(0.40f, 0.46f, 0.55f),
+        Below = new Vector3(0.05f, 0.07f, 0.09f),
+    };
+
     private readonly Track _track;
     private readonly ISceneRenderer _renderer;
     private readonly GliderEffects _effects;
@@ -165,7 +175,8 @@ internal sealed class RaceScene : IDisposable
                 Transforms = _transforms,
                 ShadowCenter = pose.Position + pose.Forward * ShadowLead,
                 ShadowRadius = ShadowRadius,
-                GroundHeight = TrackModel.GroundHeight,
+                Atmosphere = Dawn,
+                GroundHeight = TrackModel.GroundHeight - 1, // hidden by the ice
                 HazeDensity = HazeDensity,
                 HazeStart = HazeStart,
                 Hud = hud,

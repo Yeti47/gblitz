@@ -9,6 +9,7 @@ namespace GBlitz.Tests.CrossCutting.Rendering;
 
 /// <summary>Compresses small images, and lets the GPU decode them again.</summary>
 [Trait("Category", "Integration")]
+[Collection("GPU")] // SDL belongs to the whole process, so only one test class may have it at a time
 public sealed unsafe class TextureCompressorTests : IDisposable
 {
     private const uint Size = 64;

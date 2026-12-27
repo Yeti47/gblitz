@@ -106,6 +106,35 @@ public sealed class HudCanvasTests
     }
 
     [Fact]
+    public void Segments_FillFromTheLeft_WithTheLastOneCutOff()
+    {
+        var canvas = new HudCanvas(Font);
+        canvas.Clear(1920, 1080);
+        canvas.Segments(100, 0, 396, 20, count: 4, share: 0.625f, Vector4.One);
+
+        Assert.Equal(3, canvas.Quads.Length);
+        Assert.Equal(100 + 0.625f * 396, canvas.Quads[2].Bottom.X, tolerance: 0.01f);
+
+        canvas.Clear(1920, 1080);
+        canvas.Segments(100, 0, 396, 20, count: 4, share: 0, Vector4.One);
+        Assert.Equal(0, canvas.Quads.Length);
+    }
+
+    [Fact]
+    public void Opacity_FadesWhatFollows_UntilTheCanvasIsCleared()
+    {
+        var canvas = new HudCanvas(Font);
+        canvas.Clear(1920, 1080);
+        canvas.Opacity = 0.5f;
+        canvas.Bar(0, 0, 10, 10, new Vector4(1, 1, 1, 0.8f));
+        Assert.Equal(0.4f, canvas.Quads[0].Color.W, tolerance: 0.001f);
+
+        canvas.Clear(1920, 1080);
+        canvas.Bar(0, 0, 10, 10, new Vector4(1, 1, 1, 0.8f));
+        Assert.Equal(0.8f, canvas.Quads[0].Color.W, tolerance: 0.001f);
+    }
+
+    [Fact]
     public void Digits_AreEquallyWide_SoTimesDoNotJitter()
     {
         Assert.Single("0123456789".Select(digit => Font.Measure([digit])).Distinct());

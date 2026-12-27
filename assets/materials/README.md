@@ -1,0 +1,87 @@
+# Materials
+
+Surfaces that repeat without seams, for everything that is generated instead of modelled.
+
+| Folder | Used for |
+|---|---|
+| `road` | The track |
+| `metal` | Rails, pillars, gates, and the selection's platform |
+| `lake` | The ice below the track |
+| `crystal` | The crystals beside the track |
+| `stone` | The floor and the talons of the selection's platform |
+| `rock` | The mountains around the platform |
+
+Each folder has these files:
+
+| File | Content |
+|---|---|
+| `source.jpg` | The original, generated with Google's Nano Banana 3 (`google/gemini-nano-banana-3`) through OpenRouter, for the project's author |
+| `color.png` | Colours |
+| `normal.png` | Relief, with green pointing up |
+| `orm.png` | Red: how open it is to light from around. Green: roughness. Blue: how metallic it is |
+
+`build.py` makes the last three from the original. It closes the seams, evens out large patches that would give away the
+repetition, and estimates the relief. The game only loads those three. After changing an original or a setting:
+
+```bash
+python3 assets/materials/build.py road    # or without a name, for all of them
+```
+
+## Prompts
+
+All with an aspect ratio of 1:1 and a resolution of 2K.
+
+`road`:
+
+> Seamless tileable game texture, albedo map: road surface of a futuristic anti-gravity race track. Dark graphite-blue
+> composite plates with fine asphalt-like grain, a clean large grid of rectangular panels with thin recessed seams,
+> small flush bolts at the panel corners, a few narrow maintenance hatches, faint worn streaks running vertically in
+> driving direction, subtle scuffs. Strictly top-down orthographic view, completely flat and even lighting, no
+> shadows, no highlights, no perspective, no vignette. Low contrast, dark, realistic PBR material scan. The left and
+> right edges and the top and bottom edges match perfectly when repeated. No text, no logos, no road markings, no
+> lights.
+
+`metal`:
+
+> Seamless tileable game texture, albedo map: painted metal hull plating for futuristic race track structures such as
+> barriers, pillars and gates. Medium grey-blue brushed and painted steel, layered rectangular panels of different
+> sizes, thin panel gaps, rows of small rivets, a few vents and service hatches, slightly chipped paint at the panel
+> edges showing bare metal, light frost stains. Strictly frontal orthographic view, completely flat and even lighting,
+> no shadows, no highlights, no perspective, no vignette. Realistic PBR material scan, medium contrast. The left and
+> right edges and the top and bottom edges match perfectly when repeated. No text, no logos, no lights, no warning
+> stripes.
+
+`lake`:
+
+> Seamless tileable game texture, albedo map: surface of a vast frozen lake seen from high above. Pale blue and
+> turquoise ice with a natural network of white cracks and pressure ridges of different sizes, deep darker blue clear
+> patches, and drifts of wind-blown snow in soft streaks. Strictly top-down orthographic view like a drone survey,
+> completely flat and even lighting, no shadows, no perspective, no vignette, no horizon. Realistic, natural, evenly
+> distributed detail without any single eye-catching feature. The left and right edges and the top and bottom edges
+> match perfectly when repeated. No text, no objects.
+
+`crystal`:
+
+> Seamless tileable game texture, albedo map: face of a giant glacial ice crystal. Translucent pale cyan to deep blue
+> ice with internal fracture planes, long vertical growth striations, trapped air bubbles, white hairline cracks, and
+> light frost in places. Strictly frontal orthographic view, flat and even lighting, no strong highlights, no shadows,
+> no perspective, no vignette. Realistic PBR material scan, evenly distributed detail. The left and right edges and
+> the top and bottom edges match perfectly when repeated. No text, no objects, no background.
+
+`stone`:
+
+> Seamless tileable game texture, albedo map: floor of dark polished basalt and slate, honed natural stone with fine
+> mineral grain, subtle lighter veins, tiny pits and light scratches from use. One continuous stone surface without
+> any tiles, joints or edges. Strictly top-down orthographic view, completely flat and even lighting, no shadows, no
+> highlights, no reflections, no perspective, no vignette. Realistic PBR material scan, neutral grey with a slight
+> violet tint, low contrast, evenly distributed detail. The left and right edges and the top and bottom edges match
+> perfectly when repeated. No text, no objects.
+
+`rock`:
+
+> Seamless tileable game texture, albedo map: rugged alpine rock face high in the mountains. Layered dark grey-violet
+> granite with cracks, ledges and strata running mostly horizontally, a little wind-blown snow resting on small ledges
+> and in crevices. Strictly frontal orthographic view, completely flat and even overcast lighting, no cast shadows, no
+> perspective, no vignette, no sky. Realistic PBR material scan, evenly distributed detail without any single eye-
+> catching feature. The left and right edges and the top and bottom edges match perfectly when repeated. No text, no
+> objects, no plants.

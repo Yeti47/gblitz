@@ -97,7 +97,7 @@ public static class GliderRoster
             Name = "Phantom Crane",
             Faction = TalonFederation.Faction,
             Character = "Swordmaster",
-            Description = "Cuts through corners like a blade, but gets outrun on a straight.",
+            Description = "Slices through the tightest bends, and leaves top speed to others.",
             Model = "gliders/glider_05.glb",
             Stats = new GliderStats(
                 Durability: 6,

@@ -14,7 +14,14 @@ public sealed record Atmosphere
     /// <summary>The sky at the horizon, and the haze that distant things fade into.</summary>
     public Vector3 Horizon { get; init; } = new(0.72f, 0.80f, 0.92f);
 
-    /// <summary>The sun.</summary>
+    /// <summary>Where the sun is.</summary>
+    public Vector3 SunDirection
+    {
+        get;
+        init => field = Vector3.Normalize(value);
+    } = Vector3.Normalize(new Vector3(0.55f, 0.75f, 0.45f)); // from the front left
+
+    /// <summary>The sun's light.</summary>
     public Vector3 Sun { get; init; } = new(3.4f, 3.15f, 2.8f);
 
     /// <summary>The light that comes from below, seen in reflections and undersides.</summary>

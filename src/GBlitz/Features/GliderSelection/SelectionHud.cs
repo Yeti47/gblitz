@@ -5,7 +5,7 @@ using GBlitz.Simulation.Gliders;
 
 namespace GBlitz.Features.GliderSelection;
 
-/// <summary>The glider's name, its stats, and what the buttons do.</summary>
+/// <summary>The glider's name, its faction, and its stats.</summary>
 /// <param name="canvas">Where it is drawn.</param>
 internal sealed class SelectionHud(HudCanvas canvas)
 {
@@ -14,11 +14,11 @@ internal sealed class SelectionHud(HudCanvas canvas)
 
     private const float Margin = 56;
     private const float Padding = 44;
-    private const float PanelHeight = 912;
-    private const float HexagonY = 206; // from the top of the panel, like the list
-    private const float HexagonRadius = 128;
-    private const float ListTop = 452;
-    private const float RowHeight = 66;
+    private const float PanelHeight = 816; // ends where the text on the left does
+    private const float HexagonY = 178; // from the top of the panel, like the list
+    private const float HexagonRadius = 112;
+    private const float ListTop = 388;
+    private const float RowHeight = 58;
     private const float BarHeight = 12;
     private const int StatCount = 6;
     private const float CrestHeight = 132;
@@ -29,6 +29,7 @@ internal sealed class SelectionHud(HudCanvas canvas)
     private static readonly Vector4 Red = new(1, 0.30f, 0.24f, 1);
     private static readonly Vector4 Ink = new(0.02f, 0.04f, 0.07f, 0.9f);
     private static readonly Vector4 Shade = new(0.02f, 0.04f, 0.07f, 0.72f);
+    private static readonly Vector4 Edge = new(0.60f, 0.85f, 1, 0.42f);
     private static readonly Vector4 Groove = new(1, 1, 1, 0.13f);
     private static readonly Vector4 Grid = new(1, 1, 1, 0.22f);
 
@@ -53,9 +54,9 @@ internal sealed class SelectionHud(HudCanvas canvas)
     ];
 
     // the panel and the arrows are next to the glider, which is always halfway up
-    private float PanelTop => (canvas.Height - HudCanvas.MinHeight) / 2 + Margin;
+    private float PanelBottom => (canvas.Height + HudCanvas.MinHeight) / 2 - Margin;
 
-    private float PanelBottom => PanelTop + PanelHeight;
+    private float PanelTop => PanelBottom - PanelHeight;
 
     // written out once, because a frame must not allocate
     private readonly Dictionary<string, string> _upper = [];
@@ -65,20 +66,20 @@ internal sealed class SelectionHud(HudCanvas canvas)
     /// <param name="refusal">1 when a change has just been refused, fading to 0.</param>
     /// <param name="width">Width of the frame in pixels.</param>
     /// <param name="height">Height of the frame in pixels.</param>
-    /// <param name="hasGamepad">Explain the gamepad's controls instead of the keyboard's.</param>
+    /// <param name="opacity">Fades everything in, from 0 to 1.</param>
     public void Draw(
         GliderSelection selection,
         float refusal,
         uint width,
         uint height,
-        bool hasGamepad
+        float opacity = 1
     )
     {
         canvas.Clear(width, height);
+        canvas.Opacity = opacity;
         var accent = new Vector4(selection.Current.Design.Accent, 1);
         DrawTitle(selection, accent);
         DrawPanel(selection, accent, refusal);
-        DrawHints(selection.IsTuning, hasGamepad);
     }
 
     private void DrawTitle(GliderSelection selection, Vector4 accent)
@@ -97,9 +98,9 @@ internal sealed class SelectionHud(HudCanvas canvas)
         }
 
         DrawFaction(design.Faction);
-        canvas.Text(Upper(design.Character), Margin, canvas.Height - 248, 36, accent);
-        canvas.Text(Upper(design.Name), Margin - 4, canvas.Height - 162, 96, White);
-        canvas.Text(Upper(design.Description), Margin, canvas.Height - 116, 24, Muted);
+        canvas.Text(Upper(design.Character), Margin, canvas.Height - 188, 36, accent);
+        canvas.Text(Upper(design.Name), Margin - 4, canvas.Height - 102, 96, White);
+        canvas.Text(Upper(design.Description), Margin, canvas.Height - Margin, 24, Muted);
         if (!selection.IsTuning)
         {
             var end = canvas.Width - PanelWidth - Margin;
@@ -108,33 +109,36 @@ internal sealed class SelectionHud(HudCanvas canvas)
         }
     }
 
-    /// <summary>The faction's crest, name, and motto.</summary>
+    /// <summary>The faction's crest, name, and motto, in the upper right corner.</summary>
     private void DrawFaction(Faction faction)
     {
-        const float textLeft = Margin + CrestHeight + 22;
+        var right = canvas.Width - Margin;
+        var textRight = right - CrestHeight - 22; // the crest is about as wide as it is high
         var accent = new Vector4(faction.Accent, 1);
         canvas.Crest(
             faction.Crest.Name,
-            new Vector2(Margin + CrestHeight / 2, 228), // about as wide as it is high
+            new Vector2(right - CrestHeight / 2, Margin + CrestHeight / 2),
             CrestHeight,
             [Ink, new Vector4(faction.Crest.Shade, 1), accent]
         );
-        canvas.Text(Upper(faction.Name), textLeft, 220, 44, accent);
-        canvas.Text(Upper(faction.Motto), textLeft, 258, 25, White);
+        canvas.Text(Upper(faction.Name), textRight, 118, 44, accent, HudAlign.Right);
+        canvas.Text(Upper(faction.Motto), textRight, 156, 25, White, HudAlign.Right);
     }
 
     private void DrawPanel(GliderSelection selection, Vector4 accent, float refusal)
     {
         var left = canvas.Width - PanelWidth;
         var right = canvas.Width - Margin;
-        canvas.Quad(
-            new Vector2(left, PanelTop),
-            new Vector2(right, PanelTop),
-            new Vector2(left, PanelBottom),
-            new Vector2(right, PanelBottom),
-            Shade
+        canvas.Panel(
+            left,
+            PanelTop,
+            right - left,
+            PanelBottom - PanelTop,
+            Shade,
+            Edge,
+            accent,
+            isUpright: true
         );
-        canvas.Line(new Vector2(left, PanelTop), new Vector2(right, PanelTop), 5, accent);
 
         var stats = selection.Current.Stats;
         var original = selection.Current.Design.Stats;
@@ -238,10 +242,10 @@ internal sealed class SelectionHud(HudCanvas canvas)
         if (isSelected)
         {
             canvas.Quad(
-                new Vector2(left - 20, baseline - 33),
-                new Vector2(right + 20, baseline - 33),
-                new Vector2(left - 20, baseline + 28),
-                new Vector2(right + 20, baseline + 28),
+                new Vector2(left - 20, baseline - 31),
+                new Vector2(right + 20, baseline - 31),
+                new Vector2(left - 20, baseline + 26),
+                new Vector2(right + 20, baseline + 26),
                 Vector4.Lerp(accent with { W = 0.2f }, Red with { W = 0.45f }, refusal)
             );
         }
@@ -266,34 +270,29 @@ internal sealed class SelectionHud(HudCanvas canvas)
 
         var width = right - left;
         var top = baseline + 9;
-        var scale = width / GliderStats.Max;
-        canvas.Bar(left, top, width, BarHeight, Groove);
-        canvas.Bar(left, top, value * scale, BarHeight, accent);
-        if (change != 0)
+        DrawPoints(GliderStats.Max, Groove);
+        if (change > 0)
         {
-            var from = MathF.Min(value, original);
-            canvas.Bar(
-                left + from * scale,
-                top,
-                MathF.Abs(change) * scale,
-                BarHeight,
-                change > 0 ? White : Amber with { W = 0.55f }
-            );
+            DrawPoints(value, White);
         }
-    }
-
-    private void DrawHints(bool isTuning, bool hasGamepad)
-    {
-        var text = (isTuning, hasGamepad) switch
+        else if (change < 0)
         {
-            (false, false) => "LEFT, RIGHT: CHOOSE     ENTER: NEXT     ESC: QUIT",
-            (false, true) => "LEFT, RIGHT: CHOOSE     A: NEXT",
-            (true, false) =>
-                "UP, DOWN: STAT     LEFT, RIGHT: CHANGE     R: RESET     ESC: BACK     ENTER: RACE",
-            (true, true) =>
-                "UP, DOWN: STAT     LEFT, RIGHT: CHANGE     Y: RESET     B: BACK     A: RACE",
-        };
-        canvas.Text(text, Margin, canvas.Height - 46, 28, White);
+            DrawPoints(original, Amber with { W = 0.55f });
+        }
+
+        DrawPoints(MathF.Min(value, original), accent);
+
+        // one segment for each point
+        void DrawPoints(float points, Vector4 color) =>
+            canvas.Segments(
+                left,
+                top,
+                width,
+                BarHeight,
+                (int)GliderStats.Max,
+                points / GliderStats.Max,
+                color
+            );
     }
 
     private string Upper(string text)

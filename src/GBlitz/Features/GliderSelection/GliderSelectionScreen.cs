@@ -29,6 +29,7 @@ internal sealed class GliderSelectionScreen(
     {
         selection.Restart();
         audio.Start();
+        view.Enter();
         var started = Stopwatch.GetTimestamp();
         var last = started;
         while (true)
@@ -50,7 +51,7 @@ internal sealed class GliderSelectionScreen(
             view.Update(selection, MathF.Min(elapsed, MaxFrameSeconds));
             if (isVisible)
             {
-                view.Draw(frame, selection, input.HasGamepad);
+                view.Draw(frame, selection);
                 window.End(frame);
             }
             else

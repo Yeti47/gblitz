@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.InteropServices;
 using GBlitz.CrossCutting.Models;
 using GBlitz.CrossCutting.Platform;
 using SDL;
@@ -31,18 +30,23 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
         var upload = new GpuUpload(graphics.Device);
         var textures = new List<nint>();
         var textureBytes = 0L;
+        // meshes may share images
+        ImageSource[] sources =
+        [
+            .. model.Meshes.SelectMany(mesh =>
+                new[]
+                {
+                    new ImageSource(mesh.Material.BaseColorImage, White, ImageKind.Color),
+                    new ImageSource(mesh.Material.NormalImage, FlatNormal, ImageKind.Normal),
+                    new ImageSource(mesh.Material.OrmImage, White, ImageKind.Data),
+                    new ImageSource(mesh.Material.EmissiveImage, White, ImageKind.Color),
+                }
+            ),
+        ];
+        ImageSource[] images = [.. sources.Distinct()];
         // Decoding a 4K PNG takes far longer than compressing it, so decode several at once, and take each when it is ready.
         foreach (
-            var image in model
-                .Meshes.SelectMany(mesh =>
-                    new[]
-                    {
-                        new ImageSource(mesh.Material.BaseColorImage, White, ImageKind.Color),
-                        new ImageSource(mesh.Material.NormalImage, FlatNormal, ImageKind.Normal),
-                        new ImageSource(mesh.Material.OrmImage, White, ImageKind.Data),
-                        new ImageSource(mesh.Material.EmissiveImage, White, ImageKind.Color),
-                    }
-                )
+            var image in images
                 .AsParallel()
                 .AsOrdered()
                 .WithMergeOptions(ParallelMergeOptions.NotBuffered)
@@ -67,11 +71,20 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
         var meshes = model
             .Meshes.Select(
                 (mesh, i) =>
-                    CreateMesh(upload, mesh, CollectionsMarshal.AsSpan(textures).Slice(i * 4, 4))
+                    CreateMesh(
+                        upload,
+                        mesh,
+                        [
+                            .. sources
+                                .AsSpan(i * 4, 4)
+                                .ToArray()
+                                .Select(source => textures[Array.IndexOf(images, source)]),
+                        ]
+                    )
             )
             .ToArray();
         upload.Submit();
-        return new GpuModel(graphics, meshes, textureBytes);
+        return new GpuModel(graphics, meshes, [.. textures], textureBytes);
     }
 
     /// <inheritdoc />
@@ -103,8 +116,10 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
             Pass = material switch
             {
                 { Surface: SurfaceKind.Track } => MeshPass.Track,
+                { Surface: SurfaceKind.Terrain } => MeshPass.Terrain,
+                { Surface: SurfaceKind.Mountain } => MeshPass.Mountain,
+                { Surface: SurfaceKind.Sky } => MeshPass.Sky,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
-                { Surface: SurfaceKind.Picture } => MeshPass.Picture,
                 { IsTransparent: true } => MeshPass.Transparent,
                 _ => MeshPass.Opaque,
             },

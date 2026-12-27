@@ -25,11 +25,6 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     /// <summary>The most models in one frame, counting every copy.</summary>
     public const int MaxInstances = 512;
 
-    // Late-morning sun from the front left.
-    private static readonly Vector3 SunDirection = Vector3.Normalize(
-        new Vector3(0.55f, 0.75f, 0.45f)
-    );
-
     // the haze has swallowed the ground well before its edge
     private const float GroundHalfSize = 6000;
 
@@ -115,7 +110,11 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         _instances.Write(frame.Commands, scene.Transforms);
         _hudQuads.Write(frame.Commands, scene.Hud);
 
-        var sun = SunViewProjection(scene.ShadowCenter, scene.ShadowRadius);
+        var sun = SunViewProjection(
+            scene.Atmosphere.SunDirection,
+            scene.ShadowCenter,
+            scene.ShadowRadius
+        );
         DrawShadowMap(frame.Commands, scene, sun);
         DrawScene(frame, scene, sun);
         FinishImage(frame, scene);
@@ -134,11 +133,11 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         _pipelines.Dispose();
     }
 
-    private static Matrix4x4 SunViewProjection(Vector3 center, float radius)
+    private static Matrix4x4 SunViewProjection(Vector3 direction, Vector3 center, float radius)
     {
         // Moving in whole texels keeps the shadows' edges still while the area follows the camera.
         var texel = radius * 2 / RenderTargets.ShadowMapSize;
-        var toSun = Matrix4x4.CreateLookAt(Vector3.Zero, -SunDirection, Vector3.UnitY);
+        var toSun = Matrix4x4.CreateLookAt(Vector3.Zero, -direction, Vector3.UnitY);
         var seen = Vector3.Transform(center, toSun);
         seen.X = MathF.Round(seen.X / texel) * texel;
         seen.Y = MathF.Round(seen.Y / texel) * texel;
@@ -178,7 +177,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             sun,
             inverse,
             new Vector4(scene.Camera.Position, 1),
-            new Vector4(SunDirection, 0),
+            new Vector4(atmosphere.SunDirection, 0),
             new Vector4(atmosphere.Sun, 0),
             new Vector4(
                 1f / RenderTargets.ShadowMapSize,
@@ -219,6 +218,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
         DrawMeshes(commands, pass, scene, MeshPass.Opaque, _pipelines.Opaque);
         DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track);
+        DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain);
+        DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain);
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -232,7 +233,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Sky);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
-        DrawMeshes(commands, pass, scene, MeshPass.Picture, _pipelines.Picture);
+        DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama);
         DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent);
         DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow);
         SDL_EndGPURenderPass(pass);

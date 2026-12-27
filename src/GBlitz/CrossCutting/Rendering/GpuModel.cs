@@ -11,9 +11,16 @@ public sealed unsafe class GpuModel : IDisposable
 {
     private readonly GraphicsContext _graphics;
     private readonly GpuMesh[] _meshes;
+    private readonly nint[] _textures; // several meshes may use the same
 
-    internal GpuModel(GraphicsContext graphics, GpuMesh[] meshes, long textureBytes)
+    internal GpuModel(
+        GraphicsContext graphics,
+        GpuMesh[] meshes,
+        nint[] textures,
+        long textureBytes
+    )
     {
+        _textures = textures;
         _graphics = graphics;
         _meshes = meshes;
         TextureBytes = textureBytes;
@@ -34,10 +41,11 @@ public sealed unsafe class GpuModel : IDisposable
         {
             SDL_ReleaseGPUBuffer(_graphics.Device, mesh.Vertices);
             SDL_ReleaseGPUBuffer(_graphics.Device, mesh.Indices);
-            SDL_ReleaseGPUTexture(_graphics.Device, mesh.BaseColor);
-            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Normal);
-            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Orm);
-            SDL_ReleaseGPUTexture(_graphics.Device, mesh.Emissive);
+        }
+
+        foreach (var texture in _textures)
+        {
+            SDL_ReleaseGPUTexture(_graphics.Device, (SDL_GPUTexture*)texture);
         }
     }
 }
@@ -68,7 +76,9 @@ internal enum MeshPass
 {
     Opaque,
     Track,
-    Picture,
+    Terrain,
+    Mountain,
+    Sky,
     Transparent,
     Glow,
 }

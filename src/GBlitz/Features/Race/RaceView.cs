@@ -1,5 +1,6 @@
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering.Hud;
+using GBlitz.Features.Race.Hud;
 using GBlitz.Simulation.Gliders;
 using Microsoft.Extensions.Options;
 
@@ -24,7 +25,7 @@ internal sealed class RaceView(
     private const float JumpClimbRate = 5;
 
     private readonly ChaseCamera _camera = new();
-    private readonly RaceHud _hud = new(canvas);
+    private readonly RaceHud _hud = new(canvas, session.Race.Track);
     private readonly HealthGauge _health = new();
     private readonly float _exposure = ExposureSeconds * Math.Clamp(options.Value.MotionBlur, 0, 1);
     private ImpactWatcher _impacts;
@@ -81,7 +82,7 @@ internal sealed class RaceView(
 
     /// <summary>Draws the current moment.</summary>
     /// <param name="frame">The frame to draw into.</param>
-    /// <param name="hasGamepad">Explain the gamepad's controls instead of the keyboard's.</param>
+    /// <param name="hasGamepad">Name the gamepad's buttons instead of the keyboard's.</param>
     public void Draw(in Frame frame, bool hasGamepad)
     {
         _hud.Draw(session, _health, frame.Width, frame.Height, hasGamepad);

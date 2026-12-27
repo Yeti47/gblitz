@@ -9,9 +9,13 @@ namespace GBlitz.Features.GliderSelection;
 internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
 {
     private const float RefusalSeconds = 1.6f;
+    private const float HudStart = 0.72f; // of the flight
 
     private readonly SelectionHud _hud = new(canvas);
     private float _refusal;
+
+    /// <summary>Starts with a flight to the gliders.</summary>
+    public void Enter() => scene.Enter();
 
     /// <summary>Shows what the player has just done.</summary>
     /// <param name="step">What it led to.</param>
@@ -20,6 +24,7 @@ internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
         if (step != SelectionStep.None)
         {
             _refusal = step == SelectionStep.Refused ? 1 : 0;
+            scene.Hurry();
         }
     }
 
@@ -35,10 +40,10 @@ internal sealed class SelectionView(SelectionScene scene, HudCanvas canvas)
     /// <summary>Draws the current moment.</summary>
     /// <param name="frame">The frame to draw into.</param>
     /// <param name="selection">What is selected.</param>
-    /// <param name="hasGamepad">Explain the gamepad's controls instead of the keyboard's.</param>
-    public void Draw(in Frame frame, GliderSelection selection, bool hasGamepad)
+    public void Draw(in Frame frame, GliderSelection selection)
     {
-        _hud.Draw(selection, _refusal, frame.Width, frame.Height, hasGamepad);
+        var opacity = Math.Clamp((scene.Arrival - HudStart) / (1 - HudStart), 0, 1);
+        _hud.Draw(selection, _refusal, frame.Width, frame.Height, opacity);
         scene.Draw(frame, canvas.Quads, SelectionHud.PanelWidth / HudCanvas.MinHeight);
     }
 }

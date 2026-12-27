@@ -23,6 +23,8 @@ void main() {
         n = normalize(vec3(-slope.x * 6.0 * scene.haze.z, 1.0, -slope.y * 6.0 * scene.haze.z));
         albedo *= mix(1.0, 0.45 + 0.9 * height, scene.haze.z);
     }
-    vec3 color = shade(inPosition, n, albedo, 0.0, 0.55, 1.0, sunVisibility(shadowMap, inPosition, n));
+    // clouds are too soft and too far below for the sharp shadows of what is above them
+    float visibility = max(sunVisibility(shadowMap, inPosition, n), scene.haze.z);
+    vec3 color = shade(inPosition, n, albedo, 0.0, 0.55, 1.0, visibility);
     outColor = vec4(applyHaze(color, inPosition), nearness(inPosition));
 }

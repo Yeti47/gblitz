@@ -3,10 +3,14 @@
 | File | Origin |
 |---|---|
 | `talon_federation/crest.png` | Generated with OpenAI's GPT Image 2.6 Sunburst through OpenRouter, for the project's author |
+| `talon_federation/relief.glb` | The crest, carved into stone: made from `crest.png` by `build.py` |
+| `talon_federation/talon.glb` | One of the giant talons that hold the platform: computed by `talons.py`, without any source |
+| `talon_federation/mountains.glb` | The mountains around the platform: computed by `mountains.py`, without any source |
 
-The game uses each image twice:
+The game uses each crest twice:
 
-- **In a faction's home** it loads the image as it is, and shows it as light on the floor.
+- **In a faction's home** it lies at the bottom of a pit, carved into stone and inlaid with gold. Run `build.py` after
+  changing an image. It needs `../materials/stone`.
 - **In menus** it draws the emblem from the HUD's atlas. Run `../fonts/hud/build.py` after changing an image: it turns the
   image into layers, makes both halves exactly alike, and leaves the colours to the game.
 
