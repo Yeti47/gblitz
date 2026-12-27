@@ -155,3 +155,8 @@ flowchart LR
 ```
 
 Conventions for contributors, human or not, are in [`AGENTS.md`](AGENTS.md).
+
+## License
+
+G-Blitz is open source under the [MIT License](LICENSE), including its models, textures, music, and sounds. The one
+exception is the HUD font, Noto Sans, which has its own [license](assets/fonts/hud/LICENSE) (SIL Open Font License 1.1).
