@@ -15,6 +15,7 @@ public static class TrackRoster
         {
             Faction = TalonFederation.Faction,
             Description = "Fast and icy, with one gap to jump and one hairpin to fly across.",
+            Callout = "announcer/blizzard_peak.wav",
             Music = "music/blizzard-peak.mp3",
             Layout = Simulation.Tracks.BlizzardPeak.Layout,
             CreateScenery = track => new IceField(track),
@@ -40,6 +41,7 @@ public static class TrackRoster
         {
             Faction = TalonFederation.Faction,
             Description = "Down into a rift, upside down, and out of a loop into a leap.",
+            Callout = "announcer/dark_abyss.wav",
             Music = "music/dark-abyss.mp3",
             Layout = Simulation.Tracks.DarkAbyss.Layout,
             CreateScenery = track => new CraterWorld(track),

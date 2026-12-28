@@ -12,6 +12,9 @@ internal enum TrackStep
     /// <summary>Another track.</summary>
     Moved,
 
+    /// <summary>The player has decided. The race starts once the announcer has said the track's name.</summary>
+    Chosen,
+
     /// <summary>The race can start.</summary>
     Finished,
 
@@ -31,6 +34,12 @@ internal sealed class TrackSelection
     /// <summary>The selected track.</summary>
     public TrackDesign Current => TrackRoster.All[Index];
 
+    /// <summary>The player has decided, and can't change that any more.</summary>
+    public bool IsChosen { get; private set; }
+
+    /// <summary>Lets the player choose, starting with the last track.</summary>
+    public void Start() => IsChosen = false;
+
     /// <summary>Reacts to the player.</summary>
     /// <param name="input">What was pressed.</param>
     /// <returns>What that led to.</returns>
@@ -41,6 +50,12 @@ internal sealed class TrackSelection
             return TrackStep.Quit;
         }
 
+        if (IsChosen)
+        {
+            // whoever is in a hurry doesn't have to listen
+            return input.Confirm ? TrackStep.Finished : TrackStep.None;
+        }
+
         if (input.Back || input.Escape)
         {
             return TrackStep.Returned;
@@ -48,7 +63,8 @@ internal sealed class TrackSelection
 
         if (input.Confirm)
         {
-            return TrackStep.Finished;
+            IsChosen = true;
+            return TrackStep.Chosen;
         }
 
         if (input.Horizontal == 0)

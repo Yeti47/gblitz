@@ -1,13 +1,15 @@
 # Announcer
 
 The voice that comments on the selection and the race. `record.py` records the lines with a text-to-speech model, and
-`build.py` turns them into the voice of a machine. Which line is said when is decided in `SelectionAudio.cs` and
-`RaceAnnouncer.cs`.
+`build.py` turns them into the voice of a machine. Which line is said when is decided in `SelectionAudio.cs`,
+`TrackSelectionAudio.cs`, and `RaceAnnouncer.cs`.
 
 | File | Line | Said |
 |---|---|---|
 | `choose_glider` | Choose your glider | In the selection, when the camera has arrived at the gliders |
 | `arctic_eagle` and so on | The name of a glider | When it was chosen; see `Callout` in `GliderRoster.cs` |
+| `choose_track` | Choose your track | In the track selection, when the track is visible |
+| `blizzard_peak`, `dark_abyss` | The name of the track | When it was chosen, before the race; see `Callout` in `TrackRoster.cs` |
 | `three`, `two`, `one`, `go` | Three, two, one, go | With the countdown; all from the take `countdown`. The last one echoes in a larger hall |
 | `turbo_unlocked` | Turbo unlocked | After the first lap |
 | `final_lap` | Final lap | When the last lap begins, in races of several laps |

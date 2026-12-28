@@ -12,6 +12,13 @@ internal sealed class TrackView(TrackScene scene, HudCanvas canvas)
 
     private readonly TrackHud _hud = new(canvas);
     private float _cover; // of black, so that another track doesn't appear out of nowhere
+    private bool _isLeaving;
+
+    /// <summary>The track is fully visible.</summary>
+    public bool HasArrived => !_isLeaving && _cover == 0;
+
+    /// <summary>The track is hidden again.</summary>
+    public bool HasLeft => _isLeaving && _cover == 1;
 
     /// <summary>Fades in.</summary>
     /// <param name="selection">What is selected.</param>
@@ -19,13 +26,18 @@ internal sealed class TrackView(TrackScene scene, HudCanvas canvas)
     {
         scene.Show(selection.Current);
         _cover = 1;
+        _isLeaving = false;
     }
+
+    /// <summary>Fades out.</summary>
+    public void Leave() => _isLeaving = true;
 
     /// <summary>Lets time pass.</summary>
     /// <param name="seconds">Time since the last update.</param>
     public void Update(float seconds)
     {
-        _cover = MathF.Max(0, _cover - seconds / FadeSeconds);
+        var change = seconds / FadeSeconds;
+        _cover = Math.Clamp(_cover + (_isLeaving ? change : -change), 0, 1);
         scene.Update(seconds);
     }
 

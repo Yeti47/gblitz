@@ -37,6 +37,15 @@ public sealed class TrackRosterTests
     }
 
     [Fact]
+    public void EveryName_IsRecorded() =>
+        Assert.All(TrackRoster.All, track =>
+            Assert.True(
+                File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", track.Callout)),
+                track.Callout
+            )
+        );
+
+    [Fact]
     public void Daylight_FadesOnlyBelowTheGround()
     {
         var abyss = TrackRoster.DarkAbyss;

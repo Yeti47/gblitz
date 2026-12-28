@@ -27,8 +27,21 @@ public sealed class TrackSelectionTests
     {
         _selection.Handle(new(Horizontal: 1));
 
-        Assert.Equal(TrackStep.Finished, _selection.Handle(new(Confirm: true)));
+        Assert.Equal(TrackStep.Chosen, _selection.Handle(new(Confirm: true)));
+        _selection.Start();
         Assert.Same(TrackRoster.All[1], _selection.Current);
+        Assert.False(_selection.IsChosen);
+    }
+
+    [Fact]
+    public void Choice_IsFinal_AndConfirmingAgainSkipsTheWait()
+    {
+        _selection.Handle(new(Confirm: true));
+
+        Assert.Equal(TrackStep.None, _selection.Handle(new(Horizontal: 1)));
+        Assert.Equal(TrackStep.None, _selection.Handle(new(Back: true)));
+        Assert.Same(TrackRoster.All[0], _selection.Current);
+        Assert.Equal(TrackStep.Finished, _selection.Handle(new(Confirm: true)));
     }
 
     [Fact]

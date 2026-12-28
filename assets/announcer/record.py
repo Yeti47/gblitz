@@ -15,6 +15,7 @@ STYLE = ("Female announcer of a futuristic anti-gravity racing league. Confident
          "with cool controlled intensity. Not shouting. Brisk pace.")
 LINES = {
     "choose_glider": "Choose your glider.",
+    "choose_track": "Choose your track.",
     "countdown": "Three. Two. One. Go!",  # in one go, so it sounds like counting; build.py takes it apart
     "turbo_unlocked": "Turbo unlocked.",
     "final_lap": "Final lap!",
@@ -35,6 +36,9 @@ LINES = {
     "ld_900_premium_pro": "L D nine hundred Premium Pro.",
     "union_buster": "Union Buster.",
     "pump_and_dump": "Pump and Dump.",
+    # the tracks
+    "blizzard_peak": "Blizzard Peak.",
+    "dark_abyss": "Dark Abyss.",
 }
 
 for name, text in LINES.items():

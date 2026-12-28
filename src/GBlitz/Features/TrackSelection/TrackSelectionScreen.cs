@@ -30,7 +30,9 @@ internal sealed class TrackSelectionScreen(
     /// </returns>
     public TrackStep Choose(TimeSpan limit, out TrackDesign track)
     {
+        selection.Start();
         view.Enter(selection);
+        audio.Start();
         var started = Stopwatch.GetTimestamp();
         var last = started;
         while (true)
@@ -47,13 +49,24 @@ internal sealed class TrackSelectionScreen(
 
             var step = selection.Handle(user);
             track = selection.Current;
-            audio.Play(step);
+            audio.Play(step, selection);
             if (step == TrackStep.Moved)
             {
                 view.Enter(selection);
             }
+            else if (step == TrackStep.Chosen)
+            {
+                view.Leave();
+            }
 
             view.Update(MathF.Min(elapsed, MaxFrameSeconds));
+            audio.Follow(view.HasArrived);
+            if (step == TrackStep.None && view.HasLeft && !audio.IsSpeaking)
+            {
+                // the countdown would have cut off the track's name
+                step = TrackStep.Finished;
+            }
+
             if (isVisible)
             {
                 view.Draw(frame, selection);
