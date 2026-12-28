@@ -347,6 +347,11 @@ G-Blitz is a desktop game built directly on SDL3, without a game engine. In user
 - Game rules and physics never reference SDL, the GPU, or the wall clock. They are plain C#, advance in fixed time steps, and give the same result for the same input. Tests, ghosts, and replays depend on that.
 - Rendering reads simulation state and never changes it. It interpolates between steps, so the frame rate doesn't affect gameplay.
 
+### Track design
+
+- Plan for about 20 racers on a track. A glider is 4.4 m wide for collisions, and tracks are 26 m wide by default.
+- Leave room for at least two gliders (10 m or more) to get past obstacles, unless the spot is meant as a chokepoint.
+
 ### Frame loop
 
 - Code that runs every frame doesn't allocate on the managed heap: no LINQ, capturing lambdas, string formatting, or boxing. Reuse buffers; prefer `Span<T>` and structs.
