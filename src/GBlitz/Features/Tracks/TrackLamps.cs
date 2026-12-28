@@ -33,7 +33,10 @@ internal sealed class TrackLamps
             var frame = track.FrameAt(i * TrackModel.PoleSpacing);
             // alternating between both sides
             var lateral = (i % 2 == 0 ? 1 : -1) * track.Layout.HalfWidth;
-            _places[i] = frame.Position + frame.Right * lateral + frame.Up * Height;
+            // in a tube, they hang along its axis, where no glider gets
+            _places[i] = frame.IsCurled
+                ? frame.Position + frame.Up / frame.Curl
+                : frame.Position + frame.Right * lateral + frame.Up * Height;
             _colors[i] = frame.HasSurface ? color : Vector3.Zero;
         }
     }

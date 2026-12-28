@@ -184,6 +184,9 @@ flowchart LR
 
 The same inputs always lead to exactly the same race, at any frame rate. Handling is tuned in `GliderTuning.cs`.
 
+Parts of a layout can curl up into a tube, which gliders drive through on the inside, all the way up the walls and across
+the ceiling. No track offered to players has one yet: `--track tube` leads to a plain test track for tuning how it feels.
+
 A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of
 bends, climbs, and twists (`DarkAbyss.cs`). Its looks are in `GBlitz/Features/Tracks`: `TrackRoster.cs` says which faction
 it belongs to, which music plays, and what light it has, and a class for each world generates everything around the track.

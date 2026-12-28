@@ -63,6 +63,28 @@ public static class TrackRoster
             Particles = new Vector3(1.6f, 0.75f, 0.45f),
         };
 
+    /// <summary>
+    /// Not offered to players: only <see cref="Find"/> knows it, so `--track tube` leads there. For tuning how tubes feel.
+    /// Borrows Dark Abyss's sounds.
+    /// </summary>
+    public static TrackDesign TestTube { get; } =
+        new()
+        {
+            Faction = TalonFederation.Faction,
+            Description = "A tube to try out.",
+            Callout = "announcer/dark_abyss.wav",
+            Music = "music/dark-abyss.mp3",
+            Layout = Simulation.Tracks.TestTube.Layout,
+            CreateScenery = _ => new TestGround(),
+            Atmosphere = BlizzardPeak.Atmosphere,
+            HazeDensity = 0.00055f,
+            GroundHeight = TestGround.GroundHeight - 1,
+            Lights = new Vector3(2.6f, 0.9f, 0.15f),
+            Lines = new Vector3(1.2f, 0.4f, 0.05f),
+            LampLight = new Vector3(60, 30, 12),
+            Particles = new Vector3(1.6f, 0.75f, 0.45f),
+        };
+
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } = [BlizzardPeak, DarkAbyss];
 
@@ -72,9 +94,8 @@ public static class TrackRoster
     /// <exception cref="ArgumentException">There is no such track, or more than one.</exception>
     public static TrackDesign Find(string name)
     {
-        var matches = All.Where(track =>
-                track.Name.Contains(name, StringComparison.OrdinalIgnoreCase)
-            )
+        var matches = All.Append(TestTube)
+            .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]
             ? match

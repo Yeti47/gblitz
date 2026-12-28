@@ -31,11 +31,13 @@ void main() {
     // patterns fade out where they get smaller than a pixel
     float fine = clamp(2.0 - pixel.y, 0.0, 1.0), coarse = clamp(2.0 - pixel.y / 6.0, 0.0, 1.0);
 
-    // the panels end exactly at the rails and in the middle
-    vec2 uv = vec2(across, -along) / inTrack.x;
+    // the panels end exactly at the rails and in the middle. Their size is that of a 26 m wide track, or they would be
+    // smeared where a tube widens the surface
+    const float panel = 13.0;
+    vec2 uv = vec2(across, -along) / panel;
     vec3 surface = texture(baseColorMap, uv).rgb, orm = texture(ormMap, uv).rgb;
     // long sections of different age keep the panels from looking all the same
-    float section = fract(sin(dot(floor(vec2(across / inTrack.x, along / (inTrack.x * 3.0))), vec2(12.9898, 78.233))) * 43758.5);
+    float section = fract(sin(dot(floor(vec2(across / panel, along / (panel * 3.0))), vec2(12.9898, 78.233))) * 43758.5);
     vec3 albedo = surface * material.baseColor.rgb * (0.85 + 0.3 * section);
     float roughness = orm.g * material.metallicRoughness.y;
     // paint is worn where the surface below is dark

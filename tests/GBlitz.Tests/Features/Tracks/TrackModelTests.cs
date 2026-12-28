@@ -68,6 +68,37 @@ public sealed class TrackModelTests
     }
 
     [Fact]
+    public void Tube_IsDrawnWhereThePhysicsExpectIt_AndWithoutRailsWhereClosed()
+    {
+        var design = TrackRoster.TestTube;
+        var track = new Track(design.Layout);
+        var model = new TrackModel(track, design, design.CreateScenery(track)).Build();
+        var surface = model.Meshes.Single(mesh => mesh.Material.Surface == SurfaceKind.Track);
+
+        foreach (var vertex in surface.Vertices)
+        {
+            var location = track.Locate(vertex.Position, vertex.Uv.Y);
+            Assert.Equal(0, location.Height, tolerance: 0.05f);
+            Assert.True(Vector3.Dot(vertex.Normal, location.Frame.Up) > 0.99f);
+        }
+
+        foreach (var mesh in model.Meshes)
+        {
+            for (var i = 0; i < mesh.Indices.Length; i += 3)
+            {
+                var a = mesh.Vertices[mesh.Indices[i]];
+                var b = mesh.Vertices[mesh.Indices[i + 1]].Position;
+                var c = mesh.Vertices[mesh.Indices[i + 2]].Position;
+
+                Assert.True(
+                    Vector3.Dot(Vector3.Cross(b - a.Position, c - a.Position), a.Normal) > -1e-3f,
+                    $"{mesh.Name} at {a.Position}"
+                );
+            }
+        }
+    }
+
+    [Fact]
     public void Crystals_StayAwayFromTheTrack()
     {
         var (track, model) = Worlds[TrackRoster.BlizzardPeak.Name];

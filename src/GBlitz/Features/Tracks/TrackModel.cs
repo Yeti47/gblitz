@@ -25,6 +25,12 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
     private const float MetalTile = 6;
 
+    // Across the surface, where it is curled: enough for a closed tube of 12 m radius to look round.
+    private const int CurledStrips = 48;
+    private const float TubeLightSpacing = 35; // rings of light inside a tube, where there is little else to see by
+    private const float TubeLightLength = 1;
+    private const float TubeLightLift = 0.05f;
+
     // Booster pads: arrows of light on a dark plate, just far enough above the surface to never flicker.
     private const float PadHeight = 0.05f;
     private const float ArrowSpacing = 3.5f;
@@ -48,6 +54,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         AddArches();
         AddBoosterPads();
         AddPillars();
+        AddTubeLights();
         IEnumerable<MeshData> meshes =
         [
             _surface.Build(
@@ -93,71 +100,135 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
             var distance = (i * length, (i + 1) * length);
             AddSurface(from, i * length, to, (i + 1) * length);
-            Extrude(
-                _structure,
-                from,
-                to,
-                distance,
-                new(-_halfWidth, -Track.Thickness),
-                new(_halfWidth, -Track.Thickness),
-                -from.Up
-            );
+            AddUnderside(from, to, distance);
+            if (from.IsClosed && to.IsClosed)
+            {
+                continue; // no edges, and so no rails
+            }
+
             foreach (var side in (ReadOnlySpan<float>)[-1, 1])
             {
-                var inner = side * _halfWidth;
-                var outer = side * (_halfWidth + RailWidth);
+                var near = from.At(side * from.HalfWidth);
+                var far = to.At(side * to.HalfWidth);
+                var outer = side * RailWidth;
                 var top = Track.RailHeight;
                 Extrude(
                     _structure,
-                    from,
-                    to,
+                    near,
+                    far,
                     distance,
-                    new(inner, top),
-                    new(inner, 0),
-                    from.Right * -side
+                    new(0, top),
+                    new(0, 0),
+                    near.Right * -side
                 );
                 Extrude(
                     _structure,
-                    from,
-                    to,
+                    near,
+                    far,
                     distance,
                     new(outer, -Track.Thickness),
                     new(outer, top),
-                    from.Right * side
+                    near.Right * side
                 );
                 Extrude(
                     _structure,
-                    from,
-                    to,
+                    near,
+                    far,
                     distance,
-                    new(inner, -Track.Thickness),
+                    new(0, -Track.Thickness),
                     new(outer, -Track.Thickness),
-                    -from.Up
+                    -near.Up
                 );
                 // dashes instead of a line: only something that repeats shows how fast it goes by
                 var isLit = i / DashSegments % 2 == 0;
                 Extrude(
                     isLit ? _lights : _structure,
-                    from,
-                    to,
+                    near,
+                    far,
                     distance,
-                    new(inner, top),
+                    new(0, top),
                     new(outer, top),
-                    from.Up
+                    near.Up
                 );
             }
         }
     }
 
+    private static int StripCount(in TrackFrame from, in TrackFrame to) =>
+        from.IsCurled || to.IsCurled ? CurledStrips : 1;
+
+    /// <summary>A place across the surface, from the left edge (0) to the right one (1).</summary>
+    private static TrackFrame Across(in TrackFrame frame, float share) =>
+        frame.At((2 * share - 1) * frame.HalfWidth);
+
     private void AddSurface(in TrackFrame from, float start, in TrackFrame to, float end)
     {
         var strip = StripAt((start + end) / 2);
-        var a = _surface.Add(SurfaceVertex(from, start, -_halfWidth, strip));
-        var b = _surface.Add(SurfaceVertex(from, start, _halfWidth, strip));
-        var c = _surface.Add(SurfaceVertex(to, end, _halfWidth, strip));
-        var d = _surface.Add(SurfaceVertex(to, end, -_halfWidth, strip));
-        _surface.Triangle(a, b, c);
-        _surface.Triangle(a, c, d);
+        var strips = StripCount(from, to);
+        for (var i = 0; i < strips; i++)
+        {
+            var (left, right) = ((float)i / strips, (float)(i + 1) / strips);
+            var a = _surface.Add(SurfaceVertex(from, start, left, strip));
+            var b = _surface.Add(SurfaceVertex(from, start, right, strip));
+            var c = _surface.Add(SurfaceVertex(to, end, right, strip));
+            var d = _surface.Add(SurfaceVertex(to, end, left, strip));
+            _surface.Triangle(a, b, c);
+            _surface.Triangle(a, c, d);
+        }
+    }
+
+    private void AddUnderside(
+        in TrackFrame from,
+        in TrackFrame to,
+        (float Start, float End) distance
+    )
+    {
+        var strips = StripCount(from, to);
+        for (var i = 0; i < strips; i++)
+        {
+            var (left, right) = ((float)i / strips, (float)(i + 1) / strips);
+            var outward = -Across(from, (left + right) / 2).Up;
+            _structure.Strip(
+                Below(Across(from, left)),
+                Below(Across(from, right)),
+                Below(Across(to, right)),
+                Below(Across(to, left)),
+                outward,
+                distance.Start,
+                distance.End
+            );
+        }
+
+        static Vector3 Below(in TrackFrame frame) => frame.Position - frame.Up * Track.Thickness;
+    }
+
+    private void AddTubeLights()
+    {
+        for (var distance = 0f; distance < track.Length; distance += TubeLightSpacing)
+        {
+            var from = track.FrameAt(distance);
+            var to = track.FrameAt(distance + TubeLightLength);
+            if (!from.IsClosed || !to.IsClosed)
+            {
+                continue;
+            }
+
+            for (var i = 0; i < CurledStrips; i++)
+            {
+                var (left, right) = ((float)i / CurledStrips, (float)(i + 1) / CurledStrips);
+                _lights.Strip(
+                    Above(Across(from, left)),
+                    Above(Across(from, right)),
+                    Above(Across(to, right)),
+                    Above(Across(to, left)),
+                    Across(from, (left + right) / 2).Up,
+                    distance,
+                    distance + TubeLightLength
+                );
+            }
+        }
+
+        static Vector3 Above(in TrackFrame frame) => frame.Position + frame.Up * TubeLightLift;
     }
 
     /// <summary>The recharge strip at a distance, or one without a width.</summary>
@@ -169,15 +240,23 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private Vertex SurfaceVertex(
         in TrackFrame frame,
         float distance,
-        float lateral,
+        float share,
         in RechargeStrip strip
-    ) =>
-        new(
-            frame.Position + frame.Right * lateral,
-            frame.Up,
-            new Vector4(_halfWidth, IsJumpAhead(distance) ? 1 : 0, strip.Lateral, strip.Width / 2),
-            new Vector2(lateral, distance)
+    )
+    {
+        var place = Across(frame, share);
+        return new(
+            place.Position,
+            place.Up,
+            new Vector4(
+                frame.HalfWidth,
+                IsJumpAhead(distance) ? 1 : 0,
+                strip.Lateral,
+                strip.Width / 2
+            ),
+            new Vector2((2 * share - 1) * frame.HalfWidth, distance)
         );
+    }
 
     private bool IsJumpAhead(float distance) =>
         track.Layout.Gaps.Any(gap => IsShortlyBefore(distance, gap.Start))
@@ -222,6 +301,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             var top = frame.Position.Y - Track.Thickness;
             if (
                 frame.HasSurface
+                && !frame.IsCurled
                 && frame.GravityUp == Vector3.UnitY
                 && top - bottom < MaxPillarHeight
             )
@@ -340,7 +420,8 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             distance += PoleSpacing
         )
         {
-            if (!track.FrameAt(distance).HasSurface)
+            var frame = track.FrameAt(distance);
+            if (!frame.HasSurface || frame.IsCurled)
             {
                 continue;
             }
@@ -376,7 +457,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             }
 
             last = distance;
-            if (IsFlightLikely(distance))
+            if (IsFlightLikely(distance) || track.FrameAt(distance).IsCurled)
             {
                 continue;
             }
@@ -415,13 +496,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
     private Matrix4x4 PlaceAt(float distance, float lateral)
     {
-        var frame = track.FrameAt(distance);
+        var frame = track.FrameAt(distance).At(lateral);
         // CreateWorld wants what -Z faces, so this makes +Z the racing direction
-        return Matrix4x4.CreateWorld(
-            frame.Position + frame.Right * lateral,
-            -frame.Forward,
-            frame.Up
-        );
+        return Matrix4x4.CreateWorld(frame.Position, -frame.Forward, frame.Up);
     }
 
     private static MaterialData Glowing(Vector3 light) =>

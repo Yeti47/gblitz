@@ -17,6 +17,9 @@ public sealed record TrackLayout
     /// <summary>Distance from the centre line to either edge.</summary>
     public float HalfWidth { get; init; } = 13;
 
+    /// <summary>Stretches that curl up into a tube, which gliders drive through on the inside.</summary>
+    public IReadOnlyList<Tube> Tubes { get; init; } = [];
+
     /// <summary>Stretches without a surface, to be jumped across.</summary>
     public IReadOnlyList<TrackGap> Gaps { get; init; } = [];
 
@@ -47,6 +50,31 @@ public readonly record struct TrackPoint(float X, float Y, float Z)
 
     /// <summary>The place.</summary>
     public Vector3 Position => new(X, Y, Z);
+}
+
+/// <summary>
+/// A stretch where the surface curls up until its edges meet overhead, and unrolls again. Inside, "down" is towards the
+/// wall, so a glider can drive all the way around.
+/// </summary>
+/// <param name="Start">Where it begins to curl, in metres from the start line.</param>
+/// <param name="Length">From there to where it is flat again, including both transitions.</param>
+/// <param name="Radius">
+/// Of the closed tube, from its axis to the wall. 12 m is about 75 m around, almost three times the width of a flat track.
+/// </param>
+public readonly record struct Tube(float Start, float Length, float Radius = 12)
+{
+    /// <summary>How far it takes to close, and again to open. Shorter, and the walls rise too fast to follow.</summary>
+    public const float CurlLength = 150;
+
+    /// <summary>Where it is flat again.</summary>
+    public float End => Start + Length;
+
+    /// <summary>How far the surface has curled up at a distance from the start line: 0 is flat, 1 is closed.</summary>
+    public float ClosureAt(float distance)
+    {
+        var share = Math.Clamp(MathF.Min(distance - Start, End - distance) / CurlLength, 0, 1);
+        return share * share * (3 - 2 * share);
+    }
 }
 
 /// <summary>A hole across the whole width of the track.</summary>

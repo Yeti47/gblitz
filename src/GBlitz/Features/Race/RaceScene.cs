@@ -244,7 +244,7 @@ internal sealed class RaceScene : IDisposable
         }
 
         var frame = below.Frame;
-        var position = frame.Position + frame.Right * below.Lateral + frame.Up * 0.08f;
+        var position = frame.Position + frame.Up * 0.08f;
         return Matrix4x4.CreateWorld(position, -frame.Forward, frame.Up);
     }
 }

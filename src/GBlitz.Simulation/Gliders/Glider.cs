@@ -24,6 +24,10 @@ public sealed class Glider
     private const float AirLeveling = 2.5f;
     private const float NothingBelow = 1000;
     private const float MinCarveSpeed = 1; // slower than this, there is no direction of travel to speak of
+
+    // Of a tube's radius: up to this far from the wall, gravity turns with the wall below. Jumps stay within it.
+    private const float TubeWallReach = 0.5f;
+    private const float TubeRollRate = 6; // radians per second, so that coming from across the tube doesn't snap
     private const float Bounce = 0.35f; // sideways speed kept after hitting something
     private const float EdgeBounce = 0.12f;
     private const float RockReach = 1.7f; // rocks are round, and so is this: the wing tips may slip past
@@ -51,6 +55,8 @@ public sealed class Glider
     private float _safeDistance;
     private float _safeAltitude;
     private float _flightDistance; // the part of the track it flies along
+    private Vector3 _flightTrackUp = Vector3.UnitY; // the track's gravity there
+    private float _flightRoll; // how far around a tube's wall gravity points, in radians
 
     /// <summary>Places a glider on the track.</summary>
     /// <param name="track">The track.</param>
@@ -229,6 +235,7 @@ public sealed class Glider
         travel = Carve(travel, Forward, Right, grip, seconds);
         travel += Forward * (Accelerate(input, forwardSpeed, 1, seconds) - forwardSpeed);
         travel -= Forward * BrakingLoss(input.Brake, forwardSpeed, seconds);
+        var before = here;
 
         var jump = UpdatePads(input, seconds);
         if (jump > 0)
@@ -245,7 +252,7 @@ public sealed class Glider
 
         SideVelocity = Right * SideThrust.Speed;
         Velocity = travel + Up * liftSpeed + SideVelocity;
-        Position += Velocity * seconds;
+        Position = _track.Reshape(Position + Velocity * seconds, before);
         here = _track.Locate(Position, Distance);
         Distance = here.Distance;
         GravityUp = here.Frame.GravityUp;
@@ -266,12 +273,15 @@ public sealed class Glider
         IsAirborne = true;
         PadCharge = 0;
         _flightDistance = Distance;
+        _flightTrackUp = _track.FrameAt(Distance).GravityUp;
+        var place = _track.Locate(Position, Distance);
+        _flightRoll = place.Lateral * place.Frame.Curl;
         _pitch = MathF.Asin(Math.Clamp(Vector3.Dot(Forward, GravityUp), -1, 1));
     }
 
     private void Fly(in GliderInput input, float seconds)
     {
-        FollowGravity();
+        FollowGravity(seconds);
         IsHovering = input.Pads && HoverEnergy > 0;
         UpdateSlide(HoverEnergy > 0 ? input.Slide : 0, seconds);
         var boosters = IsHovering ? 1 : MathF.Abs(Slide) / 2;
@@ -303,17 +313,23 @@ public sealed class Glider
         SideVelocity = right * SideThrust.Speed;
         Velocity = travel + GravityUp * Fall(climbRate, pull, dive, seconds) + SideVelocity;
         var before = Position;
-        Position += Velocity * seconds;
+        var start = _track.Locate(Position, _flightDistance);
+        Position = _track.Reshape(Position + Velocity * seconds, start);
         CollideWithGapEdges(before);
         CollideWithRocks();
         Height = NothingBelow;
         var along = _track.Locate(Position, _flightDistance);
         _flightDistance = along.Distance;
         var isAboveTrack = _track.TryFindBelow(Position, GravityUp, out var below);
+        if (!isAboveTrack && along.Frame.IsCurled)
+        {
+            CollideWithTrack(along); // beyond the edge of a tube that is opening
+        }
+
         if (isAboveTrack)
         {
             // In a loop, another part of it can be below. Going by its direction of gravity would throw the glider around.
-            if (below.Frame.GravityUp == GravityUp)
+            if (_track.FrameAt(below.Distance).GravityUp == _flightTrackUp)
             {
                 _flightDistance = below.Distance;
             }
@@ -338,31 +354,66 @@ public sealed class Glider
     /// nowhere, and one in a loop straight into its other side. Where the track twists, the glider stays above it: otherwise
     /// the track would swing right through the glider.
     /// </summary>
-    private void FollowGravity()
+    private void FollowGravity(float seconds)
     {
         var frame = _track.FrameAt(_flightDistance);
+        RollGravity(frame, seconds);
         var up = frame.GravityUp;
-        if (up == GravityUp)
+        if (up == _flightTrackUp)
         {
+            GravityUp = Rolled(up, frame);
             return;
         }
 
-        var axis = Vector3.Cross(GravityUp, up);
+        var axis = Vector3.Cross(_flightTrackUp, up);
         var sin = axis.Length();
         if (sin > 1e-6f)
         {
-            var angle = MathF.Atan2(sin, Vector3.Dot(GravityUp, up));
+            var angle = MathF.Atan2(sin, Vector3.Dot(_flightTrackUp, up));
             var turn = Quaternion.CreateFromAxisAngle(axis / sin, angle);
             Velocity = Vector3.Transform(Velocity, turn);
             Forward = Vector3.Normalize(Vector3.Transform(Forward, turn));
             Up = Vector3.Normalize(Vector3.Transform(Up, turn));
             // only the twist: bends upwards and downwards are part of the way that the glider flies anyway
-            var twist = Quaternion.CreateFromAxisAngle(frame.Forward, Twist(GravityUp, up, frame));
+            var twist = Quaternion.CreateFromAxisAngle(
+                frame.Forward,
+                Twist(_flightTrackUp, up, frame)
+            );
             Position = frame.Position + Vector3.Transform(Position - frame.Position, twist);
         }
 
-        GravityUp = up;
+        _flightTrackUp = up;
+        GravityUp = Rolled(up, frame);
     }
+
+    /// <summary>
+    /// In a tube, "down" is the wall that the glider is closest to. Near the axis, there is no telling which one that is,
+    /// so it keeps falling where it did before.
+    /// </summary>
+    private void RollGravity(in TrackFrame frame, float seconds)
+    {
+        var target = 0f;
+        if (frame.IsCurled)
+        {
+            var place = _track.Locate(Position, _flightDistance);
+            if (place.Height > TubeWallReach / place.Frame.Curl)
+            {
+                return;
+            }
+
+            target = place.Lateral * place.Frame.Curl;
+        }
+
+        var step = TubeRollRate * seconds;
+        var turn = MathF.IEEERemainder(target - _flightRoll, MathF.Tau);
+        _flightRoll = MathF.Abs(turn) <= step ? target : _flightRoll + MathF.CopySign(step, turn);
+    }
+
+    /// <summary>The track's gravity, turned around a tube's wall.</summary>
+    private Vector3 Rolled(Vector3 up, in TrackFrame frame) =>
+        _flightRoll == 0
+            ? up
+            : Vector3.Transform(up, Quaternion.CreateFromAxisAngle(frame.Forward, -_flightRoll));
 
     /// <summary>The angle between two directions, as seen along the track.</summary>
     private static float Twist(Vector3 from, Vector3 to, in TrackFrame frame) =>
@@ -551,15 +602,24 @@ public sealed class Glider
     private void CollideWithTrack(in TrackLocation here)
     {
         // Where the track twists away below a glider, it rises above the rail for a moment. That is no way off the track.
-        var isBehindRail = !IsAirborne || here.Height - BellyDepth < Track.RailHeight;
-        if (isBehindRail && here.Frame.HasSurface)
+        var isBehindRail =
+            !IsAirborne || here.Frame.IsCurled || here.Height - BellyDepth < Track.RailHeight;
+        if (isBehindRail && here.Frame.HasSurface && !here.Frame.IsClosed)
         {
-            var limit = _track.Layout.HalfWidth - HalfWidth;
+            var limit = here.Frame.HalfWidth - HalfWidth;
             var excess = MathF.Abs(here.Lateral) - limit;
             if (excess > 0)
             {
-                Scraping = MathF.Sign(here.Lateral);
-                HitRail(here.Frame.Right * Scraping, excess, here.Frame);
+                var side = MathF.Sign(here.Lateral);
+                if (here.Frame.IsCurled)
+                {
+                    GuideIntoTrack(here, side * limit);
+                }
+                else
+                {
+                    Scraping = side;
+                    HitRail(here.Frame.Right * side, excess, here.Frame);
+                }
             }
         }
 
@@ -567,6 +627,22 @@ public sealed class Glider
         {
             CollideWithObstacle(obstacle, here);
         }
+    }
+
+    /// <summary>
+    /// Where a tube opens or closes, its edges move across the glider. They only guide it along: a glider on the ceiling
+    /// is brought down without any harm.
+    /// </summary>
+    private void GuideIntoTrack(in TrackLocation here, float lateral)
+    {
+        var edge = _track.FrameAt(here.Distance).At(lateral);
+        var outward = here.Frame.Right * MathF.Sign(here.Lateral);
+        Velocity -= outward * MathF.Max(0, Vector3.Dot(Velocity, outward));
+        // the nose, too, or it would still point at the rail when the surface has become flat again
+        Forward = Vector3.Normalize(
+            Forward - outward * MathF.Max(0, Vector3.Dot(Forward, outward))
+        );
+        Position = edge.Position + edge.Up * here.Height;
     }
 
     /// <summary>A jump that is too short ends at the front of the track on the other side.</summary>
@@ -650,7 +726,7 @@ public sealed class Glider
     private void CollideWithObstacle(in Obstacle obstacle, in TrackLocation here)
     {
         var along = _track.Difference(obstacle.Distance, here.Distance);
-        var across = here.Lateral - obstacle.Lateral;
+        var across = here.Frame.Across(obstacle.Lateral, here.Lateral);
         var alongDepth = obstacle.Length / 2 + HalfLength - MathF.Abs(along);
         var acrossDepth = obstacle.Width / 2 + HalfWidth - MathF.Abs(across);
         var topDepth = obstacle.Height - (here.Height - BellyDepth);
@@ -782,11 +858,11 @@ public sealed class Glider
 
     private void PlaceOnTrack(float distance, float lateral)
     {
-        var frame = _track.FrameAt(distance);
+        var frame = _track.FrameAt(distance).At(lateral);
         Distance = distance;
         Forward = frame.Forward;
         Up = frame.Up;
-        Position = frame.Position + frame.Right * lateral + frame.Up * _tuning.HoverHeight;
+        Position = frame.Position + frame.Up * _tuning.HoverHeight;
         Velocity = Vector3.Zero;
         IsAirborne = false;
         IsHovering = false;

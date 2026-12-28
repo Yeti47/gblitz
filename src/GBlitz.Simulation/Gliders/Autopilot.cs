@@ -14,6 +14,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float ReactionDistance = 18;
     private const float LookaheadSeconds = 0.3f;
     private const float SteerGain = 3.5f;
+    private const float WallShare = 0.8f; // of its way up a tube's wall that it aims for
 
     // turning ability relative to normal steering; a slide would allow 2
     private const float SlideCornering = 1.3f;
@@ -45,7 +46,11 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
             : glider.Distance;
         var speed = MathF.Max(glider.Speed, 0);
         var ahead = track.FrameAt(_distance + ReactionDistance + speed * LookaheadSeconds);
-        var target = ahead.Position + ahead.Right * Lane(glider, speed);
+        // In a tube, there is no need to come down: it stays about as far up the wall as it is, drifting back to the floor.
+        var lane = ahead.IsCurled
+            ? track.Locate(glider.Position, _distance).Lateral * WallShare
+            : Lane(glider, speed);
+        var target = ahead.At(lane).Position;
         var direction = Vector3.Normalize(target - glider.Position);
         var steer = Math.Clamp(Vector3.Dot(direction, glider.Right) * SteerGain, -1, 1);
         var limit = SpeedLimit(_distance, speed);

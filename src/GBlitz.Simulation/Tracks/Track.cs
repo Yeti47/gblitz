@@ -38,6 +38,7 @@ public sealed class Track
     private readonly BoosterPad[] _boosterPads;
     private readonly Rock[] _rocks;
     private readonly float _spacing;
+    private readonly Tube[] _tubes;
 
     /// <summary>Builds the track.</summary>
     /// <param name="layout">Its layout.</param>
@@ -56,10 +57,20 @@ public sealed class Track
         _gaps = [.. layout.Gaps];
         _rechargeStrips = [.. layout.RechargeStrips];
         _boosterPads = [.. layout.BoosterPads];
+        _tubes = [.. layout.Tubes];
+        CheckTubes(layout);
         CheckDirections(layout);
         var samples = Resample(layout.Points, out var length);
         Length = length;
         _spacing = length / samples.Length;
+        if (_tubes.Any(tube => tube.Start < 0 || tube.End > length))
+        {
+            throw new ArgumentException(
+                $"Track '{layout.Name}' has a tube that doesn't end before the start line. It is {length:F0} m long.",
+                nameof(layout)
+            );
+        }
+
         _frames = BuildFrames(samples);
         // banking lowers one of the edges
         LowestAltitude = _frames.Min(frame =>
@@ -126,7 +137,7 @@ public sealed class Track
         {
             if (
                 Wrap(place.Distance - strip.Start) <= strip.Length
-                && MathF.Abs(place.Lateral - strip.Lateral) <= strip.Width / 2
+                && MathF.Abs(place.Frame.Across(strip.Lateral, place.Lateral)) <= strip.Width / 2
             )
             {
                 return true;
@@ -145,7 +156,7 @@ public sealed class Track
         {
             if (
                 Wrap(place.Distance - pad.Start) <= pad.Length
-                && MathF.Abs(place.Lateral - pad.Lateral) <= pad.Width / 2
+                && MathF.Abs(place.Frame.Across(pad.Lateral, place.Lateral)) <= pad.Width / 2
             )
             {
                 return true;
@@ -198,11 +209,35 @@ public sealed class Track
     }
 
     /// <summary>
+    /// Carries a point along with a surface that changes its shape: it keeps its place across the track and its height,
+    /// while a tube closes or opens around it. Elsewhere, the point stays where it is.
+    /// </summary>
+    /// <param name="point">Where the point got to, as if the shape hadn't changed.</param>
+    /// <param name="before">Where it came from.</param>
+    /// <returns>Where the surface takes it.</returns>
+    public Vector3 Reshape(Vector3 point, in TrackLocation before)
+    {
+        var here = Locate(point, before.Distance);
+        if (here.Frame.Curl == before.Frame.Curl)
+        {
+            return point;
+        }
+
+        var middle = FrameAt(here.Distance);
+        var (lateral, height) = (middle with { Curl = before.Frame.Curl }).Project(point);
+        var surface = middle.At(lateral);
+        return surface.Position + surface.Up * height;
+    }
+
+    /// <summary>
     /// Finds the surface a flying glider is above, anywhere on the track. This is what makes shortcuts work:
     /// it doesn't matter where the flight began.
     /// </summary>
     /// <param name="point">The glider. Once it is below a surface, that one can't catch it any more.</param>
-    /// <param name="up">The opposite of where it falls. Surfaces that face elsewhere, like ceilings, don't count.</param>
+    /// <param name="up">
+    /// The opposite of where it falls. Surfaces that face elsewhere, like ceilings, don't count. In a tube, every wall
+    /// does.
+    /// </param>
     /// <param name="location">Its location relative to the closest surface below.</param>
     /// <returns>False when there is nothing to land on.</returns>
     public bool TryFindBelow(Vector3 point, Vector3 up, out TrackLocation location)
@@ -216,7 +251,7 @@ public sealed class Track
             if (
                 MathF.Abs(Vector3.Dot(offset, _frames[i].Forward)) > _spacing
                 || !_frames[i].HasSurface
-                || Vector3.Dot(_frames[i].GravityUp, up) < MinAgreement
+                || !_frames[i].IsCurled && Vector3.Dot(_frames[i].GravityUp, up) < MinAgreement
             )
             {
                 continue;
@@ -225,7 +260,7 @@ public sealed class Track
             var candidate = LocateAt(point, i);
             if (
                 candidate.Frame.HasSurface
-                && MathF.Abs(candidate.Lateral) <= Layout.HalfWidth
+                && MathF.Abs(candidate.Lateral) <= candidate.Frame.HalfWidth
                 && candidate.Height >= 0
                 && (!found || candidate.Height < location.Height)
             )
@@ -251,12 +286,12 @@ public sealed class Track
             1
         );
         var frame = Between(index, fraction);
-        var offset = point - frame.Position;
+        var (lateral, height) = frame.Project(point);
         return new TrackLocation(
             Wrap((index + fraction) * _spacing),
-            Vector3.Dot(offset, frame.Right),
-            Vector3.Dot(offset, frame.Up),
-            frame
+            lateral,
+            height,
+            frame.At(lateral)
         );
     }
 
@@ -274,10 +309,37 @@ public sealed class Track
             a.GravityUp == b.GravityUp
                 ? a.GravityUp
                 : Vector3.Normalize(Vector3.Lerp(a.GravityUp, b.GravityUp, fraction))
-        );
+        )
+        {
+            Curl = float.Lerp(a.Curl, b.Curl, fraction),
+            HalfWidth = float.Lerp(a.HalfWidth, b.HalfWidth, fraction),
+        };
     }
 
     private int WrapIndex(int index) => (index % _frames.Length + _frames.Length) % _frames.Length;
+
+    private static void CheckTubes(TrackLayout layout)
+    {
+        foreach (var tube in layout.Tubes)
+        {
+            if (tube.Length < 2 * Tube.CurlLength || tube.Radius * MathF.PI < layout.HalfWidth)
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' has a tube at {tube.Start} m that is too small. It needs a length of at least "
+                        + $"{2 * Tube.CurlLength} m, and a radius of at least {layout.HalfWidth / MathF.PI:F1} m.",
+                    nameof(layout)
+                );
+            }
+
+            if (layout.Gaps.Any(gap => gap.Start < tube.End && gap.End > tube.Start))
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' has a gap in the tube at {tube.Start} m. Move one of them.",
+                    nameof(layout)
+                );
+            }
+        }
+    }
 
     private static void CheckDirections(TrackLayout layout)
     {
@@ -331,7 +393,10 @@ public sealed class Track
                 );
             }
 
-            var bank = Math.Clamp(curvature[i] * BankPerCurvature, -MaxBank, MaxBank);
+            var (curl, halfWidth, closure) = CrossSectionAt(i * _spacing);
+            // a tube has no use for banking, which would only move it aside
+            var bank =
+                Math.Clamp(curvature[i] * BankPerCurvature, -MaxBank, MaxBank) * (1 - closure);
             var level = Vector3.Normalize(gravityUp[i] - forward[i] * steepness);
             var up = Vector3.Transform(level, Quaternion.CreateFromAxisAngle(forward[i], bank));
             frames[i] = new TrackFrame(
@@ -341,7 +406,11 @@ public sealed class Track
                 curvature[i],
                 !IsInGap(i * _spacing),
                 gravityUp[i]
-            );
+            )
+            {
+                Curl = curl,
+                HalfWidth = halfWidth,
+            };
         }
 
         return frames;
@@ -367,6 +436,22 @@ public sealed class Track
         }
 
         return result;
+    }
+
+    /// <summary>How the surface is shaped across the track. As it curls up, it widens until the edges meet.</summary>
+    private (float Curl, float HalfWidth, float Closure) CrossSectionAt(float distance)
+    {
+        foreach (var tube in _tubes)
+        {
+            var closure = tube.ClosureAt(distance);
+            if (closure > 0)
+            {
+                var halfWidth = float.Lerp(Layout.HalfWidth, tube.Radius * MathF.PI, closure);
+                return (closure / tube.Radius, halfWidth, closure);
+            }
+        }
+
+        return (0, Layout.HalfWidth, 0);
     }
 
     private bool IsInGap(float distance) =>
