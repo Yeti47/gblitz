@@ -15,6 +15,7 @@ public static class TrackRoster
         {
             Faction = TalonFederation.Faction,
             Description = "Fast and icy, with one gap to jump and one hairpin to fly across.",
+            Music = "music/blizzard-peak.mp3",
             Layout = Simulation.Tracks.BlizzardPeak.Layout,
             CreateScenery = track => new IceField(track),
             // matches the light in assets/skies/frostline.png, only with a higher sun, or everything would lie in shadow
@@ -39,6 +40,7 @@ public static class TrackRoster
         {
             Faction = TalonFederation.Faction,
             Description = "Down into a rift, upside down, and out of a loop into a leap.",
+            Music = "music/dark-abyss.mp3",
             Layout = Simulation.Tracks.DarkAbyss.Layout,
             CreateScenery = track => new CraterWorld(track),
             // matches assets/skies/abyss.png: a black sun gives little light, and most of it comes from the towers

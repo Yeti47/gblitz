@@ -25,6 +25,18 @@ public sealed class TrackRosterTests
         Assert.All(TrackRoster.All, track => Assert.Same(TalonFederation.Faction, track.Faction));
 
     [Fact]
+    public void EveryTrack_HasItsOwnMusic()
+    {
+        Assert.Distinct(TrackRoster.All.Select(track => track.Music));
+        Assert.All(TrackRoster.All, track =>
+            Assert.True(
+                File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", track.Music)),
+                track.Music
+            )
+        );
+    }
+
+    [Fact]
     public void Daylight_FadesOnlyBelowTheGround()
     {
         var abyss = TrackRoster.DarkAbyss;

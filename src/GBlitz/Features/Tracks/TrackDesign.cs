@@ -17,6 +17,9 @@ public sealed record TrackDesign
     /// <summary>What it is like to race on it, in one sentence.</summary>
     public required string Description { get; init; }
 
+    /// <summary>What plays during a race, as a file below the asset folder.</summary>
+    public required string Music { get; init; }
+
     /// <summary>Where it goes.</summary>
     public required TrackLayout Layout { get; init; }
 

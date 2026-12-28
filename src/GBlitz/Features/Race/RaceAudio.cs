@@ -7,7 +7,6 @@ namespace GBlitz.Features.Race;
 /// <summary>Everything audible in a race: the music, the announcer, and a glider that sounds the way it is flown.</summary>
 internal sealed class RaceAudio
 {
-    private const string Music = "music/track_01.mp3";
     private const float FullSpeed = 160;
     private const float HardHit = 35; // m/s
     private const float HardLanding = 26;
@@ -84,7 +83,8 @@ internal sealed class RaceAudio
     }
 
     /// <summary>Starts the music.</summary>
-    public void Start() => _music.Loop(Music);
+    /// <param name="music">The track's music, below the asset folder.</param>
+    public void Start(string music) => _music.Loop(music);
 
     /// <summary>Turns the music off or on.</summary>
     public void ToggleMusic() => _music.ToggleMute();

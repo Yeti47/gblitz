@@ -34,7 +34,7 @@ internal sealed class RaceGame(
         );
         using var view = start(setup);
         var timings = new FrameTimings(capacity: 5000);
-        audio.Start();
+        audio.Start(setup.Track.Music);
         var started = Stopwatch.GetTimestamp();
         var last = started;
         while (true)
