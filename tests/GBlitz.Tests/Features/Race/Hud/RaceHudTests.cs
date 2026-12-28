@@ -10,7 +10,7 @@ namespace GBlitz.Tests.Features.Race.Hud;
 
 public sealed class RaceHudTests
 {
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
     private static readonly HudFont Font = HudFont.Load(
         Path.Combine(AppContext.BaseDirectory, "Assets", "fonts")
     );

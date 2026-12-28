@@ -8,12 +8,16 @@ namespace GBlitz.Simulation.Tracks;
 /// <param name="Up">Away from the surface.</param>
 /// <param name="Curvature">1 / radius in 1/m; positive bends to the right.</param>
 /// <param name="HasSurface">False inside a gap.</param>
+/// <param name="GravityUp">
+/// The opposite of where things fall: straight up on ordinary stretches, away from the track where it holds gliders.
+/// </param>
 public readonly record struct TrackFrame(
     Vector3 Position,
     Vector3 Forward,
     Vector3 Up,
     float Curvature,
-    bool HasSurface
+    bool HasSurface,
+    Vector3 GravityUp
 )
 {
     /// <summary>Towards the right edge.</summary>

@@ -11,7 +11,7 @@ public sealed class RaceAudioTests
 
     private readonly FakeSoundPlayer _sounds = new();
     private readonly RaceSession _session = new(
-        new Track(FrostlineRing.Layout),
+        new Track(BlizzardPeak.Layout),
         new GliderTuning(),
         3,
         isDemo: false
@@ -94,6 +94,25 @@ public sealed class RaceAudioTests
         Play(new GliderInput(Throttle: 1, Turbo: true), 2);
 
         Assert.Equal(["turbo"], _sounds.Played);
+    }
+
+    [Fact]
+    public void BoosterPad_IsHeardOnce()
+    {
+        var track = new Track(
+            BlizzardPeak.Layout with
+            {
+                BoosterPads = [new(Start: 60, Length: 20, Lateral: 0, Width: 20)],
+            }
+        );
+        var session = new RaceSession(track, new GliderTuning(), 3, isDemo: false);
+        for (var time = 0f; time < 6; time += Frame)
+        {
+            session.Advance(new GliderInput(Throttle: 1), Frame);
+            _audio.Update(session, Frame);
+        }
+
+        Assert.Equal(["booster_pad"], _sounds.Played);
     }
 
     [Fact]

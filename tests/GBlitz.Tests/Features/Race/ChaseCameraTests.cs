@@ -190,6 +190,72 @@ public sealed class ChaseCameraTests
         Assert.True(settled < 0.05f, $"{settled}");
     }
 
+    [Fact]
+    public void Loop_TurnsTheCameraWithTheGlider()
+    {
+        const float radius = 76;
+        const float speed = 160;
+        var camera = new ChaseCamera();
+        Follow(camera, framesPerSecond: 60, seconds: 1);
+        for (var i = 0; i < 180; i++)
+        {
+            var (sin, cos) = MathF.SinCos(speed * i / 60f / radius);
+            var up = new Vector3(0, cos, -sin);
+            var position = new Vector3(0, radius, 100) - up * radius;
+            var forward = new Vector3(0, sin, cos);
+            camera.Update(
+                new GliderPose
+                {
+                    Position = position,
+                    Rotation = Quaternion.CreateFromAxisAngle(
+                        -Vector3.UnitX,
+                        speed * i / 60f / radius
+                    ),
+                    Travel = forward,
+                    Speed = speed,
+                    GravityUp = up,
+                },
+                1 / 60f
+            );
+
+            var offset = camera.Camera.Position - position;
+            Assert.InRange(Vector3.Dot(offset, up), 1.2f, 4.5f);
+            Assert.InRange(Vector3.Dot(offset, forward), -13, -6);
+        }
+    }
+
+    [Fact]
+    public void MovingTheNoseInTheAir_DoesNotMoveTheCameraSuddenly()
+    {
+        const float climbRate = 40;
+        const float frame = 1 / 60f;
+        var camera = new ChaseCamera();
+        var position = Vector3.Zero;
+        var last = Vector3.Zero;
+        var lastStep = Vector3.Zero;
+        for (var i = 0; i < 180; i++)
+        {
+            position += new Vector3(0, climbRate, 160) * frame;
+            // up and down again, about as quickly as a pilot can do it
+            var pitch = 0.38f * MathF.Sin(i * frame * 5);
+            camera.Update(
+                new GliderPose
+                {
+                    Position = position,
+                    Rotation = Quaternion.CreateFromAxisAngle(-Vector3.UnitX, pitch),
+                    Travel = Vector3.UnitZ,
+                    Speed = 160,
+                },
+                frame
+            );
+
+            var offset = camera.Camera.Position - position;
+            var step = offset - last;
+            Assert.True(i < 60 || Vector3.Distance(step, lastStep) < 0.06f, $"frame {i}");
+            (last, lastStep) = (offset, step);
+        }
+    }
+
     /// <summary>How far down the camera looks after two seconds, in radians.</summary>
     private static float Slope(ChaseCamera camera)
     {

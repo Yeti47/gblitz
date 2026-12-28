@@ -8,7 +8,7 @@ namespace GBlitz.Tests.Features.Race;
 
 public sealed class RaceSessionTests
 {
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
 
     [Fact]
     public void FrameRate_DoesNotChangeTheRace()

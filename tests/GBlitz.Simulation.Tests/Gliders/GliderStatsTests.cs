@@ -185,7 +185,7 @@ public sealed class GliderStatsTests
         {
             Assert.True(Balanced.TryShift(stat, points, out var stats));
             var tuning = stats.ToTuning();
-            var track = new Track(FrostlineRing.Layout);
+            var track = new Track(BlizzardPeak.Layout);
             var race = new TimeTrial(track, tuning, laps: 1);
             var pilot = new Autopilot(track, tuning);
             for (var i = 0; i < 60 * TimeTrial.StepRate && race.Phase < RacePhase.Finished; i++)

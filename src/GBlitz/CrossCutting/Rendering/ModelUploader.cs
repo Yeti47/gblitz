@@ -118,6 +118,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Track } => MeshPass.Track,
                 { Surface: SurfaceKind.Terrain } => MeshPass.Terrain,
                 { Surface: SurfaceKind.Mountain } => MeshPass.Mountain,
+                { Surface: SurfaceKind.Rock } => MeshPass.Rock,
                 { Surface: SurfaceKind.Sky } => MeshPass.Sky,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
                 { IsTransparent: true } => MeshPass.Transparent,

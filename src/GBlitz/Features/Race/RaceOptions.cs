@@ -1,4 +1,5 @@
 using GBlitz.Features.Gliders;
+using GBlitz.Features.Tracks;
 
 namespace GBlitz.Features.Race;
 
@@ -22,6 +23,11 @@ public sealed class RaceOptions
     /// </summary>
     public string Tune { get; set; } = "";
 
+    /// <summary>
+    /// The track's name, or a part of it. Also starts the race right away; Blizzard Peak, if only the glider is given.
+    /// </summary>
+    public string Track { get; set; } = "";
+
     /// <summary>The autopilot drives. Always on in benchmarks.</summary>
     public bool Demo { get; set; }
 
@@ -37,14 +43,18 @@ public sealed class RaceOptions
     /// <summary>Saves the last benchmark frame to this PNG file; empty for none.</summary>
     public string Screenshot { get; set; } = "";
 
-    /// <summary>The glider and everything else is decided: no need to ask the player.</summary>
-    public bool IsDecided => Glider.Length > 0 || Tune.Length > 0 || Demo || BenchmarkFrames > 0;
+    /// <summary>The glider, the track, and everything else is decided: no need to ask the player.</summary>
+    public bool IsDecided =>
+        Glider.Length > 0 || Tune.Length > 0 || Track.Length > 0 || Demo || BenchmarkFrames > 0;
 
-    /// <summary>The glider these options ask for.</summary>
-    /// <returns>The tuned glider. The Arctic Eagle, if no name is given.</returns>
-    public GliderSetup ToSetup()
+    /// <summary>The race these options ask for.</summary>
+    /// <returns>The tuned glider and the track. The Arctic Eagle and Blizzard Peak, if no names are given.</returns>
+    internal RaceSetup ToSetup()
     {
         var design = Glider.Length > 0 ? GliderRoster.Find(Glider) : GliderRoster.ArcticEagle;
-        return new GliderSetup(design, TuneOption.Apply(design.Stats, Tune));
+        return new RaceSetup(
+            new GliderSetup(design, TuneOption.Apply(design.Stats, Tune)),
+            Track.Length > 0 ? TrackRoster.Find(Track) : TrackRoster.BlizzardPeak
+        );
     }
 }

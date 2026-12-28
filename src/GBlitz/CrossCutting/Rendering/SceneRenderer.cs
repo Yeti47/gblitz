@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering.Hud;
@@ -24,6 +25,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 {
     /// <summary>The most models in one frame, counting every copy.</summary>
     public const int MaxInstances = 2048;
+
+    /// <summary>The most lamps in one frame. As many as in scene.glsl.</summary>
+    public const int MaxLamps = 16;
 
     // The shadow map knows nothing about the blocks. Half of them still cast about the same shadow as all.
     private const float MaxShadowDissolved = 0.5f;
@@ -109,6 +113,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             MaxInstances,
             nameof(scene)
         );
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(scene.Lamps.Length, MaxLamps, nameof(scene));
         _targets.Resize(frame.Width, frame.Height);
         _instances.Write(frame.Commands, scene.Transforms);
         _hudQuads.Write(frame.Commands, scene.Hud);
@@ -186,7 +191,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             inverse,
             new Vector4(scene.Camera.Position, 1),
             new Vector4(atmosphere.SunDirection, 0),
-            new Vector4(atmosphere.Sun, 0),
+            new Vector4(atmosphere.Sun * scene.Daylight, 0),
             new Vector4(
                 1f / RenderTargets.ShadowMapSize,
                 scene.ShadowRadius * 2 / RenderTargets.ShadowMapSize,
@@ -194,11 +199,13 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 0
             ),
             new Vector4(scene.HazeDensity, scene.HazeStart, atmosphere.Clouds, 0),
-            new Vector4(atmosphere.Zenith, 0),
-            new Vector4(atmosphere.Horizon, 0),
-            new Vector4(atmosphere.Below, 0),
+            new Vector4(atmosphere.Zenith * scene.Daylight, 0),
+            new Vector4(atmosphere.Horizon * scene.Daylight, 0),
+            new Vector4(atmosphere.Below * scene.Daylight, 0),
             new Vector4(atmosphere.Ground, 0),
-            new Vector4(atmosphere.Grid, 0)
+            new Vector4(atmosphere.Grid, 0),
+            new Vector4(scene.Lamps.Length, 0, 0, 0),
+            LampUniforms.Of(scene.Lamps)
         );
         var view = new ViewUniforms(
             viewProjection,
@@ -228,6 +235,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track);
         DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain);
         DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain);
+        DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock);
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -400,8 +408,29 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 Horizon,
         Vector4 Below,
         Vector4 Ground,
-        Vector4 Grid
+        Vector4 Grid,
+        Vector4 LampCount,
+        LampUniforms Lamps
     );
+
+    /// <summary>For every lamp, its position and range, and its colour.</summary>
+    [InlineArray(MaxLamps * 2)]
+    private struct LampUniforms
+    {
+        private Vector4 _first;
+
+        public static LampUniforms Of(ReadOnlySpan<Lamp> lamps)
+        {
+            var result = new LampUniforms();
+            for (var i = 0; i < lamps.Length; i++)
+            {
+                result[i * 2] = new Vector4(lamps[i].Position, lamps[i].Range);
+                result[i * 2 + 1] = new Vector4(lamps[i].Color, 0);
+            }
+
+            return result;
+        }
+    }
 
     /// <summary>Matches <c>Finish</c> in tonemap.frag.</summary>
     [StructLayout(LayoutKind.Sequential)]

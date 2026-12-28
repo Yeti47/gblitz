@@ -7,6 +7,8 @@ using GBlitz.Features.Gliders;
 using GBlitz.Features.GliderSelection;
 using GBlitz.Features.Race;
 using GBlitz.Features.Showroom;
+using GBlitz.Features.Tracks;
+using GBlitz.Features.TrackSelection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -30,6 +32,7 @@ var configuration = new ConfigurationBuilder()
             ["--tune"] = "Race:Tune",
             ["--demo"] = "Race:Demo",
             ["--start"] = "Race:BenchmarkStart",
+            ["--track"] = "Race:Track",
             ["--glider"] = $"{feature}:Glider",
             ["--gliders"] = "Showroom:Gliders",
             ["--seconds"] = $"{feature}:Seconds",
@@ -49,6 +52,8 @@ using var services = new ServiceCollection()
     .AddRendering()
     .AddGliders()
     .AddGliderSelection()
+    .AddTracks()
+    .AddTrackSelection()
     .AddRace(configuration)
     .AddShowroom(configuration)
     .BuildServiceProvider();

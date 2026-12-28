@@ -109,7 +109,8 @@ internal sealed class ChaseCamera
     private Vector2 _offset = Offsets[(int)CameraDistance.Normal];
     private float _tilt;
     private float _dashLag;
-    private float _altitude;
+    private Vector3 _gravityUp = Vector3.UnitY;
+    private float _climbLag; // how much higher than the glider it still is
     private float _speedShare;
     private float _usualSpeed;
     private float _surge;
@@ -132,7 +133,7 @@ internal sealed class ChaseCamera
         get
         {
             var right = Vector3.Cross(_forward, _up);
-            var anchor = _position with { Y = _altitude } - right * _dashLag;
+            var anchor = _position + _gravityUp * _climbLag - right * _dashLag;
             // Tilting swings the camera around the glider, which stays where it is in the picture.
             var (sin, cos) = MathF.SinCos(_tilt);
             var ahead = _forward * cos - _up * sin;
@@ -189,12 +190,14 @@ internal sealed class ChaseCamera
     public void Update(in GliderPose pose, float seconds)
     {
         WasCut = Vector3.Distance(_position, pose.Position) > CutDistance;
+        FollowGravity(pose.GravityUp);
+        _climbLag -= Vector3.Dot(pose.Position - _position, _gravityUp);
         _position = pose.Position;
         var heading = Vector3.Lerp(pose.Forward, pose.Travel, TravelShare);
         _forward = Vector3.Normalize(Vector3.Lerp(_forward, heading, Share(TurnResponse)));
         _up = Vector3.Normalize(Vector3.Lerp(_up, pose.Up, Share(RollResponse)));
-        _altitude = float.Lerp(_altitude, _position.Y, Share(ClimbResponse));
-        _altitude = Math.Clamp(_altitude, _position.Y - MaxClimbLag, _position.Y + MaxClimbLag);
+        _climbLag *= 1 - Share(ClimbResponse);
+        _climbLag = Math.Clamp(_climbLag, -MaxClimbLag, MaxClimbLag);
         _speedShare = float.Lerp(
             _speedShare,
             Math.Clamp(pose.Speed / FullSpeed, 0, MaxSpeedShare),
@@ -217,6 +220,27 @@ internal sealed class ChaseCamera
 
         // independent of the frame rate, unlike a fixed share per frame
         float Share(float response) => WasCut ? 1 : 1 - MathF.Exp(-response * seconds);
+    }
+
+    /// <summary>
+    /// Turns together with gravity. Where the track holds the glider, in loops and twists, the world turns around both: a camera
+    /// that lags behind there would end up below the track.
+    /// </summary>
+    private void FollowGravity(Vector3 up)
+    {
+        var axis = Vector3.Cross(_gravityUp, up);
+        var sin = axis.Length();
+        if (sin > 1e-6f)
+        {
+            var turn = Quaternion.CreateFromAxisAngle(
+                axis / sin,
+                MathF.Atan2(sin, Vector3.Dot(_gravityUp, up))
+            );
+            _forward = Vector3.Transform(_forward, turn);
+            _up = Vector3.Transform(_up, turn);
+        }
+
+        _gravityUp = up;
     }
 
     /// <summary>Smooth and irregular, between -1 and 1. Different offsets are unrelated to each other.</summary>

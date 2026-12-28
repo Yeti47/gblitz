@@ -329,9 +329,11 @@ G-Blitz is a desktop game built directly on SDL3, without a game engine. In user
 /src/GBlitz/CrossCutting/Audio/         # music, sound effects, announcer
 /src/GBlitz/Features/Game/              # the way from screen to screen
 /src/GBlitz/Features/GliderSelection/   # choosing and tuning, before a race
+/src/GBlitz/Features/TrackSelection/    # choosing a track, between the glider and the race
 /src/GBlitz/Features/Race/              # one folder per feature
 /src/GBlitz/Features/Race/RaceModule.cs
 /src/GBlitz/Features/Gliders/           # the gliders to choose from
+/src/GBlitz/Features/Tracks/            # what the tracks look like, with one folder per world
 /src/GBlitz/Features/Factions/          # who the gliders race for, and their homes
 /src/GBlitz/Features/Showroom/
 /tests/GBlitz.Tests/                    # mirrors src/GBlitz

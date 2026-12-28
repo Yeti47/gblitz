@@ -1,5 +1,6 @@
 using GBlitz.Features.Gliders;
 using GBlitz.Features.Race;
+using GBlitz.Features.Tracks;
 
 namespace GBlitz.Tests.Features.Race;
 
@@ -17,11 +18,21 @@ public sealed class RaceOptionsTests
         Assert.True(raven.IsDecided && tuned.IsDecided);
         Assert.Equal(
             (GliderRoster.NightRaven, 7.5f),
-            (raven.ToSetup().Design, raven.ToSetup().Stats.Turbo)
+            (raven.ToSetup().Glider.Design, raven.ToSetup().Glider.Stats.Turbo)
         );
         Assert.Equal(
             (GliderRoster.ArcticEagle, 6f),
-            (tuned.ToSetup().Design, tuned.ToSetup().Stats.Grip)
+            (tuned.ToSetup().Glider.Design, tuned.ToSetup().Glider.Stats.Grip)
         );
+    }
+
+    [Fact]
+    public void ATrack_StartsTheRaceRightAway_AndBlizzardPeakIsTheDefault()
+    {
+        var abyss = new RaceOptions { Track = "abyss" };
+
+        Assert.True(abyss.IsDecided);
+        Assert.Same(TrackRoster.DarkAbyss, abyss.ToSetup().Track);
+        Assert.Same(TrackRoster.BlizzardPeak, new RaceOptions().ToSetup().Track);
     }
 }

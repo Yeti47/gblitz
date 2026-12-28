@@ -180,3 +180,9 @@ lock = np.maximum(0, t - 0.86)  # everything is in place
 chime = sum(np.sin(2 * np.pi * f * lock) / n for n, f in enumerate((587, 880, 1175, 1760), 1)) * np.exp(-9 * lock) * (t >= 0.86)
 fizz = noise(1.15, band(2500, 11000, 0.5)) * (noise(1.15, band(30, 160)) > 0.2)
 shot("materialize", (0.5 * bits(1.15, 50, 3400, 900, 5) + 0.3 * fizz + 0.7 * sweep(t, 90, 420, 1.6)) * gather + 0.8 * chime + 1.2 * sweep(lock, 150, 48, 16) * np.exp(-10 * lock) * (t >= 0.86), 0.75)
+
+# Booster pad: a slap of electricity, and a tone that shoots up and pulls the glider along.
+t = times(0.8)
+zap = noise(0.8, band(700, 8000, 0.7)) * np.exp(-14 * t) * (1 + 0.6 * np.sign(tone(t, 47, 0)))
+rise = sum(sweep(t, 190 * n, 760 * n, 7) / n ** 1.2 for n in (1, 2, 3, 4)) * (1 - np.exp(-90 * t)) * np.exp(-4.5 * t)
+shot("booster_pad", np.tanh(0.8 * zap + 0.9 * rise + 1.5 * sweep(t, 190, 48, 12) * np.exp(-9 * t)), 0.85)

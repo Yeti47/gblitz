@@ -359,11 +359,31 @@ public sealed class GliderTests
         Assert.True(glider.Speed > 25, $"{glider.Speed}");
     }
 
+    [Theory]
+    [InlineData(7)] // as close as the ground of any track gets
+    [InlineData(15)]
+    public void Fall_AboveCloseGround_EndsBeforeIt(float depth)
+    {
+        var start = new Track(BlizzardPeak.Layout);
+        var gap = Assert.Single(start.Layout.Gaps);
+        var ground = new FlatGround(start.FrameAt(gap.Start).Position.Y - depth);
+        var glider = new Glider(start.WithGround(ground), Tuning, gap.Start - 200);
+        FallOff(glider);
+
+        while (!glider.Teleport.HasMoved)
+        {
+            Assert.True(ground.ClearanceAt(glider.Position) > 1, $"{glider.Position}");
+            glider.Step(default, Step);
+        }
+
+        Assert.Equal(1, glider.Falls);
+    }
+
     [Fact]
     public void Fall_FromALowTrack_EndsBeforeTheGround()
     {
         const float ice = -12; // where it is drawn
-        var track = new Track(FrostlineRing.Layout);
+        var track = new Track(BlizzardPeak.Layout);
         var gap = Assert.Single(track.Layout.Gaps);
         var glider = new Glider(track, Tuning, gap.Start - 200);
         FallOff(glider);
@@ -381,7 +401,7 @@ public sealed class GliderTests
     [Fact]
     public void Gap_CannotBeDrivenOver_EvenAtTopSpeed()
     {
-        var track = new Track(FrostlineRing.Layout);
+        var track = new Track(BlizzardPeak.Layout);
         var gap = Assert.Single(track.Layout.Gaps);
         var glider = new Glider(track, Tuning, gap.Start - 900);
         var pilot = new Autopilot(track, Tuning);
@@ -447,7 +467,7 @@ public sealed class GliderTests
     [Fact]
     public void Hairpin_CanBeTakenFast_WithoutTouchingTheRails()
     {
-        var track = new Track(FrostlineRing.Layout);
+        var track = new Track(BlizzardPeak.Layout);
         var entry = NearestDistance(track, new Vector3(500, 17, 345));
         var exit = NearestDistance(track, new Vector3(500, 5, 172));
         var glider = new Glider(track, Tuning, entry - 700);
@@ -510,7 +530,7 @@ public sealed class GliderTests
     [Fact]
     public void Hairpin_CanBeFlownAcross()
     {
-        var track = new Track(FrostlineRing.Layout);
+        var track = new Track(BlizzardPeak.Layout);
         // on the first straight, at speed, with the nose towards the second one
         var start = NearestDistance(track, new Vector3(500, 17, 345));
         var glider = new Glider(track, Tuning, start - 220);
@@ -556,7 +576,7 @@ public sealed class GliderTests
     [Fact]
     public void Step_DoesNotAllocate()
     {
-        var glider = new Glider(new Track(FrostlineRing.Layout), Tuning);
+        var glider = new Glider(new Track(BlizzardPeak.Layout), Tuning);
         glider.Step(Pads, Step);
         glider.Step(default, Step);
 
@@ -565,6 +585,54 @@ public sealed class GliderTests
         glider.Step(default, Step);
 
         Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+    }
+
+    [Fact]
+    public void BoosterPad_ExceedsTheTopSpeed_OnlyInItsLane_AndWearsOffAgain()
+    {
+        var layout = Plain with
+        {
+            BoosterPads = [new(Start: 900, Length: 20, Lateral: 6, Width: 8)],
+        };
+        Assert.Equal((0, false), Pass(lateral: -6));
+        Assert.Equal((1, true), Pass(lateral: 6));
+
+        (int Uses, bool WasFaster) Pass(float lateral)
+        {
+            var glider = new Glider(new Track(layout), Tuning, 0, lateral);
+            var fastest = 0f;
+            while (glider.Distance < 1000)
+            {
+                glider.Step(new GliderInput(Throttle: 1), Step);
+                fastest = MathF.Max(fastest, glider.Speed);
+            }
+
+            Run(glider, new GliderInput(Throttle: 1), 6);
+            Assert.False(glider.PadBoost.IsActive);
+            Assert.True(glider.Speed < Tuning.TopSpeed * 1.05f, $"still at {glider.Speed}");
+            return (glider.PadBoost.Uses, fastest > Tuning.TopSpeed * 1.05f);
+        }
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(11, false)]
+    public void FloatingRock_IsACollision_OnlyWhenItIsInTheWay(float lateral, bool isHit)
+    {
+        var layout = Plain with { Rocks = [new(Distance: 600, lateral, Height: 5, Radius: 4)] };
+        var (_, glider) = Create(layout);
+        while (glider.Distance < 540)
+        {
+            glider.Step(Pads with { Throttle = 1 }, Step);
+        }
+
+        var speed = glider.Speed;
+        Run(glider, new GliderInput(Throttle: 1), 0.6f); // jumps, and passes the rock
+
+        Assert.Equal(isHit, glider.Position.Z < 600);
+        Assert.Equal(isHit, glider.ImpactCount > 0);
+        Assert.Equal(isHit, glider.Speed < speed * 0.9f);
+        Assert.Equal(isHit, glider.Hull.Health < 1);
     }
 
     private static (Track Track, Glider Glider) Create(TrackLayout layout)
@@ -666,4 +734,9 @@ public sealed class GliderTests
 
     private static float Side(Track track, Glider glider) =>
         MathF.Sign(Vector3.Dot(new Vector3(330, 6, 180) - glider.Position, glider.Right));
+
+    private sealed class FlatGround(float altitude) : IGround
+    {
+        public float ClearanceAt(Vector3 place) => place.Y - altitude;
+    }
 }

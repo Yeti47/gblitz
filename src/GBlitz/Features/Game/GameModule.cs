@@ -1,12 +1,14 @@
 using System.Diagnostics;
 using GBlitz.Features.GliderSelection;
 using GBlitz.Features.Race;
+using GBlitz.Features.Tracks;
+using GBlitz.Features.TrackSelection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace GBlitz.Features.Game;
 
-/// <summary>The way through the game: from choosing a glider to the race, and back.</summary>
+/// <summary>The way through the game: from choosing a glider and a track to the race, and back.</summary>
 public static class GameModule
 {
     /// <summary>Plays the game, or measures a race if the options say so.</summary>
@@ -28,10 +30,25 @@ public static class GameModule
             return;
         }
 
-        var selection = services.GetRequiredService<GliderSelectionScreen>();
-        while (
-            selection.TryChoose(limit - Stopwatch.GetElapsedTime(started), out var setup)
-            && race.Run(setup, limit - Stopwatch.GetElapsedTime(started))
-        ) { }
+        var gliders = services.GetRequiredService<GliderSelectionScreen>();
+        var tracks = services.GetRequiredService<TrackSelectionScreen>();
+        services.GetRequiredService<TrackModels>().Prepare(); // while the player is busy with the gliders
+        var isReturning = false;
+        while (gliders.TryChoose(TimeLeft(), isReturning, out var glider))
+        {
+            var step = tracks.Choose(TimeLeft(), out var track);
+            isReturning = step == TrackStep.Returned;
+            if (isReturning)
+            {
+                continue;
+            }
+
+            if (step == TrackStep.Quit || !race.Run(new RaceSetup(glider, track), TimeLeft()))
+            {
+                return;
+            }
+        }
+
+        TimeSpan TimeLeft() => limit - Stopwatch.GetElapsedTime(started);
     }
 }

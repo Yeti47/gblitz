@@ -2,7 +2,7 @@ using GBlitz.CrossCutting.Platform;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.CrossCutting.Rendering.Hud;
 using GBlitz.Features.Gliders;
-using GBlitz.Simulation.Tracks;
+using GBlitz.Features.Tracks;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -22,22 +22,22 @@ public static class RaceModule
     )
     {
         services.AddOptions<RaceOptions>().Bind(configuration.GetSection(RaceOptions.SectionName));
-        services.AddSingleton(_ => new Track(FrostlineRing.Layout));
-        // Every race gets new objects instead of resetting old ones: nothing can be left over from the last one.
+        // Every race gets new objects instead of resetting old ones: nothing can be left over from the last one. Only the
+        // models of gliders and tracks stay, which never change.
         services.AddSingleton<RaceStarter>(provider =>
             setup =>
             {
                 var options = provider.GetRequiredService<IOptions<RaceOptions>>().Value;
-                var track = provider.GetRequiredService<Track>();
+                var track = provider.GetRequiredService<TrackModels>().Get(setup.Track);
                 var session = new RaceSession(
-                    track,
-                    setup.Stats.ToTuning(),
+                    track.Track,
+                    setup.Glider.Stats.ToTuning(),
                     options.Laps,
                     options.Demo || options.BenchmarkFrames > 0
                 );
                 var scene = new RaceScene(
                     track,
-                    setup.Design,
+                    setup.Glider.Design,
                     provider.GetRequiredService<GliderModels>(),
                     provider.GetRequiredService<IModelUploader>(),
                     provider.GetRequiredService<ISceneRenderer>()
@@ -59,6 +59,6 @@ public static class RaceModule
 }
 
 /// <summary>Prepares a race.</summary>
-/// <param name="setup">The glider that takes part.</param>
+/// <param name="setup">The glider and the track.</param>
 /// <returns>The race. To be disposed when it is over.</returns>
-internal delegate RaceView RaceStarter(GliderSetup setup);
+internal delegate RaceView RaceStarter(RaceSetup setup);

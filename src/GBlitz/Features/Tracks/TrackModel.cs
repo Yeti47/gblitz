@@ -2,41 +2,39 @@ using System.Numerics;
 using GBlitz.CrossCutting.Models;
 using GBlitz.Simulation.Tracks;
 
-namespace GBlitz.Features.Race;
+namespace GBlitz.Features.Tracks;
 
-/// <summary>Generates what a track looks like from its layout, including the landscape around it.</summary>
+/// <summary>Generates what a track looks like from its layout, together with the scenery around it.</summary>
 /// <param name="track">The track.</param>
-internal sealed class TrackModel(Track track)
+/// <param name="design">Its colours.</param>
+/// <param name="scenery">What is around it.</param>
+internal sealed class TrackModel(Track track, TrackDesign design, IScenery scenery)
 {
-    /// <summary>Height of the ice below. The track's lowest point is at 0.</summary>
-    public const float GroundHeight = -12;
+    /// <summary>Between two poles on the same side.</summary>
+    public const float PoleSpacing = 40;
 
     private const float SegmentLength = 2; // as fine as the track itself
     private const float RailWidth = 0.5f;
     private const float WarningDistance = 130; // almost a second at full speed: time to charge the pads
     private const float PillarSpacing = 60;
     private const int DashSegments = 3;
-    private const float PoleSpacing = 40;
+    private const float MaxPillarHeight = 75; // anything higher floats: these are anti-gravity tracks, after all
     private const float ArchSpacing = 420;
+    private const float RingSpacing = 70; // where the track holds gliders, and there is little else to see the speed against
     private const float FlightDistance = 260; // nothing overhead where gliders are likely to be in the air
 
-    private const int Crystals = 260;
-    private const int CrystalSides = 6;
-    private const float CrystalMargin = 80; // keeps the hairpin's infield open for shortcuts
-    private const float LandscapeMargin = 700;
-
-    private const float IceReach = 6000; // the haze has swallowed the ice well before its edge
-    private const float SkyReach = 2500; // anything between the track and the farthest that cameras see
     private const float MetalTile = 6;
-    private const float CrystalTile = 16;
+
+    // Booster pads: arrows of light on a dark plate, just far enough above the surface to never flicker.
+    private const float PadHeight = 0.05f;
+    private const float ArrowSpacing = 3.5f;
+    private const float ArrowWidth = 1.3f;
 
     private readonly MeshBuilder _surface = new();
     private readonly MeshBuilder _structure = new(MetalTile);
     private readonly MeshBuilder _lights = new();
     private readonly MeshBuilder _warnings = new();
-    private readonly MeshBuilder _crystals = new(CrystalTile);
-    private readonly MeshBuilder _ice = new();
-    private readonly MeshBuilder _sky = new();
+    private readonly MeshBuilder _boosters = new();
     private readonly float _halfWidth = track.Layout.HalfWidth;
 
     /// <summary>Builds the model.</summary>
@@ -44,50 +42,38 @@ internal sealed class TrackModel(Track track)
     public ModelData Build()
     {
         AddRibbon();
-        AddPillars();
         AddObstacles();
         AddStartGate();
         AddPoles();
         AddArches();
-        AddCrystals();
-        AddSurroundings();
+        AddBoosterPads();
+        AddPillars();
+        IEnumerable<MeshData> meshes =
+        [
+            _surface.Build(
+                "Surface",
+                MaterialData.Load("road") with
+                {
+                    Surface = SurfaceKind.Track,
+                    BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
+                    Emissive = design.Lines,
+                }
+            ),
+            _structure.Build(
+                "Structure",
+                MaterialData.Load("metal") with
+                {
+                    BaseColor = new Vector4(1.7f, 1.7f, 1.8f, 1),
+                }
+            ),
+            _lights.Build("Lights", Glowing(design.Lights)),
+            _warnings.Build("Warnings", Glowing(new Vector3(3.2f, 0.75f, 0.06f))),
+            _boosters.Build("Boosters", Glowing(new Vector3(0.1f, 3.4f, 3.0f))),
+            .. scenery.Build(),
+        ];
+        // not every track has gaps or booster pads, and the GPU can't hold an empty mesh
         return new ModelData(
-            [
-                _surface.Build(
-                    "Surface",
-                    MaterialData.Load("road") with
-                    {
-                        Surface = SurfaceKind.Track,
-                        BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
-                    }
-                ),
-                _structure.Build(
-                    "Structure",
-                    MaterialData.Load("metal") with
-                    {
-                        BaseColor = new Vector4(1.7f, 1.7f, 1.8f, 1),
-                    }
-                ),
-                _lights.Build("Lights", Glowing(new Vector3(0.15f, 0.9f, 2.4f))),
-                _warnings.Build("Warnings", Glowing(new Vector3(3.2f, 0.75f, 0.06f))),
-                _crystals.Build(
-                    "Crystals",
-                    MaterialData.Load("crystal") with
-                    {
-                        BaseColor = new Vector4(0.62f, 0.82f, 1.05f, 1),
-                        Emissive = new Vector3(0.010f, 0.045f, 0.075f), // light that gets lost inside
-                    }
-                ),
-                _ice.Build(
-                    "Ice",
-                    MaterialData.Load("lake") with
-                    {
-                        Surface = SurfaceKind.Terrain,
-                        BaseColor = new Vector4(0.62f, 0.86f, 1, 1),
-                    }
-                ),
-                _sky.Build("Sky", MaterialData.LoadSky("frostline")),
-            ],
+            [.. meshes.Where(mesh => mesh.Indices.Length > 0)],
             new Dictionary<string, Matrix4x4>()
         );
     }
@@ -232,17 +218,59 @@ internal sealed class TrackModel(Track track)
         for (var distance = PillarSpacing / 2; distance < track.Length; distance += PillarSpacing)
         {
             var frame = track.FrameAt(distance);
-            if (frame.HasSurface)
+            var bottom = scenery.GroundBelow(frame.Position);
+            var top = frame.Position.Y - Track.Thickness;
+            if (
+                frame.HasSurface
+                && frame.GravityUp == Vector3.UnitY
+                && top - bottom < MaxPillarHeight
+            )
             {
-                var top = frame.Position.Y - Track.Thickness;
                 var turn = MathF.Atan2(frame.Forward.X, frame.Forward.Z);
                 var foot = new Vector3(frame.Position.X, 0, frame.Position.Z);
                 _structure.Box(
-                    new Vector3(-2.5f, GroundHeight, -1),
+                    new Vector3(-2.5f, bottom, -1),
                     new Vector3(2.5f, top, 1),
                     Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(foot)
                 );
             }
+        }
+    }
+
+    private void AddBoosterPads()
+    {
+        foreach (var pad in track.Layout.BoosterPads)
+        {
+            var place = PlaceAt(pad.Start + pad.Length / 2, pad.Lateral);
+            var (x, z) = (pad.Width / 2, pad.Length / 2);
+            _structure.Box(new Vector3(-x, 0, -z), new Vector3(x, PadHeight, z), place);
+            foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+            {
+                _boosters.Box(
+                    new Vector3(side * x - 0.15f, 0, -z),
+                    new Vector3(side * x + 0.15f, 0.12f, z),
+                    place
+                );
+            }
+
+            // each arrow points in driving direction, and its sides trail behind
+            var slope = x * 0.6f;
+            for (var tip = z; tip - slope - ArrowWidth >= -z; tip -= ArrowSpacing)
+            {
+                foreach (var side in (ReadOnlySpan<float>)[-1, 1])
+                {
+                    _boosters.Quad(
+                        Point(0, tip),
+                        Point(side * (x - 0.5f), tip - slope),
+                        Point(side * (x - 0.5f), tip - slope - ArrowWidth),
+                        Point(0, tip - ArrowWidth),
+                        Vector3.TransformNormal(Vector3.UnitY, place)
+                    );
+                }
+            }
+
+            Vector3 Point(float across, float along) =>
+                Vector3.Transform(new Vector3(across, PadHeight + 0.03f, along), place);
         }
     }
 
@@ -338,12 +366,16 @@ internal sealed class TrackModel(Track track)
     {
         const float height = 10;
         var x = _halfWidth + RailWidth + 0.8f;
-        for (
-            var distance = ArchSpacing;
-            distance < track.Length - ArchSpacing / 2;
-            distance += ArchSpacing
-        )
+        var last = 0f;
+        for (var distance = 1f; distance < track.Length - ArchSpacing / 2; distance += 1)
         {
+            var isHeld = track.FrameAt(distance).GravityUp != Vector3.UnitY;
+            if (distance - last < (isHeld ? RingSpacing : ArchSpacing))
+            {
+                continue;
+            }
+
+            last = distance;
             if (IsFlightLikely(distance))
             {
                 continue;
@@ -375,99 +407,11 @@ internal sealed class TrackModel(Track track)
 
     private bool IsFlightLikely(float distance) =>
         track.Layout.Gaps.Any(gap =>
-            MathF.Abs(track.Difference(distance, gap.Start)) < FlightDistance
+            track.Wrap(distance - gap.Start + FlightDistance) < gap.Length + 2 * FlightDistance
         )
         || track.Layout.Obstacles.Any(obstacle =>
             MathF.Abs(track.Difference(distance, obstacle.Distance)) < FlightDistance
         );
-
-    /// <summary>Ice crystals all around, always in the same places.</summary>
-    private void AddCrystals()
-    {
-        var line = Enumerable
-            .Range(0, (int)(track.Length / 20))
-            .Select(i => track.FrameAt(i * 20).Position)
-            .Select(position => new Vector2(position.X, position.Z))
-            .ToArray();
-        var low = line.Aggregate(Vector2.Min) - new Vector2(LandscapeMargin);
-        var high = line.Aggregate(Vector2.Max) + new Vector2(LandscapeMargin);
-        var random = new Random(3);
-        for (var i = 0; i < Crystals; i++)
-        {
-            var spot = low + (high - low) * new Vector2(random.NextSingle(), random.NextSingle());
-            var scale = random.NextSingle();
-            var room = line.Min(point => Vector2.Distance(point, spot)) - CrystalMargin;
-            var radius = 5 + 14 * scale * scale;
-            if (room > radius)
-            {
-                var tilt = Quaternion.CreateFromYawPitchRoll(
-                    random.NextSingle() * MathF.Tau,
-                    0.25f * scale,
-                    0
-                );
-                AddCrystal(
-                    new Vector3(spot.X, GroundHeight - 4, spot.Y),
-                    radius,
-                    radius * (3 + 3 * scale),
-                    tilt
-                );
-            }
-        }
-    }
-
-    /// <summary>The ice below, and the sky all around.</summary>
-    private void AddSurroundings()
-    {
-        var ice = Vector3.UnitY * GroundHeight;
-        AddLevel(_ice, ice, IceReach);
-
-        var (x, y, z) = (
-            Vector3.UnitX * SkyReach,
-            Vector3.UnitY * SkyReach,
-            Vector3.UnitZ * SkyReach
-        );
-        _sky.Box(-x - y - z, x + y + z, Matrix4x4.Identity);
-
-        static void AddLevel(MeshBuilder mesh, Vector3 center, float reach)
-        {
-            var (right, front) = (Vector3.UnitX * reach, Vector3.UnitZ * reach);
-            mesh.Quad(
-                center - right - front,
-                center + right - front,
-                center + right + front,
-                center - right + front,
-                Vector3.UnitY
-            );
-        }
-    }
-
-    private void AddCrystal(Vector3 foot, float radius, float height, Quaternion rotation)
-    {
-        var axis = Vector3.Transform(Vector3.UnitY, rotation);
-        for (var i = 0; i < CrystalSides; i++)
-        {
-            var a = Side(i);
-            var b = Side(i + 1);
-            var shoulder = axis * height * 0.72f;
-            _crystals.Quad(
-                foot + a * 0.8f,
-                foot + b * 0.8f,
-                foot + b + shoulder,
-                foot + a + shoulder,
-                a + b
-            );
-            // the tip: a triangle, so two corners share a place
-            var tip = foot + axis * height;
-            var edge = (a - b) * 0.001f;
-            _crystals.Quad(foot + a + shoulder, foot + b + shoulder, tip, tip + edge, a + b);
-        }
-
-        Vector3 Side(int index)
-        {
-            var (sin, cos) = MathF.SinCos(index * MathF.Tau / CrystalSides);
-            return Vector3.Transform(new Vector3(sin, 0, cos), rotation) * radius;
-        }
-    }
 
     private Matrix4x4 PlaceAt(float distance, float lateral)
     {

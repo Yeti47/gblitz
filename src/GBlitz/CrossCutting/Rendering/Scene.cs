@@ -33,6 +33,14 @@ public readonly ref struct Scene()
     /// <summary>The light and the colours.</summary>
     public Atmosphere Atmosphere { get; init; } = Atmosphere.Day;
 
+    /// <summary>
+    /// How much of the sky's light arrives, from 0 to 1. For places deep below the ground; the sky itself stays as bright.
+    /// </summary>
+    public float Daylight { get; init; } = 1;
+
+    /// <summary>Lamps close by, at most <see cref="SceneRenderer.MaxLamps"/>.</summary>
+    public ReadOnlySpan<Lamp> Lamps { get; init; }
+
     /// <summary>Where the camera was in the previous frame. Only needed for motion blur.</summary>
     public Camera PreviousCamera { get; init; }
 
@@ -50,6 +58,12 @@ public readonly ref struct Scene()
     /// <summary>Text and shapes in front of everything.</summary>
     public ReadOnlySpan<HudQuad> Hud { get; init; }
 }
+
+/// <summary>A light without a shadow. It shines on gliders, tracks, and other ordinary surfaces.</summary>
+/// <param name="Position">Where it is.</param>
+/// <param name="Range">Where its light ends, in metres.</param>
+/// <param name="Color">Its colour and strength, in linear HDR.</param>
+public readonly record struct Lamp(Vector3 Position, float Range, Vector3 Color);
 
 /// <summary>A model in a scene, drawn once per transform.</summary>
 /// <param name="Model">The model.</param>

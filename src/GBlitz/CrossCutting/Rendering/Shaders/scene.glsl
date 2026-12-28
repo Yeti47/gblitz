@@ -12,6 +12,8 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 below;          // light from below
     vec4 ground;
     vec4 grid;
+    vec4 lampCount;      // x
+    vec4 lamps[32];      // pairs: position and range, colour
 } scene;
 
 const float PI = 3.14159265;
@@ -86,6 +88,24 @@ vec3 shade(vec3 position, vec3 n, vec3 albedo, float metallic, float roughness, 
     color += diffuse * environment(n, 1.0) * ao;
     color += environment(reflect(-v, n), roughness) * (f0 * ab.x + ab.y) * specularAo;
     return color;
+}
+
+// Lamps close by. They have no shadows, and fade out completely at the end of their range.
+vec3 lampLight(vec3 position, vec3 n, vec3 albedo, float metallic, float roughness) {
+    vec3 v = normalize(scene.eye.xyz - position), sum = vec3(0.0);
+    vec3 diffuse = albedo * (1.0 - metallic) / PI, f0 = mix(vec3(0.04), albedo, metallic);
+    float gloss = 2.0 / max(pow(roughness, 4.0), 0.004);
+    for (int i = 0; i < int(scene.lampCount.x); i++) {
+        vec4 lamp = scene.lamps[i * 2];
+        vec3 way = lamp.xyz - position;
+        float squared = dot(way, way), end = squared / (lamp.w * lamp.w);
+        if (end >= 1.0) continue;
+        vec3 l = way / sqrt(squared);
+        float fade = (1.0 - end) * (1.0 - end) / (1.0 + squared * 0.02);
+        float shine = pow(max(dot(n, normalize(l + v)), 0.0), gloss) * (gloss + 8.0) / 25.0;
+        sum += scene.lamps[i * 2 + 1].rgb * (diffuse + f0 * shine) * max(dot(n, l), 0.0) * fade;
+    }
+    return sum;
 }
 
 // The scene's alpha channel stores how near a pixel is: 1 / distance, or 0 for the sky. Motion blur reads it. It is

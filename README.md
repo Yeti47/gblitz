@@ -1,9 +1,9 @@
 # G-Blitz
 
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
-a game engine. Its gliders can leave the track: charge the boost pads, jump over obstacles, and find shortcuts.
+a game engine. Its gliders can leave the track: charge the jump pads, leap over obstacles, and find shortcuts.
 
-Early days: twelve gliders in two factions, one track, and a time trial over three laps.
+Early days: twelve gliders in two factions, two tracks, and a time trial over three laps.
 
 ## Play
 
@@ -17,8 +17,9 @@ Needs the .NET SDK version from [`global.json`](global.json), `glslc` (package `
 Vulkan driver.
 
 ```bash
-dotnet run --project src/GBlitz -c Release                           # choose a glider and race
+dotnet run --project src/GBlitz -c Release                           # choose a glider and a track, and race
 dotnet run --project src/GBlitz -c Release -- --glider raven         # race right away
+dotnet run --project src/GBlitz -c Release -- --track abyss          # the same, on another track
 dotnet run --project src/GBlitz -c Release -- --demo true            # watch the autopilot
 dotnet run --project src/GBlitz -c Release -- showroom --gliders 30  # look at the gliders
 dotnet test
@@ -61,16 +62,16 @@ yourself, run `release/package.sh 0.1.0-alpha.1 linux-x64` (or `win-x64`).
 | Camera flatter, steeper (five angles) | V (next angle) | D-pad left, right |
 | Start over | R | Back |
 | Music on/off | M | |
-| Leave the race, choose another glider | Escape | Start |
+| Leave the race, choose another glider or track | Escape | Start |
 
-While choosing and tuning a glider:
+While choosing and tuning a glider, and choosing a track:
 
 | | Keyboard | Gamepad |
 |---|---|---|
-| Choose a glider, change a stat | A / D or arrow keys | Left stick or D-pad |
+| Choose a glider or a track, change a stat | A / D or arrow keys | Left stick or D-pad |
 | Choose a faction, choose a stat | W / S or arrow keys | Left stick or D-pad |
 | Turn the selected glider to look at it | Q, E | Right stick |
-| Next, start the race | Enter or Space | A |
+| Next, and finally start the race | Enter or Space | A |
 | Undo the glider's tuning | R | Y |
 | Back | Escape or Backspace | B |
 | Quit, while choosing a glider | Escape | |
@@ -103,9 +104,26 @@ the faction's crest, and shows its gliders at home; pressing anything speeds the
 Before a race, you can tune your glider: raise one stat at the cost of others. The game remembers each glider's tuning
 until you close it. The exact stats, and how tuning changes them, are in [`docs/stats.md`](docs/stats.md).
 
+## Tracks
+
+Every track belongs to a faction, too, and leads through its home. After tuning your glider, you choose one while a camera
+flies along it.
+
+| | Faction | |
+|---|---|---|
+| **Blizzard Peak** | Talon Federation | A frozen lake at dawn. Fast, with one gap to jump and one hairpin to fly across |
+| **Dark Abyss** | Talon Federation | A crater field below a black sun, lit by the windows of its towers. It dives straight down into a rift, twists until the craters are above you, and ends a loop with a leap between floating rocks |
+
+Where a track is steep, goes down walls, through loops, or upside down, it holds your glider: you fall towards the track, wherever
+that is, so you can jump and hover there like anywhere else. Only ramps really throw you into the air.
+
+**Booster pads**, the turquoise arrows on the track, push you far beyond your top speed for a moment. Drive over them; they
+cost nothing. On Dark Abyss, three rows of them lead to the ramp. Line up while you are still on the ground: there is always
+a way between the rocks, but hitting one hurts, and may cost you the other side.
+
 ## Health
 
-Hitting rails and obstacles damages your glider, the more the harder the hit, and so does scraping along a rail.
+Hitting rails, obstacles, and rocks damages your glider, the more the harder the hit, and so does scraping along a rail.
 Landings are harmless. At zero the glider is destroyed and the race is over. The green lane behind the start line
 restores health for as long as you are on it, so going slower gives you more.
 
@@ -122,6 +140,7 @@ end of you.
 |---|---|
 | `--laps <n>` | Length of the race |
 | `--glider <name>` | Race or showroom: which glider, e.g. `raven`. The race starts right away, without the selection |
+| `--track <name>` | Race right away: on which track, e.g. `abyss`. Blizzard Peak, if only a glider is given |
 | `--tune <changes>` | Race right away, with the glider's [stats](docs/stats.md) changed by up to 2 points, e.g. `speed+2,grip-1` (`durability`, `speed`, `turbo`, `aero`, `acceleration`, `grip`) |
 | `--demo true` | The autopilot drives, right away |
 | `--music <0-1>`, `--effects <0-1>` | Volume of the music, and of the sound effects and the announcer |
@@ -139,13 +158,15 @@ end of you.
 
 ```mermaid
 flowchart LR
-  Start --> Selection[Choose a glider] -->|Enter| Tuning[Tune it] -->|Enter| Race
+  Start --> Selection[Choose a glider] -->|Enter| Tuning[Tune it] -->|Enter| Track[Choose a track] -->|Enter| Race
   Tuning -->|Escape| Selection
+  Track -->|Escape| Tuning
   Race -->|Escape| Selection
-  Start -->|"with --glider, --tune, or --demo"| Race
+  Start -->|"with --glider, --track, --tune, or --demo"| Race
 ```
 
-Every race is built from scratch for the chosen glider. Inside a race:
+Every race is built from scratch for the chosen glider. Only the models stay loaded: the tracks are generated in the
+background while the player chooses a glider. Inside a race:
 
 ```mermaid
 flowchart LR
@@ -161,8 +182,11 @@ flowchart LR
   View --> Renderer
 ```
 
-The same inputs always lead to exactly the same race, at any frame rate. Handling is tuned in `GliderTuning.cs`; the
-track is laid out in `FrostlineRing.cs`.
+The same inputs always lead to exactly the same race, at any frame rate. Handling is tuned in `GliderTuning.cs`.
+
+A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of
+bends, climbs, and twists (`DarkAbyss.cs`). Its looks are in `GBlitz/Features/Tracks`: `TrackRoster.cs` says which faction
+it belongs to and what light it has, and a class for each world generates everything around the track.
 
 ## How a frame is drawn
 
@@ -175,8 +199,8 @@ flowchart LR
   Tone --> Offscreen[Offscreen image]
 ```
 
-Everything that isn't a glider is generated in code: the track, its structures, and the platforms in the selection. Their
-surfaces come from [`assets/materials`](assets/materials/README.md), and the sky behind the track from
+Everything that isn't a glider is generated in code: the tracks, the worlds around them, and the platforms in the selection. Their
+surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).
 

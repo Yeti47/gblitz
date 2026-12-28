@@ -10,11 +10,7 @@ public sealed class GliderPoseTests
     [Fact]
     public void Pose_FacesTheSameWayAsTheGlider()
     {
-        var glider = new Glider(
-            new Track(FrostlineRing.Layout),
-            new GliderTuning(),
-            distance: 2950
-        );
+        var glider = new Glider(new Track(BlizzardPeak.Layout), new GliderTuning(), distance: 2950);
 
         var pose = GliderPose.Of(glider);
 
@@ -53,7 +49,7 @@ public sealed class GliderPoseTests
     public void Dash_FlashesTheOppositeWingsBoosters_AndKeepsTheDirectionOfTravel()
     {
         const float step = 1 / 120f;
-        var glider = new Glider(new Track(FrostlineRing.Layout), new GliderTuning());
+        var glider = new Glider(new Track(BlizzardPeak.Layout), new GliderTuning());
         for (var i = 0; i < 200; i++)
         {
             glider.Step(new GliderInput(Throttle: 1), step);
@@ -77,7 +73,7 @@ public sealed class GliderPoseTests
     private static GliderPose SlideInTheAir(GliderInput input)
     {
         const float step = 1 / 120f;
-        var glider = new Glider(new Track(FrostlineRing.Layout), new GliderTuning());
+        var glider = new Glider(new Track(BlizzardPeak.Layout), new GliderTuning());
         for (var i = 0; i < 100; i++)
         {
             glider.Step(new GliderInput(LeftTrigger: true, RightTrigger: true), step);

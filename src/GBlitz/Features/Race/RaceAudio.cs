@@ -37,6 +37,7 @@ internal sealed class RaceAudio
     private readonly int _alarm;
     private readonly int _turbo;
     private readonly int _sideThrust;
+    private readonly int _boosterPad;
     private readonly int _dissolve;
     private readonly int _materialize;
 
@@ -48,6 +49,7 @@ internal sealed class RaceAudio
     private bool _wasDestroyed;
     private int _turboUses;
     private int _dashes;
+    private int _padBoosts;
     private Teleport _teleport;
     private int _scrapedSide;
 
@@ -76,6 +78,7 @@ internal sealed class RaceAudio
         _alarm = sounds.AddEffect("sounds/alarm.wav");
         _turbo = sounds.AddEffect("sounds/turbo.wav");
         _sideThrust = sounds.AddEffect("sounds/side_thrust.wav");
+        _boosterPad = sounds.AddEffect("sounds/booster_pad.wav");
         _dissolve = sounds.AddEffect("sounds/dissolve.wav");
         _materialize = sounds.AddEffect("sounds/materialize.wav");
     }
@@ -120,7 +123,7 @@ internal sealed class RaceAudio
         _levels = Levels.Lerp(_levels, target, 1 - MathF.Exp(-Response * seconds));
         Apply();
 
-        if (glider.IsAirborne && !_wasAirborne && glider.Velocity.Y > JumpClimbRate)
+        if (glider.IsAirborne && !_wasAirborne && glider.ClimbRate > JumpClimbRate)
         {
             _sounds.Play(_jump, 0.95f, Vary(0.05f));
         }
@@ -131,6 +134,12 @@ internal sealed class RaceAudio
         }
 
         _turboUses = glider.Turbo.Uses;
+        if (glider.PadBoost.Uses > _padBoosts)
+        {
+            _sounds.Play(_boosterPad, 0.6f, Vary(0.04f));
+        }
+
+        _padBoosts = glider.PadBoost.Uses;
         if (glider.SideThrust.Uses > _dashes)
         {
             // from the wing whose boosters fire

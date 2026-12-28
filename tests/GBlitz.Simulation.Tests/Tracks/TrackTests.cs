@@ -5,7 +5,7 @@ namespace GBlitz.Simulation.Tests.Tracks;
 
 public sealed class TrackTests
 {
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
 
     [Fact]
     public void Frames_AreOrthonormal_AndFormAClosedLoop()
@@ -51,7 +51,7 @@ public sealed class TrackTests
         Assert.Equal(distance, location.Distance, tolerance: 0.3f);
         Assert.Equal(lateral, location.Lateral, tolerance: 0.05f);
         Assert.Equal(height, location.Height, tolerance: 0.05f);
-        Assert.True(Track.TryFindBelow(point, out var below));
+        Assert.True(Track.TryFindBelow(point, Vector3.UnitY, out var below));
         Assert.Equal(location.Distance, below.Distance, tolerance: 0.01f);
     }
 
@@ -62,11 +62,15 @@ public sealed class TrackTests
         var overGap = Track.FrameAt(gap.Start + gap.Length / 2);
         var straight = Track.FrameAt(200);
 
-        Assert.False(Track.TryFindBelow(overGap.Position + overGap.Up, out _));
+        Assert.False(Track.TryFindBelow(overGap.Position + overGap.Up, Vector3.UnitY, out _));
         Assert.False(
-            Track.TryFindBelow(straight.Position + straight.Right * 20 + straight.Up, out _)
+            Track.TryFindBelow(
+                straight.Position + straight.Right * 20 + straight.Up,
+                Vector3.UnitY,
+                out _
+            )
         );
-        Assert.False(Track.TryFindBelow(straight.Position - straight.Up * 5, out _));
+        Assert.False(Track.TryFindBelow(straight.Position - straight.Up * 5, Vector3.UnitY, out _));
     }
 
     [Theory]

@@ -22,7 +22,7 @@ internal enum SelectionStep
     /// <summary>The stat is already at its limit.</summary>
     Refused,
 
-    /// <summary>The race can start.</summary>
+    /// <summary>The glider is ready to race.</summary>
     Finished,
 
     /// <summary>The player wants to close the game.</summary>

@@ -1,0 +1,67 @@
+using System.Numerics;
+using GBlitz.CrossCutting.Rendering;
+using GBlitz.Features.Factions;
+using GBlitz.Simulation.Tracks;
+
+namespace GBlitz.Features.Tracks;
+
+/// <summary>A track the player can race on: its layout, and the world around it.</summary>
+public sealed record TrackDesign
+{
+    /// <summary>What it is called.</summary>
+    public string Name => Layout.Name;
+
+    /// <summary>Whose home it leads through.</summary>
+    public required Faction Faction { get; init; }
+
+    /// <summary>What it is like to race on it, in one sentence.</summary>
+    public required string Description { get; init; }
+
+    /// <summary>Where it goes.</summary>
+    public required TrackLayout Layout { get; init; }
+
+    /// <summary>Builds what is around it.</summary>
+    public required Func<Track, IScenery> CreateScenery { get; init; }
+
+    /// <summary>The light and the sky's colours.</summary>
+    public required Atmosphere Atmosphere { get; init; }
+
+    /// <summary>How quickly things fade into the distance, per metre.</summary>
+    public required float HazeDensity { get; init; }
+
+    /// <summary>Altitude of the ground plane, which has to be hidden below the scenery.</summary>
+    public required float GroundHeight { get; init; }
+
+    /// <summary>
+    /// Altitudes between which daylight fades, for tracks that lead below the ground: all of it at the first (X), and hardly
+    /// any at the second (Y). Without a difference, it is the same everywhere.
+    /// </summary>
+    public Vector2 Dusk { get; init; }
+
+    /// <summary>Colour of the lights along the rails, in linear HDR.</summary>
+    public required Vector3 Lights { get; init; }
+
+    /// <summary>Colour of the lines along the edges of the surface, in linear HDR.</summary>
+    public required Vector3 Lines { get; init; }
+
+    /// <summary>What the poles beside the track shed on gliders, in linear HDR. Zero where it is bright enough.</summary>
+    public Vector3 LampLight { get; init; }
+
+    /// <summary>Colour of what floats in the air, in linear HDR.</summary>
+    public required Vector3 Particles { get; init; }
+
+    /// <summary>How much daylight there is at an altitude, from 0 to 1.</summary>
+    /// <param name="altitude">The altitude.</param>
+    /// <returns>The share.</returns>
+    public float DaylightAt(float altitude)
+    {
+        const float darkest = 0.15f;
+        if (Dusk.X <= Dusk.Y)
+        {
+            return 1;
+        }
+
+        var depth = Math.Clamp((Dusk.X - altitude) / (Dusk.X - Dusk.Y), 0, 1);
+        return float.Lerp(1, darkest, depth * depth * (3 - 2 * depth));
+    }
+}

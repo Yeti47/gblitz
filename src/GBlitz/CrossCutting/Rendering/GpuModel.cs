@@ -78,6 +78,7 @@ internal enum MeshPass
     Track,
     Terrain,
     Mountain,
+    Rock,
     Sky,
     Transparent,
     Glow,

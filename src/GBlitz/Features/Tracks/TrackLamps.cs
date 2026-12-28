@@ -1,0 +1,66 @@
+using System.Numerics;
+using GBlitz.CrossCutting.Rendering;
+using GBlitz.Simulation.Tracks;
+
+namespace GBlitz.Features.Tracks;
+
+/// <summary>The lamps on the poles beside a track, of which only the ones close by shine on anything.</summary>
+internal sealed class TrackLamps
+{
+    /// <summary>How many shine at once.</summary>
+    public const int Count = 12;
+
+    private const float Height = 4;
+    private const float Range = 52;
+    private const float Behind = 90; // still visible in the back of the glider, and beside the camera
+    private const float FadeDistance = 80; // at both ends, so that none of them turns on or off suddenly
+
+    private readonly Track _track;
+    private readonly Vector3[] _places;
+    private readonly Vector3[] _colors; // black in gaps, where there are no poles
+
+    /// <summary>Places the lamps.</summary>
+    /// <param name="track">The track.</param>
+    /// <param name="color">Their light; zero for none.</param>
+    public TrackLamps(Track track, Vector3 color)
+    {
+        _track = track;
+        var count = color == Vector3.Zero ? 0 : (int)(track.Length / TrackModel.PoleSpacing);
+        _places = new Vector3[count];
+        _colors = new Vector3[count];
+        for (var i = 0; i < count; i++)
+        {
+            var frame = track.FrameAt(i * TrackModel.PoleSpacing);
+            // alternating between both sides
+            var lateral = (i % 2 == 0 ? 1 : -1) * track.Layout.HalfWidth;
+            _places[i] = frame.Position + frame.Right * lateral + frame.Up * Height;
+            _colors[i] = frame.HasSurface ? color : Vector3.Zero;
+        }
+    }
+
+    /// <summary>Finds the lamps around a glider.</summary>
+    /// <param name="distance">Where it is along the track.</param>
+    /// <param name="lamps">Room for <see cref="Count"/> lamps.</param>
+    /// <returns>How many there are.</returns>
+    public int Select(float distance, Span<Lamp> lamps)
+    {
+        if (_places.Length < Count)
+        {
+            return 0;
+        }
+
+        const float spacing = TrackModel.PoleSpacing;
+        var start = _track.Wrap(distance) - Behind;
+        var first = (int)MathF.Ceiling(start / spacing);
+        var reach = (Count - 1) * spacing;
+        for (var i = 0; i < Count; i++)
+        {
+            var ahead = (first + i) * spacing - start;
+            var fade = Math.Clamp(MathF.Min(ahead, reach - ahead) / FadeDistance, 0, 1);
+            var index = (first + i + _places.Length) % _places.Length;
+            lamps[i] = new Lamp(_places[index], Range, _colors[index] * fade);
+        }
+
+        return Count;
+    }
+}

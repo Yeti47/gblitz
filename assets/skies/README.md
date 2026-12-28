@@ -3,6 +3,7 @@
 | File | Origin |
 |---|---|
 | `frostline.png` | Generated with Tencent's HY World 2.1 Panorama (`tencent/hy-world-2.1-panorama`) through OpenRouter, for the project's author |
+| `abyss.png` | Computed by `build.py`, without a source image |
 
 A sky is the upper half of a 360° panorama (equirectangular): all around from left to right, and from straight up to the
 horizon. The left and the right edge have to match. The sun belongs in the middle, because the game turns the image so
@@ -10,6 +11,9 @@ that the middle is where the scene's light comes from (`Atmosphere.SunDirection`
 
 The model returns the full panorama with 7680 × 3840 pixels. Of that, `frostline.png` has the upper half, shifted by 1.3%
 to bring the sun to the middle.
+
+The black sun in `abyss.png` is 22 degrees high, like the light of Dark Abyss in `TrackRoster.cs`. To rebuild the image
+after a change, run `python3 assets/skies/build.py`.
 
 ## Prompts
 

@@ -1,7 +1,7 @@
 # Sound effects
 
 All synthesized by `build.py`, without samples from elsewhere: run it to rebuild the files after a change. How loud and
-how high each one plays at any moment is decided in `RaceAudio.cs` and `SelectionAudio.cs`.
+how high each one plays at any moment is decided in `RaceAudio.cs`, `SelectionAudio.cs`, and `TrackSelectionAudio.cs`.
 
 | File | Plays |
 |---|---|
@@ -10,6 +10,6 @@ how high each one plays at any moment is decided in `RaceAudio.cs` and `Selectio
 | `charge` | While the pads charge, rising |
 | `scrape` | While touching a rail |
 | `recharge` | On a recharge strip, until the health is full |
-| `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `side_thrust`, `explosion`, `dissolve`, `materialize` | Once per event |
-| `menu_move`, `menu_confirm`, `menu_back`, `menu_deny` | In the glider selection |
+| `jump`, `land`, `impact_light`, `impact_heavy`, `turbo`, `side_thrust`, `booster_pad`, `explosion`, `dissolve`, `materialize` | Once per event |
+| `menu_move`, `menu_confirm`, `menu_back`, `menu_deny` | In the glider and the track selection |
 | `alarm` | Again and again while the health is critical |

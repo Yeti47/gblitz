@@ -12,7 +12,7 @@ public sealed record TrackLayout
     /// The centre line, as a closed curve through these points. The start line is at the first one, and
     /// gliders race towards the second.
     /// </summary>
-    public required IReadOnlyList<Vector3> Points { get; init; }
+    public required IReadOnlyList<TrackPoint> Points { get; init; }
 
     /// <summary>Distance from the centre line to either edge.</summary>
     public float HalfWidth { get; init; } = 13;
@@ -25,6 +25,28 @@ public sealed record TrackLayout
 
     /// <summary>Stretches that restore a glider's health.</summary>
     public IReadOnlyList<RechargeStrip> RechargeStrips { get; init; } = [];
+
+    /// <summary>Places that speed a glider up.</summary>
+    public IReadOnlyList<BoosterPad> BoosterPads { get; init; } = [];
+
+    /// <summary>Rocks in the air, usually above a gap, to be flown around.</summary>
+    public IReadOnlyList<FloatingRock> Rocks { get; init; } = [];
+}
+
+/// <summary>A place that the centre line passes through.</summary>
+/// <param name="X">To the left of a glider at the start line, in metres.</param>
+/// <param name="Y">Altitude.</param>
+/// <param name="Z">In the racing direction at the start line.</param>
+public readonly record struct TrackPoint(float X, float Y, float Z)
+{
+    /// <summary>
+    /// Away from the surface, where the track holds gliders by itself: on walls, in loops, and upside down. There, they
+    /// fall towards the track, wherever that is. Null for an ordinary stretch with ordinary gravity.
+    /// </summary>
+    public Vector3? Up { get; init; }
+
+    /// <summary>The place.</summary>
+    public Vector3 Position => new(X, Y, Z);
 }
 
 /// <summary>A hole across the whole width of the track.</summary>
@@ -56,3 +78,22 @@ public readonly record struct Obstacle(
 /// <param name="Lateral">Its centre across the track; positive is right.</param>
 /// <param name="Width">Size across the track.</param>
 public readonly record struct RechargeStrip(float Start, float Length, float Lateral, float Width);
+
+/// <summary>A field on the surface that pushes gliders forward when they drive over it.</summary>
+/// <param name="Start">Where it begins, in metres from the start line.</param>
+/// <param name="Length">Size along the track.</param>
+/// <param name="Lateral">Its centre across the track; positive is right.</param>
+/// <param name="Width">Size across the track.</param>
+public readonly record struct BoosterPad(float Start, float Length, float Lateral, float Width);
+
+/// <summary>A rock that floats in place. Only gliders in the air can hit it: it has to be high enough to drive below.</summary>
+/// <param name="Distance">Its centre along the track, in metres from the start line.</param>
+/// <param name="Lateral">Its centre across the track; positive is right.</param>
+/// <param name="Height">Its centre above the centre line, which continues through gaps.</param>
+/// <param name="Radius">Its size.</param>
+public readonly record struct FloatingRock(
+    float Distance,
+    float Lateral,
+    float Height,
+    float Radius
+);

@@ -69,6 +69,13 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
         );
+        Rock = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "rock.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
         Panorama = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -142,6 +149,7 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Track { get; }
     public SDL_GPUGraphicsPipeline* Terrain { get; }
     public SDL_GPUGraphicsPipeline* Mountain { get; }
+    public SDL_GPUGraphicsPipeline* Rock { get; }
     public SDL_GPUGraphicsPipeline* Panorama { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Ground { get; }
@@ -157,6 +165,7 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Track);
         SDL_ReleaseGPUGraphicsPipeline(_device, Terrain);
         SDL_ReleaseGPUGraphicsPipeline(_device, Mountain);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Rock);
         SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Ground);

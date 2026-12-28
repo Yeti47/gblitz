@@ -17,6 +17,9 @@ internal readonly record struct GliderPose
     private const float GroundBoost = 0.35f;
     private const float MinTravelSpeed = 5;
 
+    /// <summary>Starts with ordinary gravity.</summary>
+    public GliderPose() { }
+
     /// <summary>Its centre.</summary>
     public required Vector3 Position { get; init; }
 
@@ -38,7 +41,7 @@ internal readonly record struct GliderPose
     /// <summary>Upward speed in the air; 0 on the ground.</summary>
     public float ClimbRate { get; init; }
 
-    /// <summary>Charge of the boost pads, 0 to 1.</summary>
+    /// <summary>Charge of the jump pads, 0 to 1.</summary>
     public float PadCharge { get; init; }
 
     /// <summary>Power of the boosters on the left, 0 to 1. Briefly more in a side thrust.</summary>
@@ -52,6 +55,9 @@ internal readonly record struct GliderPose
 
     /// <summary>Away from the track.</summary>
     public Vector3 SurfaceUp { get; init; }
+
+    /// <summary>Against gravity: straight up, except where the track holds gliders.</summary>
+    public Vector3 GravityUp { get; init; } = Vector3.UnitY;
 
     /// <summary>The way back after a fall.</summary>
     public Teleport Teleport { get; init; }
@@ -94,13 +100,14 @@ internal readonly record struct GliderPose
                 + glider.Slide * SlideLean
                 + dashLean * DashLean,
             SideSpeed = glider.SideThrust.Speed,
-            ClimbRate = glider.IsAirborne ? glider.Velocity.Y : 0,
+            ClimbRate = glider.IsAirborne ? glider.ClimbRate : 0,
             PadCharge = glider.PadCharge,
             // the outer wing's boosters lift it, which rolls the glider into the slide
             LeftBoost = MathF.Max(hover, MathF.Max(glider.Slide * boost, dash * DashBoost)),
             RightBoost = MathF.Max(hover, MathF.Max(-glider.Slide * boost, -dash * DashBoost)),
             Height = glider.Height,
             SurfaceUp = glider.SurfaceUp,
+            GravityUp = glider.GravityUp,
             Teleport = glider.Teleport,
         };
     }
@@ -125,6 +132,7 @@ internal readonly record struct GliderPose
             RightBoost = float.Lerp(a.RightBoost, b.RightBoost, amount),
             Height = float.Lerp(a.Height, b.Height, amount),
             SurfaceUp = Vector3.Lerp(a.SurfaceUp, b.SurfaceUp, amount),
+            GravityUp = Vector3.Normalize(Vector3.Lerp(a.GravityUp, b.GravityUp, amount)),
             Teleport = Teleport.Lerp(a.Teleport, b.Teleport, amount),
         };
 
@@ -135,7 +143,7 @@ internal readonly record struct GliderPose
             return glider.Forward;
         }
 
-        var up = glider.IsAirborne ? Vector3.UnitY : glider.Up;
+        var up = glider.IsAirborne ? glider.GravityUp : glider.Up;
         // a dash is no change of direction
         var travel = glider.Velocity - glider.SideVelocity;
         return Vector3.Normalize(travel - up * Vector3.Dot(travel, up));

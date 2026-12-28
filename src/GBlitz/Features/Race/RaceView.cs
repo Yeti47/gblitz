@@ -36,6 +36,7 @@ internal sealed class RaceView(
     private bool _wasDestroyed;
     private int _turboUses;
     private int _dashes;
+    private int _padBoosts;
 
     /// <summary>The race.</summary>
     public RaceSession Session => session;
@@ -121,7 +122,7 @@ internal sealed class RaceView(
             _camera.Hit(0.25f);
         }
 
-        if (glider.IsAirborne && !_wasAirborne && glider.Velocity.Y > JumpClimbRate)
+        if (glider.IsAirborne && !_wasAirborne && glider.ClimbRate > JumpClimbRate)
         {
             _camera.Hit(0.3f);
         }
@@ -133,6 +134,12 @@ internal sealed class RaceView(
         }
 
         _turboUses = glider.Turbo.Uses;
+        if (glider.PadBoost.Uses > _padBoosts)
+        {
+            _camera.Hit(0.35f);
+        }
+
+        _padBoosts = glider.PadBoost.Uses;
         if (glider.SideThrust.Uses > _dashes)
         {
             _camera.Hit(0.07f);

@@ -21,6 +21,17 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float TakeoffSeconds = 0.22f;
     private const float ObstacleClearance = 4; // half the glider's length, and a little more
 
+    // Around rocks in the air: looks this far ahead, for a lane that is free. Already on the ground, because turning takes
+    // time in the air.
+    private const float RockSeconds = 3.5f; // from the loop before them to the last one
+    private const float RockClearance = 2.8f; // from the surface to the middle of the glider
+    private const float LaneStep = 0.5f;
+
+    // A ramp has to carry a glider this much farther than its gap is long. Otherwise, it jumps, too.
+    private const float RampReserve = 1.05f;
+
+    private readonly FloatingRock[] _rocks = [.. track.Layout.Rocks];
+
     // The glider only knows its place on the ground, so the pilot keeps track of it during a flight.
     private float _distance;
 
@@ -33,14 +44,13 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
             ? track.Locate(glider.Position, _distance).Distance
             : glider.Distance;
         var speed = MathF.Max(glider.Speed, 0);
-        var target = track
-            .FrameAt(_distance + ReactionDistance + speed * LookaheadSeconds)
-            .Position;
+        var ahead = track.FrameAt(_distance + ReactionDistance + speed * LookaheadSeconds);
+        var target = ahead.Position + ahead.Right * Lane(glider, speed);
         var direction = Vector3.Normalize(target - glider.Position);
         var steer = Math.Clamp(Vector3.Dot(direction, glider.Right) * SteerGain, -1, 1);
         var limit = SpeedLimit(_distance, speed);
         var pads = glider.IsAirborne
-            ? glider.Velocity.Y < 0 && IsOverGap(glider)
+            ? glider.ClimbRate < 0 && IsOverGap(glider)
             : ShouldCharge(glider, speed);
         var slide =
             pads || glider.IsAirborne ? 0 : SlideInto(_distance + speed * LookaheadSeconds, speed);
@@ -95,7 +105,10 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
 
         foreach (var gap in track.Gaps)
         {
-            if (IsWithin(glider, gap.Start, takeoffDistance * 0.5f, chargeDistance))
+            if (
+                IsWithin(glider, gap.Start, takeoffDistance * 0.5f, chargeDistance)
+                && !IsCarriedOver(gap, speed)
+            )
             {
                 return true;
             }
@@ -104,11 +117,66 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         return false;
     }
 
+    /// <summary>Whether the ramp before a gap is enough to get across, without a jump.</summary>
+    private bool IsCarriedOver(in TrackGap gap, float speed)
+    {
+        var (edge, landing) = (track.FrameAt(gap.Start), track.FrameAt(gap.End));
+        var climb = speed * edge.Forward.Y;
+        var drop = edge.Position.Y - landing.Position.Y;
+        var root = climb * climb + 2 * tuning.Gravity * drop;
+        if (root < 0)
+        {
+            return false;
+        }
+
+        var seconds = (climb + MathF.Sqrt(root)) / tuning.Gravity;
+        var reach = seconds * speed * MathF.Sqrt(1 - edge.Forward.Y * edge.Forward.Y);
+        return reach > gap.Length * RampReserve;
+    }
+
+    /// <summary>
+    /// How far to the right of the centre line to steer: in the middle, or past the rocks ahead in a lane that is close to
+    /// where the glider is.
+    /// </summary>
+    private float Lane(Glider glider, float speed)
+    {
+        if (_rocks.Length == 0)
+        {
+            return 0;
+        }
+
+        var reach = track.Layout.HalfWidth - 5; // it has to come down on the track again
+        var lateral = track.Locate(glider.Position, _distance).Lateral;
+        var (best, bestCost, isBlocked) = (0f, float.MaxValue, false);
+        for (var lane = -reach; lane <= reach; lane += LaneStep)
+        {
+            var cost = MathF.Abs(lane - lateral) + 0.1f * MathF.Abs(lane);
+            foreach (var rock in _rocks)
+            {
+                var ahead = track.Difference(_distance, rock.Distance);
+                var room = MathF.Abs(rock.Lateral - lane) - rock.Radius - RockClearance;
+                if (ahead > -rock.Radius && ahead < speed * RockSeconds && room < 0)
+                {
+                    isBlocked = true;
+                    cost += 1000 - ahead; // when everything is blocked, the nearest rock matters most
+                }
+            }
+
+            if (cost < bestCost)
+            {
+                (best, bestCost) = (lane, cost);
+            }
+        }
+
+        return isBlocked ? best : 0;
+    }
+
     private bool IsWithin(Glider glider, float place, float nearest, float farthest)
     {
         var ahead = track.Difference(glider.Distance, place);
         return ahead > nearest && ahead < farthest;
     }
 
-    private bool IsOverGap(Glider glider) => !track.TryFindBelow(glider.Position, out _);
+    private bool IsOverGap(Glider glider) =>
+        !track.TryFindBelow(glider.Position, glider.GravityUp, out _);
 }

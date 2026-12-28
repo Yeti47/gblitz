@@ -4,12 +4,13 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 
 | Folder | Used for |
 |---|---|
-| `road` | The track |
-| `metal` | Rails, pillars, gates, and the selection's platform |
-| `lake` | The ice below the track |
-| `crystal` | The crystals beside the track |
+| `road` | The tracks |
+| `metal` | Rails, pillars, gates, the towers of Dark Abyss, and the selection's platform |
+| `lake` | The ice of Blizzard Peak |
+| `crystal` | The crystals of Blizzard Peak |
 | `stone` | The floor and the talons of the selection's platform |
 | `rock` | The mountains around the platform |
+| `regolith` | The ground, the rift, and the floating rocks of Dark Abyss |
 
 Each folder has these files:
 
@@ -25,6 +26,12 @@ repetition, and estimates the relief. The game only loads those three. After cha
 
 ```bash
 python3 assets/materials/build.py road    # or without a name, for all of them
+```
+
+`regolith` has no original: `regolith.py` computes all of its images, craters included. To rebuild it:
+
+```bash
+python3 assets/materials/regolith.py
 ```
 
 ## Prompts

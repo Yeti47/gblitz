@@ -48,7 +48,7 @@ public sealed class GroundClearanceTests
         var model = Models[name];
         var clearance = new GroundClearance(model);
         var tuning = GliderRoster.Find(name).Stats.ToTuning();
-        var track = new Track(FrostlineRing.Layout);
+        var track = new Track(BlizzardPeak.Layout);
         var session = new RaceSession(track, tuning, laps: 1, isDemo: true);
         for (var i = 0; i < 40 * 60; i++)
         {

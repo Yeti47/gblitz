@@ -7,7 +7,7 @@ namespace GBlitz.Simulation.Tests.Races;
 public sealed class TimeTrialTests
 {
     private static readonly GliderTuning Tuning = new();
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
 
     [Fact]
     public void Countdown_HoldsTheGlider_AndDoesNotCount()

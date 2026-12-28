@@ -4,10 +4,10 @@ using GBlitz.CrossCutting.Models;
 namespace GBlitz.Features.Race;
 
 /// <summary>
-/// Ice crystals in the air. They stand still, so the faster the glider, the faster they rush past. There are only as
+/// Ice crystals or ash in the air. They stand still, so the faster the glider, the faster they rush past. There are only as
 /// many as needed around the camera: whatever leaves the area on one side comes back in on the other.
 /// </summary>
-internal sealed class IceParticles
+internal sealed class AirParticles
 {
     /// <summary>Number of particles.</summary>
     public const int Count = 280;
@@ -23,7 +23,7 @@ internal sealed class IceParticles
     private readonly Vector3[] _places = new Vector3[Count];
 
     /// <summary>Scatters the particles.</summary>
-    public IceParticles()
+    public AirParticles()
     {
         var random = new Random(5);
         for (var i = 0; i < Count; i++)

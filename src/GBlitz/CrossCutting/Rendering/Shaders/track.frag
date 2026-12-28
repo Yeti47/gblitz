@@ -45,7 +45,7 @@ void main() {
     float edge = line(side - 1.0, 0.16, pixel.x);
     albedo = mix(albedo, vec3(0.75, 0.82, 0.90), dash * paint);
 
-    vec3 glow = vec3(0.10, 0.55, 1.0) * edge * 2.2;
+    vec3 glow = material.emissive.rgb * edge * 2.2;
     // orange arrows ahead of a jump, pointing in driving direction
     float arrow = line(repeat(along + abs(across) * 0.9, 12.0), 1.1, pixel.x + pixel.y) * coarse * step(1.4, side);
     glow += vec3(1.0, 0.30, 0.03) * arrow * inTrack.y * 0.9;
@@ -72,5 +72,6 @@ void main() {
     vec2 tilt = texture(normalMap, uv).xy * 2.0 - 1.0;
     vec3 n = normalize(right * tilt.x + cross(right, up) * -tilt.y + up * sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
     vec3 color = shade(inPosition, n, albedo, 0.0, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
+    color += lampLight(inPosition, n, albedo, 0.0, roughness);
     outColor = vec4(applyHaze(color + glow, inPosition), nearness(inPosition));
 }

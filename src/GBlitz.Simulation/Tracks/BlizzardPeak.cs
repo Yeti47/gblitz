@@ -1,13 +1,13 @@
 namespace GBlitz.Simulation.Tracks;
 
 /// <summary>The first track. Teaches short-range flight: a barrier, a gap, and a hairpin that can be flown across.</summary>
-public static class FrostlineRing
+public static class BlizzardPeak
 {
     /// <summary>The layout.</summary>
     public static TrackLayout Layout { get; } =
         new()
         {
-            Name = "Frostline Ring",
+            Name = "Blizzard Peak",
             Points =
             [
                 // start straight

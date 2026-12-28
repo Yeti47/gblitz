@@ -3,33 +3,33 @@ using GBlitz.Features.Race;
 
 namespace GBlitz.Tests.Features.Race;
 
-public sealed class IceParticlesTests
+public sealed class AirParticlesTests
 {
     [Fact]
     public void Particles_StandStill_WhileTheCameraMoves()
     {
-        var ice = new IceParticles();
-        var before = new Matrix4x4[IceParticles.Count];
-        var after = new Matrix4x4[IceParticles.Count];
+        var particles = new AirParticles();
+        var before = new Matrix4x4[AirParticles.Count];
+        var after = new Matrix4x4[AirParticles.Count];
 
-        ice.Write(new Vector3(500, 20, 900), Vector3.UnitZ, 160, before);
-        ice.Write(new Vector3(500, 20, 902), Vector3.UnitZ, 160, after);
+        particles.Write(new Vector3(500, 20, 900), Vector3.UnitZ, 160, before);
+        particles.Write(new Vector3(500, 20, 902), Vector3.UnitZ, 160, after);
 
         var still = before
             .Zip(after)
             .Count(pair =>
                 Vector3.Distance(pair.First.Translation, pair.Second.Translation) < 0.01f
             );
-        Assert.True(still > IceParticles.Count * 0.9f, $"only {still}");
+        Assert.True(still > AirParticles.Count * 0.9f, $"only {still}");
     }
 
     [Fact]
     public void Particles_AreAroundTheCamera_AndMostlyAhead()
     {
-        var transforms = new Matrix4x4[IceParticles.Count];
+        var transforms = new Matrix4x4[AirParticles.Count];
         var camera = new Vector3(-300, 40, 700);
 
-        new IceParticles().Write(camera, Vector3.UnitZ, 160, transforms);
+        new AirParticles().Write(camera, Vector3.UnitZ, 160, transforms);
 
         var places = transforms
             .Where(transform => transform.M44 != 0)
@@ -41,9 +41,9 @@ public sealed class IceParticlesTests
     [Fact]
     public void Standstill_ShowsNone()
     {
-        var transforms = new Matrix4x4[IceParticles.Count];
+        var transforms = new Matrix4x4[AirParticles.Count];
 
-        new IceParticles().Write(Vector3.Zero, Vector3.UnitZ, 0, transforms);
+        new AirParticles().Write(Vector3.Zero, Vector3.UnitZ, 0, transforms);
 
         Assert.All(transforms, transform => Assert.Equal(default, transform));
     }

@@ -22,10 +22,21 @@ public sealed class Track
     // Curvature and banking are averaged over this many metres, so they build up like a real corner entry.
     private const float SmoothingDistance = 60;
 
+    // Likewise for the direction of gravity: shorter, because a loop turns it around within a few hundred metres.
+    private const float GravitySmoothingDistance = 24;
+
+    // Closer to the direction of gravity than this (18 degrees), there is no telling which way is up.
+    private const float MaxSteepness = 0.95f;
+
+    // Between two surfaces that face each other like this, only one can be below a glider.
+    private const float MinAgreement = 0.5f;
+
     private readonly TrackFrame[] _frames;
     private readonly Obstacle[] _obstacles;
     private readonly TrackGap[] _gaps;
     private readonly RechargeStrip[] _rechargeStrips;
+    private readonly BoosterPad[] _boosterPads;
+    private readonly Rock[] _rocks;
     private readonly float _spacing;
 
     /// <summary>Builds the track.</summary>
@@ -44,14 +55,25 @@ public sealed class Track
         _obstacles = [.. layout.Obstacles];
         _gaps = [.. layout.Gaps];
         _rechargeStrips = [.. layout.RechargeStrips];
-        var points = Resample(layout.Points, out var length);
+        _boosterPads = [.. layout.BoosterPads];
+        CheckDirections(layout);
+        var samples = Resample(layout.Points, out var length);
         Length = length;
-        _spacing = length / points.Length;
-        _frames = BuildFrames(points);
+        _spacing = length / samples.Length;
+        _frames = BuildFrames(samples);
         // banking lowers one of the edges
         LowestAltitude = _frames.Min(frame =>
             frame.Position.Y - MathF.Abs(frame.Right.Y) * layout.HalfWidth
         );
+        _rocks =
+        [
+            .. layout.Rocks.Select(rock =>
+            {
+                var frame = FrameAt(rock.Distance);
+                var offset = frame.Right * rock.Lateral + frame.Up * rock.Height;
+                return new Rock(frame.Position + offset, rock.Radius);
+            }),
+        ];
     }
 
     /// <summary>The layout it was built from.</summary>
@@ -63,11 +85,27 @@ public sealed class Track
     /// <summary>The layout's gaps, likewise.</summary>
     public ReadOnlySpan<TrackGap> Gaps => _gaps;
 
+    /// <summary>The layout's floating rocks, placed in the world.</summary>
+    public ReadOnlySpan<Rock> Rocks => _rocks;
+
     /// <summary>One lap along the centre line, in metres.</summary>
     public float Length { get; }
 
     /// <summary>Altitude of its lowest point. Whatever is below can't land on it any more.</summary>
     public float LowestAltitude { get; }
+
+    /// <summary>What is around it, or null when only the track itself is known.</summary>
+    public IGround? Ground { get; private set; }
+
+    /// <summary>Puts the track into a world. That comes second, because the ground is usually shaped around the track.</summary>
+    /// <param name="ground">What gliders must not fall through.</param>
+    /// <returns>The same track with that ground.</returns>
+    public Track WithGround(IGround ground)
+    {
+        var copy = (Track)MemberwiseClone();
+        copy.Ground = ground;
+        return copy;
+    }
 
     /// <summary>The track at a distance from the start line.</summary>
     /// <param name="distance">In metres; wraps around after a lap.</param>
@@ -89,6 +127,25 @@ public sealed class Track
             if (
                 Wrap(place.Distance - strip.Start) <= strip.Length
                 && MathF.Abs(place.Lateral - strip.Lateral) <= strip.Width / 2
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a place is on one of the layout's booster pads.</summary>
+    /// <param name="place">The place; its height doesn't matter.</param>
+    /// <returns>True if it is.</returns>
+    public bool IsOnBoosterPad(in TrackLocation place)
+    {
+        foreach (var pad in _boosterPads)
+        {
+            if (
+                Wrap(place.Distance - pad.Start) <= pad.Length
+                && MathF.Abs(place.Lateral - pad.Lateral) <= pad.Width / 2
             )
             {
                 return true;
@@ -145,9 +202,10 @@ public sealed class Track
     /// it doesn't matter where the flight began.
     /// </summary>
     /// <param name="point">The glider. Once it is below a surface, that one can't catch it any more.</param>
+    /// <param name="up">The opposite of where it falls. Surfaces that face elsewhere, like ceilings, don't count.</param>
     /// <param name="location">Its location relative to the closest surface below.</param>
     /// <returns>False when there is nothing to land on.</returns>
-    public bool TryFindBelow(Vector3 point, out TrackLocation location)
+    public bool TryFindBelow(Vector3 point, Vector3 up, out TrackLocation location)
     {
         location = default;
         var found = false;
@@ -158,6 +216,7 @@ public sealed class Track
             if (
                 MathF.Abs(Vector3.Dot(offset, _frames[i].Forward)) > _spacing
                 || !_frames[i].HasSurface
+                || Vector3.Dot(_frames[i].GravityUp, up) < MinAgreement
             )
             {
                 continue;
@@ -210,47 +269,104 @@ public sealed class Track
             Vector3.Normalize(Vector3.Lerp(a.Forward, b.Forward, fraction)),
             Vector3.Normalize(Vector3.Lerp(a.Up, b.Up, fraction)),
             float.Lerp(a.Curvature, b.Curvature, fraction),
-            fraction < 0.5f ? a.HasSurface : b.HasSurface
+            fraction < 0.5f ? a.HasSurface : b.HasSurface,
+            // exactly the same on ordinary stretches, where even rounding would be a turn
+            a.GravityUp == b.GravityUp
+                ? a.GravityUp
+                : Vector3.Normalize(Vector3.Lerp(a.GravityUp, b.GravityUp, fraction))
         );
     }
 
     private int WrapIndex(int index) => (index % _frames.Length + _frames.Length) % _frames.Length;
 
-    private TrackFrame[] BuildFrames(Vector3[] points)
+    private static void CheckDirections(TrackLayout layout)
     {
-        var count = points.Length;
+        for (var i = 0; i < layout.Points.Count; i++)
+        {
+            var next = (i + 1) % layout.Points.Count;
+            if (Vector3.Dot(UpAt(layout.Points, i), UpAt(layout.Points, next)) <= 0)
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' turns by 90 degrees or more between points {i} and {next}. Add points in between.",
+                    nameof(layout)
+                );
+            }
+        }
+    }
+
+    private static Vector3 UpAt(IReadOnlyList<TrackPoint> points, int index) =>
+        points[index].Up is { } up ? Vector3.Normalize(up) : Vector3.UnitY;
+
+    private TrackFrame[] BuildFrames(Sample[] samples)
+    {
+        var count = samples.Length;
         var forward = new Vector3[count];
         for (var i = 0; i < count; i++)
         {
             forward[i] = Vector3.Normalize(
-                points[(i + 1) % count] - points[(i + count - 1) % count]
+                samples[(i + 1) % count].Position - samples[(i + count - 1) % count].Position
             );
         }
 
+        var gravityUp = SmoothGravity(samples);
         var curvature = new float[count];
         for (var i = 0; i < count; i++)
         {
-            var turn = Vector3.Cross(forward[i], forward[(i + 1) % count]).Y;
-            curvature[i] = -turn / _spacing; // turning about +Y leads to the left
+            var turn = Vector3.Dot(
+                Vector3.Cross(forward[i], forward[(i + 1) % count]),
+                gravityUp[i]
+            );
+            curvature[i] = -turn / _spacing; // turning about the up axis leads to the left
         }
 
         curvature = Smooth(curvature);
         var frames = new TrackFrame[count];
         for (var i = 0; i < count; i++)
         {
+            var steepness = Vector3.Dot(gravityUp[i], forward[i]);
+            if (MathF.Abs(steepness) > MaxSteepness)
+            {
+                throw new ArgumentException(
+                    $"Track '{Layout.Name}' is too steep at {i * _spacing:F0} m. Give the points there an up direction."
+                );
+            }
+
             var bank = Math.Clamp(curvature[i] * BankPerCurvature, -MaxBank, MaxBank);
-            var level = Vector3.Normalize(Vector3.UnitY - forward[i] * forward[i].Y);
+            var level = Vector3.Normalize(gravityUp[i] - forward[i] * steepness);
             var up = Vector3.Transform(level, Quaternion.CreateFromAxisAngle(forward[i], bank));
             frames[i] = new TrackFrame(
-                points[i],
+                samples[i].Position,
                 forward[i],
                 up,
                 curvature[i],
-                !IsInGap(i * _spacing)
+                !IsInGap(i * _spacing),
+                gravityUp[i]
             );
         }
 
         return frames;
+    }
+
+    /// <summary>Rounds off where one stretch hands over to another. Ordinary gravity stays exactly what it is.</summary>
+    private Vector3[] SmoothGravity(Sample[] samples)
+    {
+        var reach = (int)(GravitySmoothingDistance / _spacing / 2);
+        var result = new Vector3[samples.Length];
+        for (var i = 0; i < samples.Length; i++)
+        {
+            var sum = Vector3.Zero;
+            var isOrdinary = true;
+            for (var j = -reach; j <= reach; j++)
+            {
+                var up = samples[(i + j + samples.Length) % samples.Length].GravityUp;
+                isOrdinary &= up == Vector3.UnitY;
+                sum += up;
+            }
+
+            result[i] = isOrdinary ? Vector3.UnitY : Vector3.Normalize(sum);
+        }
+
+        return result;
     }
 
     private bool IsInGap(float distance) =>
@@ -278,7 +394,7 @@ public sealed class Track
     }
 
     /// <summary>Points at equal distances along the curve through the layout's points.</summary>
-    private static Vector3[] Resample(IReadOnlyList<Vector3> points, out float length)
+    private static Sample[] Resample(IReadOnlyList<TrackPoint> points, out float length)
     {
         var curve = new Vector3[points.Count * CurveSteps + 1];
         var travelled = new float[curve.Length];
@@ -289,7 +405,7 @@ public sealed class Track
         }
 
         length = travelled[^1];
-        var samples = new Vector3[(int)MathF.Round(length / TargetSpacing)];
+        var samples = new Sample[(int)MathF.Round(length / TargetSpacing)];
         var step = 0;
         for (var i = 0; i < samples.Length; i++)
         {
@@ -300,20 +416,37 @@ public sealed class Track
             }
 
             var fraction = (distance - travelled[step]) / (travelled[step + 1] - travelled[step]);
-            samples[i] = Vector3.Lerp(curve[step], curve[step + 1], fraction);
+            samples[i] = new Sample(
+                Vector3.Lerp(curve[step], curve[step + 1], fraction),
+                GravityUpAt(points, (step + fraction) / CurveSteps)
+            );
         }
 
         return samples;
     }
 
+    /// <summary>Against gravity, between two points of the layout.</summary>
+    private static Vector3 GravityUpAt(IReadOnlyList<TrackPoint> points, float place)
+    {
+        var index = (int)place % points.Count;
+        var next = (index + 1) % points.Count;
+        if (points[index].Up is null && points[next].Up is null)
+        {
+            return Vector3.UnitY;
+        }
+
+        var up = Vector3.Lerp(UpAt(points, index), UpAt(points, next), place - MathF.Floor(place));
+        return Vector3.Normalize(up);
+    }
+
     /// <summary>Centripetal Catmull-Rom: passes through every point, without loops or overshooting.</summary>
-    private static Vector3 CatmullRom(IReadOnlyList<Vector3> points, int segment, float fraction)
+    private static Vector3 CatmullRom(IReadOnlyList<TrackPoint> points, int segment, float fraction)
     {
         var count = points.Count;
-        var p0 = points[(segment + count - 1) % count];
-        var p1 = points[segment % count];
-        var p2 = points[(segment + 1) % count];
-        var p3 = points[(segment + 2) % count];
+        var p0 = points[(segment + count - 1) % count].Position;
+        var p1 = points[segment % count].Position;
+        var p2 = points[(segment + 1) % count].Position;
+        var p3 = points[(segment + 2) % count].Position;
         var t1 = MathF.Sqrt(Vector3.Distance(p0, p1));
         var t2 = t1 + MathF.Sqrt(Vector3.Distance(p1, p2));
         var t3 = t2 + MathF.Sqrt(Vector3.Distance(p2, p3));
@@ -325,4 +458,11 @@ public sealed class Track
         var b2 = Vector3.Lerp(a2, a3, (t - t1) / (t3 - t1));
         return Vector3.Lerp(b1, b2, (t - t1) / (t2 - t1));
     }
+
+    private readonly record struct Sample(Vector3 Position, Vector3 GravityUp);
 }
+
+/// <summary>A rock that floats in the world.</summary>
+/// <param name="Center">Its middle.</param>
+/// <param name="Radius">Its size.</param>
+public readonly record struct Rock(Vector3 Center, float Radius);

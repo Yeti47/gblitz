@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using GBlitz.CrossCutting.Diagnostics;
 using GBlitz.CrossCutting.Platform;
-using GBlitz.Features.Gliders;
 using GBlitz.Simulation.Gliders;
 using Microsoft.Extensions.Logging;
 
@@ -12,7 +11,7 @@ namespace GBlitz.Features.Race;
 /// <param name="window">Where it is drawn.</param>
 /// <param name="input">The controls.</param>
 /// <param name="audio">What is heard.</param>
-/// <param name="logger">Receives the glider at the start and the frame times at the end.</param>
+/// <param name="logger">Receives the setup at the start and the frame times at the end.</param>
 internal sealed class RaceGame(
     RaceStarter start,
     WindowTarget window,
@@ -22,12 +21,17 @@ internal sealed class RaceGame(
 )
 {
     /// <summary>Runs until the player leaves.</summary>
-    /// <param name="setup">The player's glider.</param>
+    /// <param name="setup">The player's glider and the track.</param>
     /// <param name="limit">Ends by itself after this time.</param>
     /// <returns>True if the player wants to choose another glider, false to close the game.</returns>
-    public bool Run(GliderSetup setup, TimeSpan limit)
+    public bool Run(RaceSetup setup, TimeSpan limit)
     {
-        logger.LogInformation("Racing with {Glider}: {Stats}", setup.Design.Name, setup.Stats);
+        logger.LogInformation(
+            "Racing on {Track} with {Glider}: {Stats}",
+            setup.Track.Name,
+            setup.Glider.Design.Name,
+            setup.Glider.Stats
+        );
         using var view = start(setup);
         var timings = new FrameTimings(capacity: 5000);
         audio.Start();

@@ -23,13 +23,18 @@ internal sealed class GliderSelectionScreen(
 
     /// <summary>Runs until the player has decided.</summary>
     /// <param name="limit">Ends by itself after this time.</param>
+    /// <param name="isReturning">The player comes back from the track selection: goes on with tuning, right away.</param>
     /// <param name="setup">The glider to race with, if the result is true.</param>
     /// <returns>False to close the game.</returns>
-    public bool TryChoose(TimeSpan limit, out GliderSetup setup)
+    public bool TryChoose(TimeSpan limit, bool isReturning, out GliderSetup setup)
     {
-        selection.Restart();
-        audio.Start();
-        view.Enter();
+        if (!isReturning)
+        {
+            selection.Restart();
+            audio.Start();
+            view.Enter();
+        }
+
         var started = Stopwatch.GetTimestamp();
         var last = started;
         while (true)

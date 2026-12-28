@@ -8,7 +8,7 @@ namespace GBlitz.Tests.Features.Race;
 
 public sealed class RaceAnnouncerTests
 {
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
     private static readonly GliderTuning Tuning = new();
 
     private readonly FakeAnnouncer _voice = new();

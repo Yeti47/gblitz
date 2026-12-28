@@ -52,6 +52,7 @@ void main() {
     roughness = sqrt(sqrt(clamp(pow(roughness, 4.0) + variance, 0.0, 1.0)));
 
     vec3 color = shade(inPosition, n, base.rgb, orm.b * material.metallicRoughness.x, roughness, orm.r, visibility);
+    color += lampLight(inPosition, n, base.rgb, orm.b * material.metallicRoughness.x, roughness);
     color += texture(emissiveMap, inUv).rgb * material.emissive.rgb + heat;
 
     color = applyHaze(color, inPosition);

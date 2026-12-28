@@ -108,7 +108,8 @@ public enum SurfaceKind
 
     /// <summary>
     /// A race track, with its markings. Texture coordinates are metres across (from the centre line) and along
-    /// (from the start line). The tangent holds half the track's width (X), and 1 where a jump is ahead (Y).
+    /// (from the start line). The tangent holds half the track's width (X), and 1 where a jump is ahead (Y). The emitted light
+    /// is the colour of the lines along its edges.
     /// </summary>
     Track,
 
@@ -130,6 +131,13 @@ public enum SurfaceKind
     /// tangent's X is how deep a place is in the mist, from 0 to 1.
     /// </summary>
     Mountain,
+
+    /// <summary>
+    /// Bare rock in the light of lamps. Its images repeat, and are projected from three sides: no texture coordinates needed.
+    /// The tangent holds the light that arrives from lamps (X, Y, Z), and how open the place is to the sky, from 0 to 1 (W).
+    /// The first texture coordinate is its heat: from 0 to 1, more and more of it glows with the emitted light.
+    /// </summary>
+    Rock,
 
     /// <summary>
     /// The base colour image as a panorama of the sky, infinitely far away: all around from left to right, with the sun in

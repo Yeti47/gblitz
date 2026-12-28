@@ -5,7 +5,7 @@ namespace GBlitz.Simulation.Tests.Races;
 
 public sealed class LapTimerTests
 {
-    private static readonly Track Track = new(FrostlineRing.Layout);
+    private static readonly Track Track = new(BlizzardPeak.Layout);
 
     [Fact]
     public void FullLap_IsTimed_AndTheBestIsKept()

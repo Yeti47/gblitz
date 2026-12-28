@@ -18,11 +18,13 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
     // After a long pause, continue where we were instead of catching up. Also when a computer is too slow.
     private const double MaxFrameSeconds = 0.1;
     private const float LandingResponse = 9; // per second
+    private const float ClimbResponse = 10; // likewise, for the nose following the flight path
 
     private readonly Autopilot _autopilot = new(track, tuning);
     private GliderPose _previous;
     private GliderPose _current;
     private Quaternion _landing = Quaternion.Identity;
+    private float _climbRate;
     private double _pending;
     private bool _isStarted;
 
@@ -42,6 +44,7 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
         Race = new TimeTrial(track, tuning, laps);
         _isStarted = false;
         _landing = Quaternion.Identity;
+        _climbRate = 0;
         _pending = 0;
     }
 
@@ -73,14 +76,25 @@ internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bo
                 && !Race.Glider.Teleport.IsActive;
             Throttle = isPowered ? input.Throttle : 0;
             _previous = _current;
-            _current = Settle(GliderPose.Of(Race.Glider), wasAirborne);
+            _current = Settle(Climb(GliderPose.Of(Race.Glider)), wasAirborne);
             if (Race.Glider.Teleport.HasMoved && !hadMoved)
             {
                 _landing = Quaternion.Identity;
+                _climbRate = 0;
                 _current = GliderPose.Of(Race.Glider);
                 _previous = _current; // moved back to the track: don't glide there
             }
         }
+    }
+
+    /// <summary>
+    /// The climb rate begins and ends at once, on a ramp with a lot of it. The nose, which follows it, takes a moment.
+    /// </summary>
+    private GliderPose Climb(in GliderPose pose)
+    {
+        var share = 1 - MathF.Exp(-ClimbResponse * TimeTrial.StepSeconds);
+        _climbRate = float.Lerp(_climbRate, pose.ClimbRate, share);
+        return pose with { ClimbRate = _climbRate };
     }
 
     /// <summary>
