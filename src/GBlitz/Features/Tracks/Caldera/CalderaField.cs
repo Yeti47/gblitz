@@ -36,7 +36,6 @@ internal sealed class CalderaField
     private const float Reach = 320; // farther from the track than this, it shapes nothing
 
     private readonly Dictionary<(int, int), List<Vector3>> _line = [];
-    private readonly List<Vector3> _lowEdges = [];
     private readonly Vector2 _low;
     private readonly Vector2 _high;
     private readonly Vector2 _leapStart;
@@ -65,11 +64,18 @@ internal sealed class CalderaField
 
             places.Add(frame.Position);
 
-            // where the road is tilted, its low edge reaches into the rock
+            // where the road is tilted, its low edge needs room of its own
             var dip = frame.Right * track.Layout.HalfWidth;
             if (MathF.Abs(dip.Y) > TiltedDip)
             {
-                _lowEdges.Add(frame.Position - dip * MathF.Sign(dip.Y));
+                var edge = frame.Position - dip * MathF.Sign(dip.Y);
+                var at = Bucket(Flat(edge));
+                if (!_line.TryGetValue(at, out var edges))
+                {
+                    _line[at] = edges = [];
+                }
+
+                edges.Add(edge);
             }
         }
 
@@ -125,24 +131,6 @@ internal sealed class CalderaField
         }
 
         return CutTrack(place, height, rough);
-    }
-
-    /// <summary>
-    /// What gliders collide with. That is the ground, except where the road is tilted: there the rock is left to poke
-    /// through it, which looks good, but must not count, or landing on that stretch would end like falling into it.
-    /// </summary>
-    /// <param name="place">The place, seen from above.</param>
-    /// <returns>The altitude.</returns>
-    public float SolidHeightAt(Vector2 place)
-    {
-        var height = HeightAt(place);
-        foreach (var edge in _lowEdges)
-        {
-            var beyond = MathF.Max(0, Vector2.Distance(place, Flat(edge)) - Trench);
-            height = MathF.Min(height, edge.Y - TrackRoom + beyond * TrenchSlope);
-        }
-
-        return height;
     }
 
     /// <summary>How far a place is from the middle of the crater, seen from above.</summary>

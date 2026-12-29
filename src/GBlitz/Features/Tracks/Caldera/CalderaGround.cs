@@ -9,6 +9,5 @@ internal sealed class CalderaGround(CalderaField field) : IGround
 {
     /// <inheritdoc />
     public float ClearanceAt(Vector3 place) =>
-        place.Y
-        - MathF.Max(field.SolidHeightAt(new Vector2(place.X, place.Z)), CalderaField.LavaLevel);
+        place.Y - MathF.Max(field.HeightAt(new Vector2(place.X, place.Z)), CalderaField.LavaLevel);
 }

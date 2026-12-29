@@ -19,12 +19,8 @@ public sealed class CalderaTests
             foreach (var side in (float[])[-1, 0, 1])
             {
                 var place = frame.Position + frame.Right * (side * Track.Layout.HalfWidth);
-                var flat = new Vector2(place.X, place.Z);
-                // where the road is tilted, rock may be seen poking through, but gliders don't collide with it
-                var height =
-                    frame.GravityUp == Vector3.UnitY
-                        ? Field.HeightAt(flat)
-                        : Field.SolidHeightAt(flat);
+                var height = Field.HeightAt(new Vector2(place.X, place.Z));
+                // tilted and upside down parts too: their low edge reaches far below the middle
                 if (frame.HasSurface && height > place.Y - 1)
                 {
                     failures.Add($"{distance}: ground {height:F0}, track {place.Y:F0}");
