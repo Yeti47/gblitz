@@ -36,6 +36,7 @@ public sealed class Glider
     private const float MinLandingSpeed = 4;
     private const float ImpactLoss = 0.6f; // forward speed lost per sideways speed into a rail
     private const float FallDepth = 20;
+    private const float GapApproach = 200; // a jump that begins this far before a gap may still be meant for it
     private const float DepthBelowEverything = 2; // when no part of the track is lower, there is no need to wait any longer
 
     // Per second: something catches the glider while it dissolves. Its fall ends first, before it reaches the ground.
@@ -54,6 +55,7 @@ public sealed class Glider
     private float _pitch;
     private float _safeDistance;
     private float _safeAltitude;
+    private float _fallFloor; // the lowest altitude that a flight can be expected to end at
     private float _flightDistance; // the part of the track it flies along
     private Vector3 _flightTrackUp = Vector3.UnitY; // the track's gravity there
     private float _flightRoll; // how far around a tube's wall gravity points, in radians
@@ -273,10 +275,29 @@ public sealed class Glider
         IsAirborne = true;
         PadCharge = 0;
         _flightDistance = Distance;
+        _fallFloor = LowestLandingAltitude();
         _flightTrackUp = _track.FrameAt(Distance).GravityUp;
         var place = _track.Locate(Position, Distance);
         _flightRoll = place.Lateral * place.Frame.Curl;
         _pitch = MathF.Asin(Math.Clamp(Vector3.Dot(Forward, GravityUp), -1, 1));
+    }
+
+    /// <summary>
+    /// Where a flight that begins here may end without being a fall: where it began, or on the far side of a jump ahead,
+    /// which can lie far below.
+    /// </summary>
+    private float LowestLandingAltitude()
+    {
+        var altitude = _safeAltitude;
+        foreach (var gap in _track.Gaps)
+        {
+            if (_track.Wrap(gap.End - Distance) <= gap.Length + GapApproach)
+            {
+                altitude = MathF.Min(altitude, _track.FrameAt(gap.End).Position.Y);
+            }
+        }
+
+        return altitude;
     }
 
     private void Fly(in GliderInput input, float seconds)
@@ -429,7 +450,7 @@ public sealed class Glider
         Position.Y < _track.LowestAltitude - DepthBelowEverything
         || (
             GravityUp == Vector3.UnitY
-                ? Position.Y < _safeAltitude - FallDepth
+                ? Position.Y < _fallFloor - FallDepth
                 : along.Height < -FallDepth
         );
 

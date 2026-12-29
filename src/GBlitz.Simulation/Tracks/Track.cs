@@ -381,6 +381,15 @@ public sealed class Track
             curvature[i] = -turn / _spacing; // turning about the up axis leads to the left
         }
 
+        for (var i = 0; i < count; i++)
+        {
+            // Where there is no surface, bends mean nothing: a jump's far side may lie beside its near side.
+            if (IsInGap(i * _spacing))
+            {
+                curvature[i] = 0;
+            }
+        }
+
         curvature = Smooth(curvature);
         var frames = new TrackFrame[count];
         for (var i = 0; i < count; i++)

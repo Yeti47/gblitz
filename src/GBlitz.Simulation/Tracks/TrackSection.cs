@@ -20,6 +20,13 @@ public readonly record struct TrackSection(float Length)
     /// <summary>How far it bends upwards, as seen from the track. A loop has 360 degrees.</summary>
     public float Climb { get; init; }
 
+    /// <summary>
+    /// How far the surface twists to the right about itself, while bends and climbs stay relative to the level ground: a
+    /// corkscrew. Unlike with <see cref="Roll"/>, the way it goes doesn't change. Needs <see cref="IsHeld"/>, and should add
+    /// up to full turns, or whatever comes next starts from a tilted surface.
+    /// </summary>
+    public float Twist { get; init; }
+
     /// <summary>How far it twists to the right.</summary>
     public float Roll { get; init; }
 
@@ -48,6 +55,7 @@ public readonly record struct TrackSection(float Length)
             var steps = (int)MathF.Ceiling(section.Length / Step);
             var length = section.Length / steps;
             var stride = Math.Max(1, (int)(PointSpacing / length));
+            var twist = 0f;
             for (var i = 0; i < steps; i++)
             {
                 // not too close to the next section's first point, which would dent the curve
@@ -55,8 +63,15 @@ public readonly record struct TrackSection(float Length)
                 {
                     yield return new TrackPoint(position.X, position.Y, position.Z)
                     {
-                        Up = section.IsHeld ? up : null,
+                        Up = section.IsHeld ? Rotate(up, forward, twist) : null,
                     };
+                }
+
+                if (section.Twist != 0 || !section.IsHeld && section.Turn != 0)
+                {
+                    // Turning about a tilted axis would tilt the whole bend: down in its first half, and up again in the
+                    // second. Keeping the axis level across keeps the slope.
+                    up = Vector3.Normalize(Vector3.UnitY - forward * forward.Y);
                 }
 
                 var share = Strength((i + 0.5f) / steps) / steps;
@@ -71,6 +86,7 @@ public readonly record struct TrackSection(float Length)
                 up = Vector3.Transform(up, bend);
                 up = Vector3.Normalize(up - next * Vector3.Dot(up, next));
                 forward = next;
+                twist += section.Twist * share;
             }
         }
     }
@@ -78,6 +94,9 @@ public readonly record struct TrackSection(float Length)
     /// <summary>How strong a bend is at a share of the section: 1 on average.</summary>
     private static float Strength(float share) =>
         Math.Clamp(MathF.Min(share, 1 - share) / Easing, 0, 1) / (1 - Easing);
+
+    private static Vector3 Rotate(Vector3 vector, Vector3 axis, float degrees) =>
+        degrees == 0 ? vector : Vector3.Transform(vector, Rotation(axis, degrees));
 
     private static Quaternion Rotation(Vector3 axis, float degrees) =>
         Quaternion.CreateFromAxisAngle(axis, degrees * MathF.PI / 180);

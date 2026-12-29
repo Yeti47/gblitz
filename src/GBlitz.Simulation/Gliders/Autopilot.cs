@@ -14,6 +14,14 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float ReactionDistance = 18;
     private const float LookaheadSeconds = 0.3f;
     private const float SteerGain = 3.5f;
+
+    // Across a jump: how far ahead the sideways movement counts, how close to the middle is good enough, how far onto the
+    // far side it wants to reach, and how sharply the nose aims for the middle.
+    private const float DriftSeconds = 0.5f;
+    private const float AsideTolerance = 4;
+    private const float LandingReserve = 60;
+    private const float AimDistance = 200;
+    private const float MaxAim = 0.25f;
     private const float WallShare = 0.8f; // of its way up a tube's wall that it aims for
 
     // turning ability relative to normal steering; a slide would allow 2
@@ -59,12 +67,63 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
             : ShouldCharge(glider, speed);
         var slide =
             pads || glider.IsAirborne ? 0 : SlideInto(_distance + speed * LookaheadSeconds, speed);
+        if (glider.IsAirborne && OffsetGapAhead() is { } gap)
+        {
+            return FlyAcross(glider, gap, speed < limit);
+        }
+
         return new GliderInput(
             steer,
             Throttle: speed < limit ? 1 : 0,
             Brake: speed > limit * 1.03f ? 1 : 0,
             LeftTrigger: pads || slide < 0,
             RightTrigger: pads || slide > 0
+        );
+    }
+
+    /// <summary>The gap being flown across, if its far side lies beside the line of the jump.</summary>
+    private TrackGap? OffsetGapAhead()
+    {
+        foreach (var gap in track.Gaps)
+        {
+            var (edge, landing) = (track.FrameAt(gap.Start), track.FrameAt(gap.End));
+            var aside = Vector3.Dot(landing.Position - edge.Position, edge.Right);
+            var toEnd = track.Difference(_distance, gap.End);
+            if (MathF.Abs(aside) > track.Layout.HalfWidth && toEnd > 0 && toEnd < gap.Length)
+            {
+                return gap;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Runs all boosters for as long as a fall would end short of the far side. After that, the boosters of one side move
+    /// it over, early enough to stop drifting before it gets there. The stick turns the nose towards the landing strip.
+    /// </summary>
+    private GliderInput FlyAcross(Glider glider, in TrackGap gap, bool throttle)
+    {
+        var landing = track.FrameAt(gap.End);
+        var offset = glider.Position - landing.Position;
+        var drifting = Vector3.Dot(glider.Velocity, landing.Right);
+        var aside = Vector3.Dot(offset, landing.Right) + drifting * DriftSeconds;
+
+        // how long until it has fallen to the far side's altitude, and how far that carries it
+        var climb = glider.ClimbRate;
+        var height = MathF.Max(0, Vector3.Dot(offset, Vector3.UnitY));
+        var seconds =
+            (climb + MathF.Sqrt(climb * climb + 2 * tuning.Gravity * height)) / tuning.Gravity;
+        var reach = seconds * Vector3.Dot(glider.Velocity, landing.Forward);
+        var isShort = reach < -Vector3.Dot(offset, landing.Forward) + LandingReserve;
+
+        var heading = Vector3.Dot(glider.Forward, landing.Right);
+        var wanted = -Math.Clamp(aside / AimDistance, -MaxAim, MaxAim);
+        return new GliderInput(
+            Math.Clamp((wanted - heading) * SteerGain, -1, 1),
+            Throttle: throttle ? 1 : 0,
+            LeftTrigger: isShort || aside > AsideTolerance,
+            RightTrigger: isShort || aside < -AsideTolerance
         );
     }
 

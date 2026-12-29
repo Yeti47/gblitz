@@ -55,4 +55,37 @@ public sealed class TrackSectionTests
     /// <summary>Where a section ends that starts at the origin.</summary>
     private static Vector3 EndOf(TrackSection section) =>
         TrackSection.Plot(Vector3.Zero, [section, new(10)]).Last().Position;
+
+    [Fact]
+    public void TurnOnASlope_KeepsTheSlope()
+    {
+        TrackSection[] sections = [new(100) { Climb = -5 }, new(1000) { Turn = 180 }, new(100)];
+
+        var points = TrackSection.Plot(Vector3.Zero, sections).ToArray();
+        var (before, last) = (points[^2].Position, points[^1].Position);
+
+        Assert.InRange((last.Y - before.Y) / Vector3.Distance(before, last), -0.09f, -0.08f);
+    }
+
+    [Fact]
+    public void Twist_RollsTheSurface_WithoutChangingTheWay()
+    {
+        TrackSection[] level = [new(900) { Turn = -270 }, new(100)];
+        TrackSection[] twisted =
+        [
+            new(900)
+            {
+                Turn = -270,
+                Twist = -360,
+                IsHeld = true,
+            },
+            new(100),
+        ];
+
+        var expected = TrackSection.Plot(Vector3.Zero, level).ToArray();
+        var points = TrackSection.Plot(Vector3.Zero, twisted).ToArray();
+
+        Assert.True(Vector3.Distance(expected[^1].Position, points[^1].Position) < 0.5f);
+        Assert.Contains(points, point => point.Up is { Y: < -0.99f });
+    }
 }

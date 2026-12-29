@@ -85,6 +85,28 @@ public static class TrackRoster
             Particles = new Vector3(1.6f, 0.75f, 0.45f),
         };
 
+    /// <summary>
+    /// A volcano, still without its volcano: not offered to players yet, only `--track ember` leads there. Borrows Dark
+    /// Abyss's announcer line.
+    /// </summary>
+    public static TrackDesign EmberCaldera { get; } =
+        new()
+        {
+            Faction = TalonFederation.Faction,
+            Description = "Down to the lava, and back up through the vent.",
+            Callout = "announcer/dark_abyss.wav",
+            Music = "music/ember-caldera.mp3",
+            Layout = Simulation.Tracks.EmberCaldera.Layout,
+            CreateScenery = _ => new TestGround(),
+            Atmosphere = BlizzardPeak.Atmosphere,
+            HazeDensity = 0.00055f,
+            GroundHeight = TestGround.GroundHeight - 1,
+            Lights = new Vector3(2.6f, 0.9f, 0.15f),
+            Lines = new Vector3(1.2f, 0.4f, 0.05f),
+            LampLight = new Vector3(60, 30, 12),
+            Particles = new Vector3(1.6f, 0.75f, 0.45f),
+        };
+
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } = [BlizzardPeak, DarkAbyss];
 
@@ -95,6 +117,7 @@ public static class TrackRoster
     public static TrackDesign Find(string name)
     {
         var matches = All.Append(TestTube)
+            .Append(EmberCaldera)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]
