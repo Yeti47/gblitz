@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GBlitz.Features.Tracks.Abyss;
+namespace GBlitz.Features.Tracks.Rocks;
 
 /// <summary>
 /// The light that lamps, towers, and embers shed on rock. There are hundreds of them, and none ever moves, so it is computed

@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.Features.Tracks.Rocks;
 using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Features.Tracks.Abyss;

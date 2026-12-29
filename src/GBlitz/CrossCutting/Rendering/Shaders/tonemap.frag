@@ -1,10 +1,12 @@
 #version 450
 layout(set = 2, binding = 0) uniform sampler2D hdr;
+layout(set = 2, binding = 1) uniform sampler2D bloom;
 layout(set = 3, binding = 0) uniform Finish {
     mat4 inverseViewProjection;
     mat4 previousViewProjection;
     vec4 eye;
     vec4 blur; // x: exposure time / time since the previous frame, y: longest blur (share of the height), z: vignette, w: alarm
+    vec4 glow; // x: strength of the bloom
 } finish;
 layout(location = 0) in vec2 inNdc;
 layout(location = 0) out vec4 outColor;
@@ -53,6 +55,7 @@ vec3 blurred(vec4 center) {
 void main() {
     vec4 center = texelFetch(hdr, ivec2(gl_FragCoord.xy), 0);
     vec3 color = finish.blur.x > 0.0 && center.a >= 0.0 ? blurred(center) : center.rgb;
+    if (finish.glow.x > 0.0) color += texture(bloom, vec2(inNdc.x, -inNdc.y) * 0.5 + 0.5).rgb * finish.glow.x;
     color *= 1.0 - finish.blur.z * smoothstep(0.5, 1.9, dot(inNdc, inNdc));
     color = mix(color, vec3(0.75, 0.02, 0.01), finish.blur.w * smoothstep(0.35, 2.0, dot(inNdc, inNdc)));
     vec3 c = neutral(color);

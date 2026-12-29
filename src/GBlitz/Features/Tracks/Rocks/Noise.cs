@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace GBlitz.Features.Tracks.Abyss;
+namespace GBlitz.Features.Tracks.Rocks;
 
 /// <summary>Smooth, irregular values that are the same every time. For shapes that nobody has built.</summary>
 internal static class Noise

@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the jump pads, leap over obstacles, and find shortcuts.
 
-Early days: twelve gliders in two factions, two tracks, and a time trial over three laps.
+Early days: twelve gliders in two factions, three tracks, and a time trial over three laps.
 
 ## Play
 
@@ -113,6 +113,7 @@ flies along it.
 |---|---|---|
 | **Blizzard Peak** | Talon Federation | A frozen lake at dawn. Fast, with one gap to jump and one hairpin to fly across |
 | **Dark Abyss** | Talon Federation | A crater field below a black sun, lit by the windows of its towers. It dives straight down into a rift, twists until the craters are above you, and ends a loop with a leap between floating rocks |
+| **Ember Caldera** | Talon Federation | The inside of a volcano under a sky of ash, watched by a mechanical dragon. It runs along the lava, climbs through a tube, leaps the crater into a free fall you steer, and spirals home |
 
 Where a track is steep, goes down walls, through loops, or upside down, it holds your glider: you fall towards the track, wherever
 that is, so you can jump and hover there like anywhere else. Only ramps really throw you into the air.
@@ -185,8 +186,7 @@ flowchart LR
 The same inputs always lead to exactly the same race, at any frame rate. Handling is tuned in `GliderTuning.cs`.
 
 Parts of a layout can curl up into a tube, which gliders drive through on the inside, all the way up the walls and across
-the ceiling. No track offered to players has one yet: `--track tube` leads to a plain test track for tuning how it feels,
-and `--track ember` to Ember Caldera, which has its layout but no volcano yet.
+the ceiling. Ember Caldera has one, and `--track tube` leads to a plain test track for tuning how it feels.
 
 A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of
 bends, climbs, and twists (`DarkAbyss.cs`). Its looks are in `GBlitz/Features/Tracks`: `TrackRoster.cs` says which faction
@@ -203,7 +203,9 @@ flowchart LR
   Tone --> Offscreen[Offscreen image]
 ```
 
-Everything that isn't a glider is generated in code: the tracks, the worlds around them, and the platforms in the selection. Their
+Apart from the gliders, nearly everything is generated in code: the tracks, the worlds around them, and the platforms in
+the selection. The exceptions are the dragon and the tube portals of Ember Caldera, which the scripts in
+[`assets/tracks`](assets/tracks/README.md) build. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).

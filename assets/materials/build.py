@@ -25,6 +25,9 @@ MATERIALS = {
     "crystal": dict(size=1024, even=0.5, relief=1.2, rough=(0.12, 0.50), metal=0.0),
     "stone": dict(size=1024, even=0.8, relief=0.8, rough=(0.60, 0.34), metal=0.0),
     "rock": dict(size=1024, even=0.6, relief=3.0, rough=(0.95, 0.75), metal=0.0),
+    "basalt": dict(size=1024, even=0.7, relief=3.0, rough=(0.92, 0.62), metal=0.0),
+    "lava": dict(size=1024, even=0.0, relief=1.5, rough=(0.80, 0.50), metal=0.0),
+    "dragon_scales": dict(size=1024, even=0.2, relief=2.0, rough=(0.45, 0.24), metal=0.85),
 }
 SEAM = 48  # width of the transition at the edges (px)
 

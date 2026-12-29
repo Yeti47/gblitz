@@ -79,7 +79,9 @@ internal enum MeshPass
     Terrain,
     Mountain,
     Rock,
+    Lava,
     Sky,
     Transparent,
+    Smoke,
     Glow,
 }

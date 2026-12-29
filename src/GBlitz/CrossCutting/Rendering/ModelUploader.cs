@@ -121,6 +121,8 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Rock } => MeshPass.Rock,
                 { Surface: SurfaceKind.Sky } => MeshPass.Sky,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
+                { Surface: SurfaceKind.Lava } => MeshPass.Lava,
+                { Surface: SurfaceKind.Smoke } => MeshPass.Smoke,
                 { IsTransparent: true } => MeshPass.Transparent,
                 _ => MeshPass.Opaque,
             },

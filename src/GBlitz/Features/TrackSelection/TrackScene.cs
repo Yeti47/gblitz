@@ -15,11 +15,10 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
     private const float HazeStart = 150; // as in a race
     private const float Vignette = 0.35f;
 
-    private readonly SceneModel[] _models = new SceneModel[1];
-    private readonly Matrix4x4[] _transforms = [Matrix4x4.Identity];
     private readonly Lamp[] _nearLamps = new Lamp[TrackLamps.Count];
     private readonly Dictionary<string, Sight> _sights = [];
     private Sight? _sight;
+    private float _time; // for what moves by itself
 
     /// <summary>The track that is shown.</summary>
     public LoadedTrack Track => Current.Track;
@@ -37,28 +36,30 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
         if (!_sights.TryGetValue(design.Name, out var sight))
         {
             var track = tracks.Get(design);
-            sight = new Sight(
-                track,
-                new TrackFlight(track.Track),
-                new TrackLamps(track.Track, design.LampLight)
-            );
+            sight = new Sight(track);
             _sights.Add(design.Name, sight);
         }
 
         _sight = sight;
-        _models[0] = new SceneModel(sight.Track.Model, 0, 1);
     }
 
     /// <summary>Lets time pass.</summary>
     /// <param name="seconds">Time since the last update.</param>
-    public void Update(float seconds) => Current.Flight.Update(seconds);
+    public void Update(float seconds)
+    {
+        _time += seconds;
+        Current.Flight.Update(seconds);
+        Current.Creature?.Advance(Current.Flight.Distance, seconds);
+    }
 
     /// <summary>Draws the current moment.</summary>
     /// <param name="frame">The frame to draw into.</param>
     /// <param name="hud">What to show in front.</param>
     public void Draw(in Frame frame, ReadOnlySpan<HudQuad> hud)
     {
-        var (track, flight, lamps) = Current;
+        var sight = Current;
+        var (track, flight, lamps) = (sight.Track, sight.Flight, sight.Lamps);
+        sight.Creature?.Write(sight.Transforms.AsSpan(1));
         var design = track.Design;
         var camera = flight.Camera;
         var count = lamps.Select(flight.Distance, _nearLamps);
@@ -69,8 +70,8 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
                 Camera = camera,
                 PreviousCamera = camera,
                 Vignette = Vignette,
-                Models = _models,
-                Transforms = _transforms,
+                Models = sight.Models,
+                Transforms = sight.Transforms,
                 ShadowCenter = camera.Position,
                 ShadowRadius = ShadowRadius,
                 Atmosphere = design.Atmosphere,
@@ -79,10 +80,46 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
                 GroundHeight = design.GroundHeight,
                 HazeDensity = design.HazeDensity,
                 HazeStart = HazeStart,
+                Time = _time,
+                Bloom = design.Bloom,
                 Hud = hud,
             }
         );
     }
 
-    private sealed record Sight(LoadedTrack Track, TrackFlight Flight, TrackLamps Lamps);
+    /// <summary>A track, the flight along it, and everything that is drawn: the track first, then what lives there.</summary>
+    private sealed class Sight
+    {
+        public Sight(LoadedTrack track)
+        {
+            Track = track;
+            Flight = new TrackFlight(track.Track);
+            Lamps = new TrackLamps(track.Track, track.Design.LampLight);
+            Creature = track.Design.Creature?.Create(track.Track);
+
+            var models = new List<SceneModel> { new(track.Model, 0, 1) };
+            var first = 1;
+            foreach (var (model, copies) in track.Creature)
+            {
+                models.Add(new SceneModel(model, first, copies));
+                first += copies;
+            }
+
+            Models = [.. models];
+            Transforms = new Matrix4x4[first];
+            Transforms[0] = Matrix4x4.Identity;
+        }
+
+        public LoadedTrack Track { get; }
+
+        public TrackFlight Flight { get; }
+
+        public TrackLamps Lamps { get; }
+
+        public ICreature? Creature { get; }
+
+        public SceneModel[] Models { get; }
+
+        public Matrix4x4[] Transforms { get; }
+    }
 }

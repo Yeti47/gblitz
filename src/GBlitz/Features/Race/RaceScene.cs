@@ -52,6 +52,11 @@ internal sealed class RaceScene : IDisposable
     private readonly int _firstStreak;
     private readonly int _firstSpark;
     private readonly int _firstBit;
+    private float _time; // for what moves by itself
+    private float _lapPlace;
+    private readonly ICreature? _creature;
+    private readonly int _firstOfCreature;
+    private readonly int _creatureCopies;
 
     /// <summary>Loads the glider.</summary>
     /// <param name="track">The track.</param>
@@ -87,6 +92,9 @@ internal sealed class RaceScene : IDisposable
         _firstStreak = 3 + _effects.Count;
         _firstSpark = _firstStreak + AirParticles.Count;
         _firstBit = _firstSpark + Sparks.Count + Explosion.Count;
+        _creature = track.Design.Creature?.Create(track.Track);
+        _creatureCopies = track.Creature.Sum(part => part.Copies);
+        _firstOfCreature = _firstBit + TeleportParticles.Count;
         _models =
         [
             new SceneModel(track.Model, 0, 1),
@@ -105,7 +113,14 @@ internal sealed class RaceScene : IDisposable
                 TeleportParticles.WhiteCount
             ),
         ];
-        _transforms = new Matrix4x4[_firstBit + TeleportParticles.Count];
+        var first = _firstOfCreature;
+        foreach (var (model, copies) in track.Creature)
+        {
+            _models = [.. _models, new SceneModel(model, first, copies)];
+            first += copies;
+        }
+
+        _transforms = new Matrix4x4[_firstOfCreature + _creatureCopies];
         _transforms[0] = Matrix4x4.Identity;
     }
 
@@ -114,6 +129,11 @@ internal sealed class RaceScene : IDisposable
     /// <param name="seconds">Time since the last update.</param>
     public void Update(RaceSession session, float seconds)
     {
+        _time += seconds;
+        // in the air, the glider's place on the lap stands still until it lands: estimate it
+        var glider = session.Race.Glider;
+        _lapPlace = glider.IsAirborne ? _lapPlace + glider.Speed * seconds : glider.Distance;
+        _creature?.Advance(_lapPlace, seconds);
         var isTurbo = session.Race.Glider.Turbo.IsActive;
         _effects.Update(session.Pose, session.Throttle, isTurbo, seconds);
         _sparks.Update(session.Race.Glider, seconds);
@@ -169,6 +189,7 @@ internal sealed class RaceScene : IDisposable
             _transforms.AsSpan(1, _firstStreak - 1).Clear(); // the glider and everything attached to it
         }
 
+        _creature?.Write(_transforms.AsSpan(_firstOfCreature, _creatureCopies));
         var world = _track.Design;
         var lamps = _lamps.Select(session.Race.Glider.Distance, _nearLamps);
         _renderer.Draw(
@@ -190,6 +211,8 @@ internal sealed class RaceScene : IDisposable
                 GroundHeight = world.GroundHeight,
                 HazeDensity = world.HazeDensity,
                 HazeStart = HazeStart,
+                Time = _time,
+                Bloom = world.Bloom,
                 Hud = hud,
             }
         );

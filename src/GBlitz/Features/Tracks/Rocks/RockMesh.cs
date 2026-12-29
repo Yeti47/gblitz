@@ -1,7 +1,7 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Models;
 
-namespace GBlitz.Features.Tracks.Abyss;
+namespace GBlitz.Features.Tracks.Rocks;
 
 /// <summary>Collects everything made of rock in one mesh, with the light that falls on it.</summary>
 /// <param name="light">The light.</param>
@@ -67,8 +67,20 @@ internal sealed class RockMesh(BakedLight light)
                 }
 
                 var a = row * columns + column;
-                _mesh.Triangle(indices[a], indices[a + 1], indices[a + columns + 1]);
-                _mesh.Triangle(indices[a], indices[a + columns + 1], indices[a + columns]);
+                // split along the shorter diagonal, which follows ridges and gullies instead of cutting through them
+                if (
+                    Vector3.DistanceSquared(places[row, column], places[row + 1, column + 1])
+                    <= Vector3.DistanceSquared(places[row, column + 1], places[row + 1, column])
+                )
+                {
+                    _mesh.Triangle(indices[a], indices[a + 1], indices[a + columns + 1]);
+                    _mesh.Triangle(indices[a], indices[a + columns + 1], indices[a + columns]);
+                }
+                else
+                {
+                    _mesh.Triangle(indices[a], indices[a + 1], indices[a + columns]);
+                    _mesh.Triangle(indices[a + 1], indices[a + columns + 1], indices[a + columns]);
+                }
             }
         }
     }
@@ -120,15 +132,18 @@ internal sealed class RockMesh(BakedLight light)
     }
 
     /// <summary>Finishes the mesh.</summary>
+    /// <param name="material">The name of the rock's material.</param>
+    /// <param name="tint">What its colours are multiplied with.</param>
+    /// <param name="molten">The light of what is molten on it.</param>
     /// <returns>The mesh.</returns>
-    public MeshData Build() =>
+    public MeshData Build(string material, Vector3 tint, Vector3 molten) =>
         _mesh.Build(
             "Rock",
-            MaterialData.Load("regolith") with
+            MaterialData.Load(material) with
             {
                 Surface = SurfaceKind.Rock,
-                BaseColor = new Vector4(1.35f, 1.3f, 1.4f, 1),
-                Emissive = new Vector3(4.2f, 0.72f, 0.07f),
+                BaseColor = new Vector4(tint, 1),
+                Emissive = molten,
             }
         );
 
@@ -136,7 +151,7 @@ internal sealed class RockMesh(BakedLight light)
         new(
             place,
             normal,
-            new Vector4(light.At(place, normal), exposure.Openness),
+            new Vector4(light.At(place, normal) + exposure.Glow, exposure.Openness),
             new Vector2(exposure.Heat, 0)
         );
 
@@ -152,4 +167,5 @@ internal sealed class RockMesh(BakedLight light)
 /// <summary>What happens to a place on a rock besides the light of lamps.</summary>
 /// <param name="Openness">How open it is to the sky, from 0 to 1.</param>
 /// <param name="Heat">0 is cold, 1 is molten.</param>
-internal readonly record struct Exposure(float Openness, float Heat = 0);
+/// <param name="Glow">Light that arrives from something too large to be a lamp, like a lake of lava.</param>
+internal readonly record struct Exposure(float Openness, float Heat = 0, Vector3 Glow = default);

@@ -5,18 +5,21 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | Folder | Used for |
 |---|---|
 | `road` | The tracks |
-| `metal` | Rails, pillars, gates, the towers of Dark Abyss, and the selection's platform |
+| `metal` | Rails, pillars, gates, the towers of Dark Abyss, the selection's platform, and parts of Ember Caldera's dragon and portals |
 | `lake` | The ice of Blizzard Peak |
 | `crystal` | The crystals of Blizzard Peak |
 | `stone` | The floor and the talons of the selection's platform |
 | `rock` | The mountains around the platform |
 | `regolith` | The ground, the rift, and the floating rocks of Dark Abyss |
+| `basalt` | The rock of Ember Caldera |
+| `lava` | The lava of Ember Caldera |
+| `dragon_scales` | The dragon of Ember Caldera |
 
 Each folder has these files:
 
 | File | Content |
 |---|---|
-| `source.jpg` | The original, generated with Google's Nano Banana 3 (`google/gemini-nano-banana-3`) through OpenRouter, for the project's author |
+| `source.jpg` | The original, generated through OpenRouter for the project's author: with OpenAI's GPT Image 2.6 Sunburst (`openai/gpt-image-2.6-sunburst`) for `basalt`, `lava`, and `dragon_scales`, and Google's Nano Banana 3 (`google/gemini-nano-banana-3`) for the others |
 | `color.png` | Colours |
 | `normal.png` | Relief, with green pointing up |
 | `orm.png` | Red: how open it is to light from around. Green: roughness. Blue: how metallic it is |
@@ -36,7 +39,31 @@ python3 assets/materials/regolith.py
 
 ## Prompts
 
-All with an aspect ratio of 1:1 and a resolution of 2K.
+All with an aspect ratio of 1:1, and a resolution of 2K with Nano Banana 3, or 1024 × 1024 in high quality with
+Sunburst.
+
+`basalt`:
+
+> Seamless tileable texture, top-down orthographic photograph of rough volcanic basalt rock: dark charcoal and
+> near-black stone with angular fractured blocks, deep narrow cracks, porous pumice patches, faint rusty-brown and grey
+> ash dust. Evenly lit with flat diffuse light, no shadows from a direction, no perspective, fills the whole frame edge
+> to edge, photorealistic PBR albedo map, very high detail, no text.
+
+`lava`:
+
+> Seamless tileable texture, top-down orthographic view of the surface of a lava lake: large irregular plates of cooled
+> black and very dark brown crust with ropy pahoehoe folds, separated by a network of wide and thin cracks filled with
+> intensely glowing molten lava, bright yellow-white in the wide centers fading to deep orange and red at the edges, a
+> few small pools of churning molten rock. High contrast: the crust is almost black, only the molten parts are bright.
+> No perspective, fills the whole frame edge to edge, photorealistic, very high detail, no text.
+
+`dragon_scales`:
+
+> Seamless tileable texture, flat orthographic view of futuristic mechanical armor plating for a robotic Chinese
+> dragon: overlapping rounded scale-shaped plates in deep crimson lacquered metal with thin engraved traditional
+> Chinese cloud and swirl patterns, fine gold inlay lines, small rivets and precise panel seams, slight wear showing
+> bare steel on edges. Evenly lit with flat diffuse light, no directional shadows, no perspective, fills the whole
+> frame edge to edge, photorealistic PBR albedo map, very high detail, no text, no characters.
 
 `road`:
 

@@ -35,6 +35,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     // the haze has swallowed the ground well before its edge
     private const float GroundHalfSize = 6000;
 
+    private const float BloomThreshold = 1.1f; // a white surface in full light stays below
+
     // of the image's height; longer streaks would show the individual samples
     private const float MaxBlur = 0.06f;
 
@@ -47,6 +49,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     private readonly SDL_GPUSampler* _materialSampler;
     private readonly SDL_GPUSampler* _shadowSampler;
     private readonly SDL_GPUSampler* _screenSampler;
+    private readonly SDL_GPUSampler* _blurSampler;
 
     /// <summary>Creates the pipelines and render targets.</summary>
     /// <param name="graphics">The GPU device.</param>
@@ -103,6 +106,17 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             SDL_CreateGPUSampler(_device, &screen),
             "create the screen sampler"
         );
+        var blur = new SDL_GPUSamplerCreateInfo
+        {
+            min_filter = linear,
+            mag_filter = linear,
+            address_mode_u = clamp,
+            address_mode_v = clamp,
+        };
+        _blurSampler = SdlGuard.Check(
+            SDL_CreateGPUSampler(_device, &blur),
+            "create the blur sampler"
+        );
     }
 
     /// <inheritdoc />
@@ -125,6 +139,11 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         );
         DrawShadowMap(frame.Commands, scene, sun);
         DrawScene(frame, scene, sun);
+        if (scene.Bloom > 0)
+        {
+            DrawBloom(frame.Commands);
+        }
+
         FinishImage(frame, scene);
     }
 
@@ -134,6 +153,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_ReleaseGPUSampler(_device, _materialSampler);
         SDL_ReleaseGPUSampler(_device, _shadowSampler);
         SDL_ReleaseGPUSampler(_device, _screenSampler);
+        SDL_ReleaseGPUSampler(_device, _blurSampler);
         SDL_ReleaseGPUTexture(_device, _hudAtlas);
         _instances.Dispose();
         _hudQuads.Dispose();
@@ -198,7 +218,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 0,
                 0
             ),
-            new Vector4(scene.HazeDensity, scene.HazeStart, atmosphere.Clouds, 0),
+            new Vector4(scene.HazeDensity, scene.HazeStart, atmosphere.Clouds, scene.Time),
             new Vector4(atmosphere.Zenith * scene.Daylight, 0),
             new Vector4(atmosphere.Horizon * scene.Daylight, 0),
             new Vector4(atmosphere.Below * scene.Daylight, 0),
@@ -236,6 +256,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain);
         DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain);
         DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock);
+        DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava);
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -251,6 +272,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 
         DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama);
         DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent);
+        DrawMeshes(commands, pass, scene, MeshPass.Smoke, _pipelines.Smoke);
         DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow);
         SDL_EndGPURenderPass(pass);
     }
@@ -300,6 +322,50 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         }
     }
 
+    /// <summary>
+    /// Blurs what is very bright: halves the scene several times, then adds each size onto the next larger one.
+    /// </summary>
+    private void DrawBloom(SDL_GPUCommandBuffer* commands)
+    {
+        for (var level = 0; level < RenderTargets.BloomLevels; level++)
+        {
+            var threshold = new Vector4(level == 0 ? BloomThreshold : 0, 0, 0, 0);
+            SDL_PushGPUFragmentUniformData(commands, 0, (nint)(&threshold), (uint)sizeof(Vector4));
+            var source = level == 0 ? _targets.Hdr : _targets.Bloom(level - 1);
+            DrawImage(commands, _targets.Bloom(level), source, _pipelines.BloomDown, keep: false);
+        }
+
+        for (var level = RenderTargets.BloomLevels - 2; level >= 0; level--)
+        {
+            var source = _targets.Bloom(level + 1);
+            DrawImage(commands, _targets.Bloom(level), source, _pipelines.BloomUp, keep: true);
+        }
+    }
+
+    private void DrawImage(
+        SDL_GPUCommandBuffer* commands,
+        SDL_GPUTexture* target,
+        SDL_GPUTexture* source,
+        SDL_GPUGraphicsPipeline* pipeline,
+        bool keep
+    )
+    {
+        var color = new SDL_GPUColorTargetInfo
+        {
+            texture = target,
+            load_op = keep
+                ? SDL_GPULoadOp.SDL_GPU_LOADOP_LOAD
+                : SDL_GPULoadOp.SDL_GPU_LOADOP_DONT_CARE,
+            store_op = SDL_GPUStoreOp.SDL_GPU_STOREOP_STORE,
+        };
+        var pass = SDL_BeginGPURenderPass(commands, &color, 1, null);
+        SDL_BindGPUGraphicsPipeline(pass, pipeline);
+        var binding = new SDL_GPUTextureSamplerBinding { texture = source, sampler = _blurSampler };
+        SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+        SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+        SDL_EndGPURenderPass(pass);
+    }
+
     /// <summary>Motion blur and tone mapping, then the HUD.</summary>
     private void FinishImage(in Frame frame, in Scene scene)
     {
@@ -316,7 +382,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             inverse,
             scene.Shutter > 0 ? scene.PreviousCamera.ViewProjection(aspectRatio) : default,
             new Vector4(scene.Camera.Position, 1),
-            new Vector4(scene.Shutter, MaxBlur, scene.Vignette, scene.Alarm)
+            new Vector4(scene.Shutter, MaxBlur, scene.Vignette, scene.Alarm),
+            // the sum of all levels, so each adds only its share
+            new Vector4(scene.Bloom / RenderTargets.BloomLevels, 0, 0, 0)
         );
         SDL_PushGPUFragmentUniformData(
             frame.Commands,
@@ -330,7 +398,15 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             texture = _targets.Hdr,
             sampler = _screenSampler,
         };
-        SDL_BindGPUFragmentSamplers(pass, 0, &hdr, 1);
+        var images = stackalloc SDL_GPUTextureSamplerBinding[2];
+        images[0] = hdr;
+        // without bloom, anything can stand in: its strength is zero
+        images[1] = new()
+        {
+            texture = scene.Bloom > 0 ? _targets.Bloom(0) : _targets.Hdr,
+            sampler = _blurSampler,
+        };
+        SDL_BindGPUFragmentSamplers(pass, 0, images, 2);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
         if (!scene.Hud.IsEmpty)
         {
@@ -438,7 +514,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Matrix4x4 InverseViewProjection,
         Matrix4x4 PreviousViewProjection,
         Vector4 Eye,
-        Vector4 Blur
+        Vector4 Blur,
+        Vector4 Glow
     );
 
     /// <summary>Matches <c>View</c> in ground.vert; the other vertex shaders only read the matrix.</summary>

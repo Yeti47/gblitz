@@ -1,7 +1,7 @@
 G-Blitz @VERSION@
 =================
 
-A high-speed anti-gravity racing game. This is an early demo: twelve gliders, one track, and a time trial.
+A high-speed anti-gravity racing game. This is an early demo: twelve gliders, three tracks, and a time trial.
 
 
 Start

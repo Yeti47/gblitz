@@ -1,5 +1,6 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Models;
+using GBlitz.Features.Tracks.Rocks;
 using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Features.Tracks.Abyss;
@@ -58,7 +59,7 @@ internal sealed class CraterWorld : IScenery
         AddSky();
         return
         [
-            rock.Build(),
+            rock.Build("regolith", new Vector3(1.35f, 1.3f, 1.4f), new Vector3(4.2f, 0.72f, 0.07f)),
             _structure.Build(
                 "Towers",
                 MaterialData.Load("metal") with

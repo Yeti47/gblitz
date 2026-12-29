@@ -39,6 +39,7 @@ LINES = {
     # the tracks
     "blizzard_peak": "Blizzard Peak.",
     "dark_abyss": "Dark Abyss.",
+    "ember_caldera": "Ember Caldera.",
 }
 
 for name, text in LINES.items():

@@ -55,6 +55,12 @@ public readonly ref struct Scene()
     /// <summary>How red the edges of the picture are, from 0 to 1.</summary>
     public float Alarm { get; init; }
 
+    /// <summary>Seconds that have passed, for what moves by itself: lava and smoke.</summary>
+    public float Time { get; init; }
+
+    /// <summary>How strongly very bright things glow into their surroundings. 0 leaves it out.</summary>
+    public float Bloom { get; init; }
+
     /// <summary>Text and shapes in front of everything.</summary>
     public ReadOnlySpan<HudQuad> Hud { get; init; }
 }

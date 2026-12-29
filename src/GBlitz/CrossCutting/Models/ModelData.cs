@@ -144,4 +144,17 @@ public enum SurfaceKind
     /// the middle, and from straight up to the horizon. The mesh only has to surround the camera.
     /// </summary>
     Sky,
+
+    /// <summary>
+    /// Molten rock that flows, with a dark crust where the base colour image is dark. Texture coordinates are metres across
+    /// and along the flow. The tangent holds how fast it flows (X) and how large the image is (Y), both in metres.
+    /// </summary>
+    Lava,
+
+    /// <summary>
+    /// Smoke that rises, on a shell around a column. The texture coordinate goes once around (X) and from the foot to the
+    /// top (Y). The tangent holds how fast it rises in heights per second (X), and how many billows there are around (Y) and
+    /// along (Z). The emitted light is that of the fire at its foot.
+    /// </summary>
+    Smoke,
 }

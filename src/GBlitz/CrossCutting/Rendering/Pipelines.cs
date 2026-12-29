@@ -90,6 +90,44 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
         );
+        Lava = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "lava.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Smoke = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "smoke.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new()
+            {
+                HasVertices = true,
+                CullBack = false,
+                Blends = true,
+            }
+        );
+        BloomDown = Create(
+            "fullscreen.vert",
+            new(),
+            "bloom_down.frag",
+            new(Samplers: 1, UniformBuffers: 1),
+            new() { CullBack = false, OutputFormat = HdrFormat }
+        );
+        BloomUp = Create(
+            "fullscreen.vert",
+            new(),
+            "bloom_up.frag",
+            new(Samplers: 1),
+            new()
+            {
+                CullBack = false,
+                Blends = true, // with no opacity, this only adds
+                OutputFormat = HdrFormat,
+            }
+        );
         Glow = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -138,7 +176,7 @@ internal sealed unsafe class Pipelines : IDisposable
             "fullscreen.vert",
             new(),
             "tonemap.frag",
-            new(Samplers: 1, UniformBuffers: 1),
+            new(Samplers: 2, UniformBuffers: 1),
             new() { CullBack = false, OutputFormat = graphics.OutputFormat }
         );
     }
@@ -152,6 +190,10 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Rock { get; }
     public SDL_GPUGraphicsPipeline* Panorama { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
+    public SDL_GPUGraphicsPipeline* Lava { get; }
+    public SDL_GPUGraphicsPipeline* Smoke { get; }
+    public SDL_GPUGraphicsPipeline* BloomDown { get; }
+    public SDL_GPUGraphicsPipeline* BloomUp { get; }
     public SDL_GPUGraphicsPipeline* Ground { get; }
     public SDL_GPUGraphicsPipeline* Sky { get; }
     public SDL_GPUGraphicsPipeline* Tonemap { get; }
@@ -168,6 +210,10 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Rock);
         SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Lava);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Smoke);
+        SDL_ReleaseGPUGraphicsPipeline(_device, BloomDown);
+        SDL_ReleaseGPUGraphicsPipeline(_device, BloomUp);
         SDL_ReleaseGPUGraphicsPipeline(_device, Ground);
         SDL_ReleaseGPUGraphicsPipeline(_device, Hud);
         SDL_ReleaseGPUGraphicsPipeline(_device, Sky);

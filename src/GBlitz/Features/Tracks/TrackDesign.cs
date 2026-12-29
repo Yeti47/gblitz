@@ -29,6 +29,9 @@ public sealed record TrackDesign
     /// <summary>Builds what is around it.</summary>
     public required Func<Track, IScenery> CreateScenery { get; init; }
 
+    /// <summary>What else lives there, if anything.</summary>
+    public ICreatureDesign? Creature { get; init; }
+
     /// <summary>The light and the sky's colours.</summary>
     public required Atmosphere Atmosphere { get; init; }
 
@@ -55,6 +58,9 @@ public sealed record TrackDesign
 
     /// <summary>Colour of what floats in the air, in linear HDR.</summary>
     public required Vector3 Particles { get; init; }
+
+    /// <summary>How strongly very bright things glow into their surroundings, for places full of fire. 0 leaves it out.</summary>
+    public float Bloom { get; init; }
 
     /// <summary>How much daylight there is at an altitude, from 0 to 1.</summary>
     /// <param name="altitude">The altitude.</param>

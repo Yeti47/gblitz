@@ -2,6 +2,7 @@ using System.Numerics;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.Features.Factions;
 using GBlitz.Features.Tracks.Abyss;
+using GBlitz.Features.Tracks.Caldera;
 using GBlitz.Features.Tracks.Peak;
 
 namespace GBlitz.Features.Tracks;
@@ -85,30 +86,37 @@ public static class TrackRoster
             Particles = new Vector3(1.6f, 0.75f, 0.45f),
         };
 
-    /// <summary>
-    /// A volcano, still without its volcano: not offered to players yet, only `--track ember` leads there. Borrows Dark
-    /// Abyss's announcer line.
-    /// </summary>
+    /// <summary>The inside of a volcano under a sky of ash, watched over by a dragon. Ends in a steered free fall.</summary>
     public static TrackDesign EmberCaldera { get; } =
         new()
         {
             Faction = TalonFederation.Faction,
-            Description = "Down to the lava, and back up through the vent.",
-            Callout = "announcer/dark_abyss.wav",
+            Description = "Down to the lava, up through the vent, and over the crater.",
+            Callout = "announcer/ember_caldera.wav",
             Music = "music/ember-caldera.mp3",
             Layout = Simulation.Tracks.EmberCaldera.Layout,
-            CreateScenery = _ => new TestGround(),
-            Atmosphere = BlizzardPeak.Atmosphere,
-            HazeDensity = 0.00055f,
-            GroundHeight = TestGround.GroundHeight - 1,
-            Lights = new Vector3(2.6f, 0.9f, 0.15f),
-            Lines = new Vector3(1.2f, 0.4f, 0.05f),
-            LampLight = new Vector3(60, 30, 12),
-            Particles = new Vector3(1.6f, 0.75f, 0.45f),
+            CreateScenery = track => new CalderaWorld(track),
+            Creature = new DragonDesign(),
+            // matches assets/skies/ember.png: the sun is behind the eruption, and the lava lights everything from below
+            Atmosphere = new Atmosphere
+            {
+                SunDirection = new Vector3(-0.55f, 0.42f, -0.72f),
+                Sun = new Vector3(5.2f, 2.1f, 0.9f),
+                Zenith = new Vector3(0.060f, 0.026f, 0.024f),
+                Horizon = new Vector3(0.20f, 0.060f, 0.022f),
+                Below = new Vector3(0.17f, 0.038f, 0.010f),
+            },
+            HazeDensity = 0.00026f,
+            GroundHeight = -60,
+            Lights = new Vector3(3.2f, 1.1f, 0.16f),
+            Lines = new Vector3(1.5f, 0.42f, 0.04f),
+            LampLight = new Vector3(46, 24, 11),
+            Particles = new Vector3(3.4f, 0.9f, 0.14f),
+            Bloom = 0.9f,
         };
 
     /// <summary>Every track, in the order in which they are offered.</summary>
-    public static IReadOnlyList<TrackDesign> All { get; } = [BlizzardPeak, DarkAbyss];
+    public static IReadOnlyList<TrackDesign> All { get; } = [BlizzardPeak, DarkAbyss, EmberCaldera];
 
     /// <summary>Finds a track by its name or a part of it, like "abyss".</summary>
     /// <param name="name">The name, in upper or lower case.</param>
@@ -117,7 +125,6 @@ public static class TrackRoster
     public static TrackDesign Find(string name)
     {
         var matches = All.Append(TestTube)
-            .Append(EmberCaldera)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]
