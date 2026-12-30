@@ -93,8 +93,16 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
     private static GpuMesh CreateMesh(GpuUpload upload, MeshData mesh, ReadOnlySpan<nint> textures)
     {
         var material = mesh.Material;
+        var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
+        foreach (var vertex in mesh.Vertices)
+        {
+            (min, max) = (Vector3.Min(min, vertex.Position), Vector3.Max(max, vertex.Position));
+        }
+
         return new GpuMesh
         {
+            Min = min,
+            Max = max,
             Vertices = upload.Buffer<Vertex>(
                 mesh.Vertices,
                 SDL_GPUBufferUsageFlags.SDL_GPU_BUFFERUSAGE_VERTEX
@@ -123,6 +131,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
                 { Surface: SurfaceKind.Lava } => MeshPass.Lava,
                 { Surface: SurfaceKind.Smoke } => MeshPass.Smoke,
+                { Surface: SurfaceKind.Screen } => MeshPass.Screen,
                 { IsTransparent: true } => MeshPass.Transparent,
                 _ => MeshPass.Opaque,
             },

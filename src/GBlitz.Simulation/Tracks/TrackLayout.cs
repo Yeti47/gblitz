@@ -26,6 +26,9 @@ public sealed record TrackLayout
     /// <summary>Things in the way, to be avoided or jumped over.</summary>
     public IReadOnlyList<Obstacle> Obstacles { get; init; } = [];
 
+    /// <summary>Blades that swing across the track.</summary>
+    public IReadOnlyList<Blade> Blades { get; init; } = [];
+
     /// <summary>Stretches that restore a glider's health.</summary>
     public IReadOnlyList<RechargeStrip> RechargeStrips { get; init; } = [];
 

@@ -157,4 +157,11 @@ public enum SurfaceKind
     /// along (Z). The emitted light is that of the fire at its foot.
     /// </summary>
     Smoke,
+
+    /// <summary>
+    /// A screen that shows ads, or pictures of the race. The base colour image holds <c>4 x 2</c> ads, which follow each other;
+    /// texture coordinates run from 0 to 1 across the screen. The tangent's X is which ad it begins with, or negative for
+    /// a screen that shows the race, while there are pictures of it.
+    /// </summary>
+    Screen,
 }

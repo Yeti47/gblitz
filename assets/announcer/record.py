@@ -40,6 +40,7 @@ LINES = {
     "blizzard_peak": "Blizzard Peak.",
     "dark_abyss": "Dark Abyss.",
     "ember_caldera": "Ember Caldera.",
+    "blacklight_veil": "Blacklight Veil.",
 }
 
 for name, text in LINES.items():

@@ -56,6 +56,42 @@ internal static class LightShapes
         return Light(mesh, color, opacity: 0.8f);
     }
 
+    /// <summary>
+    /// A cherry blossom's petal, 2 m long along Z and facing +Y, with the notch at its tip. It covers what is behind it.
+    /// </summary>
+    /// <param name="color">Colour, in linear HDR.</param>
+    /// <returns>The model.</returns>
+    public static ModelData Petal(Vector3 color)
+    {
+        ReadOnlySpan<Vector2> outline =
+        [
+            new(0, -1),
+            new(0.55f, -0.35f),
+            new(0.72f, 0.35f),
+            new(0.38f, 0.95f),
+            new(0, 0.62f),
+            new(-0.38f, 0.95f),
+            new(-0.72f, 0.35f),
+            new(-0.55f, -0.35f),
+        ];
+        var mesh = new MeshBuilder();
+        var middle = mesh.Add(
+            new Vertex(Vector3.Zero, Vector3.UnitY, Vector4.UnitW, Vector2.UnitX)
+        );
+        foreach (var corner in outline)
+        {
+            var place = new Vector3(corner.X, 0, corner.Y);
+            mesh.Add(new Vertex(place, Vector3.UnitY, Vector4.UnitW, Vector2.UnitX));
+        }
+
+        for (var i = 0u; i < outline.Length; i++)
+        {
+            mesh.Triangle(middle, middle + 1 + i, middle + 1 + (i + 1) % (uint)outline.Length);
+        }
+
+        return Light(mesh, color, opacity: 0.9f);
+    }
+
     /// <summary>A square of even brightness, 2 m wide and facing +Z.</summary>
     /// <param name="color">Colour, in linear HDR.</param>
     /// <returns>The model.</returns>

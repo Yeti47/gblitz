@@ -61,6 +61,15 @@ public readonly ref struct Scene()
     /// <summary>How strongly very bright things glow into their surroundings. 0 leaves it out.</summary>
     public float Bloom { get; init; }
 
+    /// <summary>
+    /// Where the screens in the scene are filmed from, when their picture is to be renewed in this frame. Drawing the scene
+    /// a second time costs, so not in every frame.
+    /// </summary>
+    public Camera? Feed { get; init; }
+
+    /// <summary>Whether screens show what <see cref="Feed"/> filmed last, instead of ads.</summary>
+    public bool ShowsFeed { get; init; }
+
     /// <summary>Text and shapes in front of everything.</summary>
     public ReadOnlySpan<HudQuad> Hud { get; init; }
 }

@@ -16,6 +16,9 @@ public enum ImpactKind
 
     /// <summary>The front of the track behind a gap.</summary>
     Edge,
+
+    /// <summary>A blade that swings across the track.</summary>
+    Blade,
 }
 
 /// <summary>A collision.</summary>

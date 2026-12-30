@@ -34,6 +34,7 @@ public sealed class Track
     private readonly TrackFrame[] _frames;
     private readonly Obstacle[] _obstacles;
     private readonly TrackGap[] _gaps;
+    private readonly Blade[] _blades;
     private readonly RechargeStrip[] _rechargeStrips;
     private readonly BoosterPad[] _boosterPads;
     private readonly Rock[] _rocks;
@@ -55,6 +56,7 @@ public sealed class Track
         Layout = layout;
         _obstacles = [.. layout.Obstacles];
         _gaps = [.. layout.Gaps];
+        _blades = [.. layout.Blades];
         _rechargeStrips = [.. layout.RechargeStrips];
         _boosterPads = [.. layout.BoosterPads];
         _tubes = [.. layout.Tubes];
@@ -95,6 +97,9 @@ public sealed class Track
 
     /// <summary>The layout's gaps, likewise.</summary>
     public ReadOnlySpan<TrackGap> Gaps => _gaps;
+
+    /// <summary>The layout's blades, likewise.</summary>
+    public ReadOnlySpan<Blade> Blades => _blades;
 
     /// <summary>The layout's floating rocks, placed in the world.</summary>
     public ReadOnlySpan<Rock> Rocks => _rocks;

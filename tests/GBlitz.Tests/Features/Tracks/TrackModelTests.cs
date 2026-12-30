@@ -54,14 +54,14 @@ public sealed class TrackModelTests
     {
         var (track, model) = Worlds[name];
         var surface = model.Meshes.Single(mesh => mesh.Material.Surface == SurfaceKind.Track);
-        var gap = Assert.Single(track.Layout.Gaps);
-
         foreach (var vertex in surface.Vertices)
         {
             var location = track.Locate(vertex.Position, vertex.Uv.Y);
             Assert.Equal(0, location.Height, tolerance: 0.05f);
             Assert.False(
-                vertex.Uv.Y > gap.Start + 2 && vertex.Uv.Y < gap.End - 2,
+                track.Layout.Gaps.Any(gap =>
+                    vertex.Uv.Y > gap.Start + 2 && vertex.Uv.Y < gap.End - 2
+                ),
                 $"surface at {vertex.Uv.Y} m"
             );
         }

@@ -62,6 +62,15 @@ public sealed record TrackDesign
     /// <summary>How strongly very bright things glow into their surroundings, for places full of fire. 0 leaves it out.</summary>
     public float Bloom { get; init; }
 
+    /// <summary>What floats in the air is cherry blossoms: they drift and tumble, even while the glider stands.</summary>
+    public bool HasPetals { get; init; }
+
+    /// <summary>Its screens show pictures of the race.</summary>
+    public bool HasLiveScreens { get; init; }
+
+    /// <summary>Stretches without poles and arches, because the scenery needs the room. In metres from the start line.</summary>
+    public IReadOnlyList<(float Start, float End)> Bare { get; init; } = [];
+
     /// <summary>How much daylight there is at an altitude, from 0 to 1.</summary>
     /// <param name="altitude">The altitude.</param>
     /// <returns>The share.</returns>

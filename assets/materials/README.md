@@ -14,6 +14,8 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `basalt` | The rock of Ember Caldera |
 | `lava` | The lava of Ember Caldera |
 | `dragon_scales` | The dragon of Ember Caldera |
+| `dojo_wood` | The hall of statues and the old quarter of Blacklight Veil |
+| `roof_tiles` | The tiled roofs of Blacklight Veil |
 
 Each folder has these files:
 
@@ -119,3 +121,19 @@ Sunburst.
 > perspective, no vignette, no sky. Realistic PBR material scan, evenly distributed detail without any single eye-
 > catching feature. The left and right edges and the top and bottom edges match perfectly when repeated. No text, no
 > objects, no plants.
+
+`dojo_wood`:
+
+> Seamless tileable game texture, albedo map: wall of an ancient mystic dojo, very dark lacquered wooden planks and
+> square timber framing with a few bronze rivets, subtle wood grain and wear. Strictly frontal orthographic view,
+> completely flat and even lighting, no shadows, no highlights, no perspective, no vignette. Realistic PBR material
+> scan, low contrast, dark. The left and right edges and the top and bottom edges match perfectly when repeated. No
+> text, no objects.
+
+`roof_tiles`:
+
+> Seamless tileable game texture, albedo map: traditional East Asian roof of dark blue-grey glazed clay tiles, rows of
+> rounded ridged tiles running vertically, slight moss and wear. Strictly top-down orthographic view, completely flat
+> and even lighting, no shadows from a direction, no perspective, no vignette. Realistic PBR material scan, evenly
+> distributed detail. The left and right edges and the top and bottom edges match perfectly when repeated. No text, no
+> objects.

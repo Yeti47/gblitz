@@ -74,6 +74,11 @@
       CopyToOutputDirectory="PreserveNewest"
     />
     <Content
+      Include="../../assets/tracks/*/*.png"
+      Link="Assets/tracks/%(RecursiveDir)%(Filename)%(Extension)"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <Content
       Include="../../assets/factions/*/*.glb"
       Link="Assets/factions/%(RecursiveDir)%(Filename)%(Extension)"
       CopyToOutputDirectory="PreserveNewest"

@@ -48,7 +48,7 @@ internal sealed class Dragon : ICreature
     }
 
     /// <inheritdoc />
-    public void Advance(float distance, float seconds)
+    public void Advance(float distance, float seconds, float clock)
     {
         if (seconds <= 0)
         {

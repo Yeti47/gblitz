@@ -421,7 +421,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         )
         {
             var frame = track.FrameAt(distance);
-            if (!frame.HasSurface || frame.IsCurled)
+            if (!frame.HasSurface || frame.IsCurled || IsBare(distance))
             {
                 continue;
             }
@@ -457,7 +457,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             }
 
             last = distance;
-            if (IsFlightLikely(distance) || track.FrameAt(distance).IsCurled)
+            if (IsFlightLikely(distance) || track.FrameAt(distance).IsCurled || IsBare(distance))
             {
                 continue;
             }
@@ -485,6 +485,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             );
         }
     }
+
+    private bool IsBare(float distance) =>
+        design.Bare.Any(stretch => distance >= stretch.Start && distance <= stretch.End);
 
     private bool IsFlightLikely(float distance) =>
         track.Layout.Gaps.Any(gap =>

@@ -16,6 +16,10 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
     public const SDL_GPUTextureFormat DepthFormat =
         SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+
+    // The sun sees only a slab a few hundred metres deep, so 16 bits resolve millimetres, at half the bandwidth.
+    public const SDL_GPUTextureFormat ShadowFormat =
+        SDL_GPUTextureFormat.SDL_GPU_TEXTUREFORMAT_D16_UNORM;
     public const SDL_GPUSampleCount SampleCount = SDL_GPUSampleCount.SDL_GPU_SAMPLECOUNT_4;
 
     private readonly SDL_GPUDevice* _device;
@@ -109,6 +113,13 @@ internal sealed unsafe class Pipelines : IDisposable
                 Blends = true,
             }
         );
+        Screen = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "screen.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
         BloomDown = Create(
             "fullscreen.vert",
             new(),
@@ -192,6 +203,7 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Lava { get; }
     public SDL_GPUGraphicsPipeline* Smoke { get; }
+    public SDL_GPUGraphicsPipeline* Screen { get; }
     public SDL_GPUGraphicsPipeline* BloomDown { get; }
     public SDL_GPUGraphicsPipeline* BloomUp { get; }
     public SDL_GPUGraphicsPipeline* Ground { get; }
@@ -212,6 +224,7 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Lava);
         SDL_ReleaseGPUGraphicsPipeline(_device, Smoke);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Screen);
         SDL_ReleaseGPUGraphicsPipeline(_device, BloomDown);
         SDL_ReleaseGPUGraphicsPipeline(_device, BloomUp);
         SDL_ReleaseGPUGraphicsPipeline(_device, Ground);
@@ -338,7 +351,10 @@ internal sealed unsafe class Pipelines : IDisposable
                 color_target_descriptions = &color,
                 num_color_targets = state.IsShadow ? 0u : 1u,
                 has_depth_stencil_target = !isScreen,
-                depth_stencil_format = isScreen ? default : DepthFormat,
+                depth_stencil_format =
+                    isScreen ? default
+                    : state.IsShadow ? ShadowFormat
+                    : DepthFormat,
             },
         };
         var pipeline = SDL_CreateGPUGraphicsPipeline(_device, &info);

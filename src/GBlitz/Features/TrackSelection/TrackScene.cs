@@ -49,7 +49,7 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
     {
         _time += seconds;
         Current.Flight.Update(seconds);
-        Current.Creature?.Advance(Current.Flight.Distance, seconds);
+        Current.Creature?.Advance(Current.Flight.Distance, seconds, _time);
     }
 
     /// <summary>Draws the current moment.</summary>

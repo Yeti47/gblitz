@@ -30,6 +30,14 @@ public readonly record struct TrackSection(float Length)
     /// <summary>How far it twists to the right.</summary>
     public float Roll { get; init; }
 
+    /// <summary>
+    /// How far it turns to the right about a vertical axis, keeping its slope and the tilt of its surface: a spiral stair.
+    /// Rolled onto its side first, with the surface facing away from the axis, it climbs the wall of a tower. Unlike with
+    /// <see cref="Turn"/>, the bend is as strong from beginning to end, so it is a circle as seen from above. The radius
+    /// follows from the length. Needs <see cref="IsHeld"/>.
+    /// </summary>
+    public float Spiral { get; init; }
+
     /// <summary>How far it moves to the right without turning there, in metres. Keeps a loop's end off its beginning.</summary>
     public float Drift { get; init; }
 
@@ -77,9 +85,11 @@ public readonly record struct TrackSection(float Length)
                 var share = Strength((i + 0.5f) / steps) / steps;
                 var right = Vector3.Cross(forward, up);
                 var bend =
-                    Rotation(up, -section.Turn * share)
-                    * Rotation(right, section.Climb * share)
-                    * Rotation(forward, section.Roll * share);
+                    section.Spiral != 0
+                        ? Rotation(Vector3.UnitY, -section.Spiral / steps)
+                        : Rotation(up, -section.Turn * share)
+                            * Rotation(right, section.Climb * share)
+                            * Rotation(forward, section.Roll * share);
                 var next = Vector3.Normalize(Vector3.Transform(forward, bend));
                 position +=
                     Vector3.Normalize(forward + next) * length + right * (section.Drift * share);

@@ -13,6 +13,7 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 ground;
     vec4 grid;
     vec4 lampCount;      // x
+    vec4 lampGroups[4];  // for every four lamps, a sphere around all they reach: centre and radius
     vec4 lamps[32];      // pairs: position and range, colour
 } scene;
 
@@ -54,15 +55,18 @@ float billows(vec2 p) {
 }
 
 float sunVisibility(sampler2DShadow shadowMap, vec3 position, vec3 normal) {
+    // turned well away from the sun, a surface is in its own shadow: no need to look
+    if (dot(normal, scene.sunDirection.xyz) < -0.2) return 0.0;
     // offset along the normal: hides self-shadowing without detaching contact shadows
     vec4 p = scene.shadowMatrix * vec4(position + normal * scene.shadowTexel.y * 1.5, 1.0);
     vec2 uv = vec2(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5);
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || p.z >= 1.0) return 1.0;
+    // four filtered comparisons, spread so that together they soften about as much as nine close ones
     float sum = 0.0;
-    for (int y = -1; y <= 1; y++)
-        for (int x = -1; x <= 1; x++)
-            sum += texture(shadowMap, vec3(uv + vec2(x, y) * scene.shadowTexel.x, p.z - 0.0005));
-    return sum / 9.0;
+    for (int y = 0; y <= 1; y++)
+        for (int x = 0; x <= 1; x++)
+            sum += texture(shadowMap, vec3(uv + (vec2(x, y) * 1.5 - 0.75) * scene.shadowTexel.x, p.z - 0.0005));
+    return sum / 4.0;
 }
 
 vec3 shade(vec3 position, vec3 n, vec3 albedo, float metallic, float roughness, float ao, float visibility) {
@@ -95,15 +99,23 @@ vec3 lampLight(vec3 position, vec3 n, vec3 albedo, float metallic, float roughne
     vec3 v = normalize(scene.eye.xyz - position), sum = vec3(0.0);
     vec3 diffuse = albedo * (1.0 - metallic) / PI, f0 = mix(vec3(0.04), albedo, metallic);
     float gloss = 2.0 / max(pow(roughness, 4.0), 0.004);
-    for (int i = 0; i < int(scene.lampCount.x); i++) {
-        vec4 lamp = scene.lamps[i * 2];
-        vec3 way = lamp.xyz - position;
-        float squared = dot(way, way), end = squared / (lamp.w * lamp.w);
-        if (end >= 1.0) continue;
-        vec3 l = way / sqrt(squared);
-        float fade = (1.0 - end) * (1.0 - end) / (1.0 + squared * 0.02);
-        float shine = pow(max(dot(n, normalize(l + v)), 0.0), gloss) * (gloss + 8.0) / 25.0;
-        sum += scene.lamps[i * 2 + 1].rgb * (diffuse + f0 * shine) * max(dot(n, l), 0.0) * fade;
+    int count = int(scene.lampCount.x);
+    for (int group = 0; group * 4 < count; group++) {
+        vec4 bounds = scene.lampGroups[group];
+        vec3 away = bounds.xyz - position;
+        if (dot(away, away) >= bounds.w * bounds.w) continue; // none of the four reaches this far
+        for (int i = group * 4; i < min(group * 4 + 4, count); i++) {
+            vec4 lamp = scene.lamps[i * 2];
+            vec3 way = lamp.xyz - position;
+            float squared = dot(way, way), end = squared / (lamp.w * lamp.w);
+            if (end >= 1.0) continue;
+            vec3 l = way / sqrt(squared);
+            float facing = dot(n, l);
+            if (facing <= 0.0) continue;
+            float fade = (1.0 - end) * (1.0 - end) / (1.0 + squared * 0.02);
+            float shine = pow(max(dot(n, normalize(l + v)), 0.0), gloss) * (gloss + 8.0) / 25.0;
+            sum += scene.lamps[i * 2 + 1].rgb * (diffuse + f0 * shine) * facing * fade;
+        }
     }
     return sum;
 }

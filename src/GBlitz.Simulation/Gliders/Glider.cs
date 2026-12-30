@@ -30,6 +30,12 @@ public sealed class Glider
     private const float TubeRollRate = 6; // radians per second, so that coming from across the tube doesn't snap
     private const float Bounce = 0.35f; // sideways speed kept after hitting something
     private const float EdgeBounce = 0.12f;
+
+    // A cut costs health as a hit at this speed would, however fast the glider is, and takes much of its speed.
+    private const float CutImpact = 45;
+    private const float CutSpeedKept = 0.55f;
+    private const float CutPause = 1; // seconds in which the same blade can't cut again
+    private const float BladeThickness = 0.3f;
     private const float RockReach = 1.7f; // rocks are round, and so is this: the wing tips may slip past
     private const float MaxRockDeflection = 15; // m/s upwards, or a hit from below would throw the glider sky-high
     private const float MinImpactSpeed = 2.5f; // leaning against a rail is no impact
@@ -53,6 +59,8 @@ public sealed class Glider
     private readonly GliderTuning _tuning;
     private float _yawRate;
     private float _pitch;
+    private double _clock;
+    private float _cutUntil;
     private float _safeDistance;
     private float _safeAltitude;
     private float _fallFloor; // the lowest altitude that a flight can be expected to end at
@@ -76,6 +84,11 @@ public sealed class Glider
         PadBoost = new PadBoost();
         PlaceOnTrack(track.Wrap(distance), lateral);
     }
+
+    /// <summary>
+    /// Seconds it has been stepped, which in a race is the time since the start signal. Blades swing to it.
+    /// </summary>
+    public float Clock => (float)_clock;
 
     /// <summary>The glider's centre of mass.</summary>
     public Vector3 Position { get; private set; }
@@ -171,6 +184,7 @@ public sealed class Glider
     public void Step(in GliderInput input, float seconds)
     {
         Scraping = 0;
+        _clock += seconds;
         if (Hull.IsDestroyed)
         {
             Drift(seconds);
@@ -647,6 +661,40 @@ public sealed class Glider
         foreach (var obstacle in _track.Obstacles)
         {
             CollideWithObstacle(obstacle, here);
+        }
+
+        CollideWithBlades(here);
+    }
+
+    /// <summary>A blade cuts through: it doesn't stop the glider, but costs it speed and health.</summary>
+    private void CollideWithBlades(in TrackLocation here)
+    {
+        if (Clock < _cutUntil)
+        {
+            return;
+        }
+
+        foreach (var blade in _track.Blades)
+        {
+            var along = _track.Difference(blade.Distance, here.Distance);
+            if (
+                MathF.Abs(along) > HalfLength + BladeThickness
+                || !blade.Cuts(
+                    new Vector2(here.Lateral - HalfWidth, here.Height - BellyDepth),
+                    new Vector2(here.Lateral + HalfWidth, here.Height + FinHeight),
+                    Clock
+                )
+            )
+            {
+                continue;
+            }
+
+            _cutUntil = Clock + CutPause;
+            Report(ImpactKind.Blade, CutImpact, -here.Frame.Forward, HalfLength);
+            Velocity *= CutSpeedKept;
+            EndSideThrust();
+            PadBoost.Stop();
+            return;
         }
     }
 

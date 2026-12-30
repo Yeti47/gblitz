@@ -4,6 +4,7 @@
 |---|---|
 | `frostline.png` | Generated with Tencent's HY World 2.1 Panorama (`tencent/hy-world-2.1-panorama`) through OpenRouter, for the project's author |
 | `ember.png` | Generated with the same model as `frostline.png` |
+| `veil.png` | Made by `veil.py` from `veil_source.jpg`, which was generated with the same model as `frostline.png`. The script draws a much larger moon and a skyline |
 | `abyss.png` | Computed by `build.py`, without a source image |
 
 A sky is the upper half of a 360° panorama (equirectangular): all around from left to right, and from straight up to the
@@ -16,6 +17,9 @@ it came.
 
 The black sun in `abyss.png` is 22 degrees high, like the light of Dark Abyss in `TrackRoster.cs`. To rebuild the image
 after a change, run `python3 assets/skies/build.py`.
+
+The moon in `veil.png` is 20 degrees high, like the light of Blacklight Veil. To rebuild it, run
+`python3 assets/skies/veil.py`.
 
 ## Prompts
 
@@ -37,3 +41,12 @@ after a change, run `python3 assets/skies/build.py`.
 > running down their slopes, towering ash pillars with red lightning, showers of glowing embers. Hellish warm light,
 > high contrast. The lower half is only flat dark rock. Photorealistic, high-end sci-fi game skybox, crisp detail, no
 > people, no buildings, no vehicles, no text.
+
+`veil_source.jpg`:
+
+> 360 degree equirectangular panorama at night from a high rooftop in the middle of a vast futuristic East Asian
+> metropolis, a blend of Tokyo and Seoul. All around the horizon dense skylines of neon-lit skyscrapers mixed with tiered
+> pagoda rooftops and distant mountain silhouettes, glowing magenta, violet and cyan haze above the city. One enormous
+> pale full moon, large and low, just above the skyline in the exact center of the image. Deep indigo to black sky with
+> thin drifting violet clouds and faint stars. The lower half is only flat dark city haze. Photorealistic, high-end
+> sci-fi game skybox, crisp detail, mystic atmosphere, no people, no vehicles, no text, no signs with letters.

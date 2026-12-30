@@ -36,6 +36,17 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float RockClearance = 2.8f; // from the surface to the middle of the glider
     private const float LaneStep = 0.5f;
 
+    // Blades: looks this far ahead. Those this close behind the next one count too, but less: there has to be a way on
+    // from the lane it takes. Keeps this much room to the side of a blade, and arrives this much sooner or later than it thinks.
+    private const float BladeSeconds = 3;
+    private const float BladeGroup = 25;
+    private const float BlockSeconds = 2;
+    private const float BlockMargin = 6; // generous, because a clipped corner stops it dead
+    private const float BladeOutlook = 220; // metres beyond the next one
+    private const float BladeMargin = 3; // half the glider's width, and a little more
+    private const float BladeDoubt = 0.2f; // seconds
+    private const float MinBladeSpeed = 25; // for how soon it gets there, when it is slow
+
     // A ramp has to carry a glider this much farther than its gap is long. Otherwise, it jumps, too.
     private const float RampReserve = 1.05f;
 
@@ -161,7 +172,10 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         foreach (var obstacle in track.Obstacles)
         {
             var edge = obstacle.Distance - obstacle.Length / 2 - ObstacleClearance;
-            if (IsWithin(glider, edge, takeoffDistance, chargeDistance))
+            if (
+                !IsHeld(obstacle.Distance)
+                && IsWithin(glider, edge, takeoffDistance, chargeDistance)
+            )
             {
                 return true;
             }
@@ -206,7 +220,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     {
         if (_rocks.Length == 0)
         {
-            return 0;
+            return track.Blades.IsEmpty ? PastBlocks(glider, speed) : PastBlades(glider, speed);
         }
 
         var reach = track.Layout.HalfWidth - 5; // it has to come down on the track again
@@ -234,6 +248,89 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
 
         return isBlocked ? best : 0;
     }
+
+    /// <summary>The lane closest to the middle that the next blades won't be in when the glider gets there.</summary>
+    private float PastBlades(Glider glider, float speed)
+    {
+        var next = float.MaxValue;
+        foreach (var blade in track.Blades)
+        {
+            var ahead = track.Difference(_distance, blade.Distance);
+            if (ahead > -ObstacleClearance && ahead < next)
+            {
+                next = ahead;
+            }
+        }
+
+        if (next > MathF.Max(speed, MinBladeSpeed) * BladeSeconds)
+        {
+            return PastBlocks(glider, speed);
+        }
+
+        var reach = track.Layout.HalfWidth - 3;
+        var lateral = track.Locate(glider.Position, _distance).Lateral;
+        var (best, bestCost) = (0f, float.MaxValue);
+        for (var lane = -reach; lane <= reach; lane += LaneStep)
+        {
+            var cost = 0.3f * MathF.Abs(lane - lateral) + 0.2f * MathF.Abs(lane);
+            foreach (var blade in track.Blades)
+            {
+                var ahead = track.Difference(_distance, blade.Distance);
+                if (ahead <= -ObstacleClearance || ahead > next + BladeOutlook)
+                {
+                    continue;
+                }
+
+                var weight = ahead > next + BladeGroup ? 10 : 100;
+                var arrival = glider.Clock + ahead / MathF.Max(speed, MinBladeSpeed);
+                for (var doubt = -BladeDoubt; doubt <= BladeDoubt; doubt += BladeDoubt)
+                {
+                    var low = new Vector2(lane - BladeMargin, 0);
+                    var high = new Vector2(lane + BladeMargin, 2);
+                    if (blade.Cuts(low, high, arrival + doubt))
+                    {
+                        cost += weight;
+                    }
+                }
+            }
+
+            if (cost < bestCost)
+            {
+                (best, bestCost) = (lane, cost);
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// Where the track holds gliders, a jump is hard to land: it steers around blocks there instead.
+    /// </summary>
+    private float PastBlocks(Glider glider, float speed)
+    {
+        foreach (var obstacle in track.Obstacles)
+        {
+            var ahead = track.Difference(_distance, obstacle.Distance);
+            if (
+                IsHeld(obstacle.Distance)
+                && ahead > -ObstacleClearance
+                && ahead < MathF.Max(speed, MinBladeSpeed) * BlockSeconds
+            )
+            {
+                // past whichever side is nearer to it, and leaves room
+                var lateral = track.Locate(glider.Position, _distance).Lateral;
+                var side = obstacle.Width / 2 + BlockMargin;
+                var (left, right) = (obstacle.Lateral - side, obstacle.Lateral + side);
+                var reach = track.Layout.HalfWidth - 3;
+                var isLeft = right > reach || left >= -reach && lateral < obstacle.Lateral;
+                return isLeft ? MathF.Min(left, 0) : MathF.Max(right, 0);
+            }
+        }
+
+        return 0;
+    }
+
+    private bool IsHeld(float distance) => track.FrameAt(distance).GravityUp != Vector3.UnitY;
 
     private bool IsWithin(Glider glider, float place, float nearest, float farthest)
     {

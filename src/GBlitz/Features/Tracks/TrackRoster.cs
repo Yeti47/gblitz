@@ -4,6 +4,7 @@ using GBlitz.Features.Factions;
 using GBlitz.Features.Tracks.Abyss;
 using GBlitz.Features.Tracks.Caldera;
 using GBlitz.Features.Tracks.Peak;
+using GBlitz.Features.Tracks.Veil;
 
 namespace GBlitz.Features.Tracks;
 
@@ -115,8 +116,50 @@ public static class TrackRoster
             Bloom = 0.9f,
         };
 
+    /// <summary>A city at night, full of neon and cherry blossom, with a hall of swinging katanas and a tower to drive up.</summary>
+    public static TrackDesign BlacklightVeil { get; } =
+        new()
+        {
+            Faction = TalonFederation.Faction,
+            Description =
+                "Neon slalom, a hall of swinging katanas, and a spiral up the great tower.",
+            Callout = "announcer/blacklight_veil.wav",
+            Music = "music/blacklight-veil.mp3",
+            Layout = Simulation.Tracks.BlacklightVeil.Layout,
+            CreateScenery = track => new VeilWorld(track),
+            Creature = new StatuesDesign(),
+            // matches assets/skies/veil.py: the moon is ahead on the way up the tower
+            Atmosphere = new Atmosphere
+            {
+                SunDirection = new Vector3(0.2f, 0.342f, -0.92f),
+                Sun = new Vector3(0.7f, 0.68f, 1.15f),
+                Zenith = new Vector3(0.012f, 0.008f, 0.032f),
+                Horizon = new Vector3(0.17f, 0.050f, 0.17f),
+                Below = new Vector3(0.11f, 0.040f, 0.10f),
+                Ground = new Vector3(0.012f, 0.010f, 0.022f),
+                Grid = new Vector3(0.05f, 0.02f, 0.07f),
+            },
+            HazeDensity = 0.00065f,
+            GroundHeight = -0.3f,
+            Lights = new Vector3(3.0f, 0.3f, 1.7f),
+            Lines = new Vector3(0.12f, 0.9f, 1.25f),
+            LampLight = new Vector3(34, 16, 52),
+            Particles = new Vector3(2.6f, 0.45f, 1.3f),
+            Bloom = 0.8f,
+            HasPetals = true,
+            HasLiveScreens = true,
+            Bare =
+            [
+                (
+                    Simulation.Tracks.BlacklightVeil.DojoStart - 60,
+                    Simulation.Tracks.BlacklightVeil.DojoEnd + 60
+                ),
+            ],
+        };
+
     /// <summary>Every track, in the order in which they are offered.</summary>
-    public static IReadOnlyList<TrackDesign> All { get; } = [BlizzardPeak, DarkAbyss, EmberCaldera];
+    public static IReadOnlyList<TrackDesign> All { get; } =
+    [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil];
 
     /// <summary>Finds a track by its name or a part of it, like "abyss".</summary>
     /// <param name="name">The name, in upper or lower case.</param>

@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the jump pads, leap over obstacles, and find shortcuts.
 
-Early days: twelve gliders in two factions, three tracks, and a time trial over three laps.
+Early days: twelve gliders in two factions, four tracks, and a time trial over three laps.
 
 ## Play
 
@@ -114,9 +114,14 @@ flies along it.
 | **Blizzard Peak** | Talon Federation | A frozen lake at dawn. Fast, with one gap to jump and one hairpin to fly across |
 | **Dark Abyss** | Talon Federation | A crater field below a black sun, lit by the windows of its towers. It dives straight down into a rift, twists until the craters are above you, and ends a loop with a leap between floating rocks |
 | **Ember Caldera** | Talon Federation | The inside of a volcano under a sky of ash, watched by a mechanical dragon. It runs along the lava, climbs through a tube, leaps the crater into a free fall you steer, and spirals home |
+| **Blacklight Veil** | Talon Federation | A neon metropolis at night, with cherry blossoms in the air. A boulevard of screens, slaloms between pagodas and skyscrapers, the hairpins of the old quarter, a hall of statues that swing katanas, and at last a spiral up the wall of the great tower and a dive from its top |
 
 Where a track is steep, goes down walls, through loops, or upside down, it holds your glider: you fall towards the track, wherever
 that is, so you can jump and hover there like anywhere else. Only ramps really throw you into the air.
+
+**Katanas** in Blacklight Veil's hall of statues come down to a rhythm of their own, counted from the start signal. A
+statue gives its strike away: its eyes open, and a line of violet light runs across the floor where the blade will land.
+Flying into a blade costs health and much of your speed.
 
 **Booster pads**, the turquoise arrows on the track, push you far beyond your top speed for a moment. Drive over them; they
 cost nothing. On Dark Abyss, three rows of them lead to the ramp. Line up while you are still on the ground: there is always
@@ -188,6 +193,10 @@ The same inputs always lead to exactly the same race, at any frame rate. Handlin
 Parts of a layout can curl up into a tube, which gliders drive through on the inside, all the way up the walls and across
 the ceiling. Ember Caldera has one, and `--track tube` leads to a plain test track for tuning how it feels.
 
+Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
+Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays
+will meet it where the player did.
+
 A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of
 bends, climbs, and twists (`DarkAbyss.cs`). Its looks are in `GBlitz/Features/Tracks`: `TrackRoster.cs` says which faction
 it belongs to, which music plays, and what light it has, and a class for each world generates everything around the track.
@@ -198,14 +207,21 @@ it belongs to, which music plays, and what light it has, and a class for each wo
 flowchart LR
   Feature[Selection, race, or showroom] -->|Scene| Shadow[Sun shadow map]
   Shadow --> Lit[Lit scene, HDR, 4x MSAA]
+  Lit -->|a small second view, 10 times a second| Screens[Screens in the city]
+  Screens -.-> Lit
   Lit --> Tone[Motion blur, tone mapping, HUD]
   Tone --> Window
   Tone --> Offscreen[Offscreen image]
 ```
 
+The aim is 60 frames a second at 1920 × 1080 on a mid-range laptop GPU (GTX 1650 Mobile). What keeps dense worlds
+within that: scenery is split into blocks, so that what is out of view is left out; ordinary surfaces are drawn from near
+to far; and pixels skip lamps that don't reach them. Check a new world with `--benchmark` at its busiest spots, picked
+with `--start <seconds>`.
+
 Apart from the gliders, nearly everything is generated in code: the tracks, the worlds around them, and the platforms in
-the selection. The exceptions are the dragon and the tube portals of Ember Caldera, which the scripts in
-[`assets/tracks`](assets/tracks/README.md) build. Their
+the selection. The exceptions are the dragon and the tube portals of Ember Caldera, and the statues, cranes, and images of Blacklight
+Veil, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).

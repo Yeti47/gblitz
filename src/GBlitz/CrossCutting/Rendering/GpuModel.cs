@@ -61,6 +61,12 @@ internal readonly unsafe struct GpuMesh
     public required SDL_GPUTexture* Emissive { get; init; }
     public required MaterialUniforms Material { get; init; }
     public required MeshPass Pass { get; init; }
+
+    /// <summary>The box around its vertices, where the model stands at the origin.</summary>
+    public required Vector3 Min { get; init; }
+
+    /// <inheritdoc cref="Min"/>
+    public required Vector3 Max { get; init; }
 }
 
 /// <summary>Matches <c>Material</c> in mesh.frag.</summary>
@@ -80,6 +86,7 @@ internal enum MeshPass
     Mountain,
     Rock,
     Lava,
+    Screen,
     Sky,
     Transparent,
     Smoke,

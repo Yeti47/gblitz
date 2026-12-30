@@ -7,12 +7,18 @@ namespace GBlitz.CrossCutting.Rendering;
 /// <summary>The intermediate images of a frame. The screen-sized ones follow the output's size.</summary>
 internal sealed unsafe class RenderTargets : IDisposable
 {
-    public const uint ShadowMapSize = 4096;
+    public const uint ShadowMapSize = 2048; // about 6 cm a texel around a glider in a race
 
     /// <summary>Sizes of the bloom, each half of the one before, starting with half the output's.</summary>
     public const int BloomLevels = 6;
 
+    /// <summary>Size of the pictures on screens in the scene. Small, because they are far away or rushing past.</summary>
+    public const uint FeedWidth = 640;
+
+    public const uint FeedHeight = 360;
+
     private readonly nint[] _bloom = new nint[BloomLevels];
+    private readonly nint[] _feeds = new nint[2];
 
     private readonly SDL_GPUDevice* _device;
     private uint _width;
@@ -24,11 +30,42 @@ internal sealed unsafe class RenderTargets : IDisposable
         ShadowMap = Create(
             ShadowMapSize,
             ShadowMapSize,
-            Pipelines.DepthFormat,
+            Pipelines.ShadowFormat,
             SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET
                 | SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER
         );
+        FeedColor = Create(
+            FeedWidth,
+            FeedHeight,
+            Pipelines.HdrFormat,
+            SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_COLOR_TARGET,
+            Pipelines.SampleCount
+        );
+        FeedDepth = Create(
+            FeedWidth,
+            FeedHeight,
+            Pipelines.DepthFormat,
+            SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+            Pipelines.SampleCount
+        );
+        // two, so that screens in a new picture can show the last one
+        for (var i = 0; i < _feeds.Length; i++)
+        {
+            _feeds[i] = (nint)Create(
+                FeedWidth,
+                FeedHeight,
+                Pipelines.HdrFormat,
+                SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_COLOR_TARGET
+                    | SDL_GPUTextureUsageFlags.SDL_GPU_TEXTUREUSAGE_SAMPLER
+            );
+        }
     }
+
+    public SDL_GPUTexture* FeedColor { get; }
+
+    public SDL_GPUTexture* FeedDepth { get; }
+
+    public SDL_GPUTexture* Feed(int index) => (SDL_GPUTexture*)_feeds[index];
 
     public SDL_GPUTexture* ShadowMap { get; }
 
@@ -82,6 +119,12 @@ internal sealed unsafe class RenderTargets : IDisposable
     {
         ReleaseScreenImages();
         SDL_ReleaseGPUTexture(_device, ShadowMap);
+        SDL_ReleaseGPUTexture(_device, FeedColor);
+        SDL_ReleaseGPUTexture(_device, FeedDepth);
+        foreach (var feed in _feeds)
+        {
+            SDL_ReleaseGPUTexture(_device, (SDL_GPUTexture*)feed);
+        }
     }
 
     private void ReleaseScreenImages()

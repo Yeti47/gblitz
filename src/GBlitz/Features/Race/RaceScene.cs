@@ -19,6 +19,14 @@ internal sealed class RaceScene : IDisposable
     private const float FullSpeed = 160;
     private const int GliderIndex = 1; // among the models
 
+    // The screens' pictures of the race: about 10 a second, from ahead of the glider, a little to one side and above.
+    private const float FeedInterval = 0.1f;
+    private const float FeedAhead = 11;
+    private const float FeedAside = 6;
+    private const float FeedAbove = 3.5f;
+    private const float FeedFieldOfView = 0.75f; // radians
+    private static readonly Vector3 PetalColor = new(2.6f, 0.45f, 1.3f);
+
     private static readonly Vector3 TurboColor = new(4.2f, 0.9f, 5.5f);
     private static readonly Vector3 PadColor = new(0.4f, 3.0f, 4.0f);
     private static readonly Vector3 SparkColor = new(9, 3.6f, 0.8f);
@@ -33,7 +41,7 @@ internal sealed class RaceScene : IDisposable
     private readonly ISceneRenderer _renderer;
     private readonly GliderEffects _effects;
     private readonly GroundClearance _clearance;
-    private readonly AirParticles _air = new();
+    private readonly AirParticles _air;
     private readonly Sparks _sparks = new();
     private readonly Explosion _explosion = new();
     private readonly TeleportParticles _teleport;
@@ -53,6 +61,8 @@ internal sealed class RaceScene : IDisposable
     private readonly int _firstSpark;
     private readonly int _firstBit;
     private float _time; // for what moves by itself
+    private float _untilFeed;
+    private bool _isFeedDue;
     private float _lapPlace;
     private readonly ICreature? _creature;
     private readonly int _firstOfCreature;
@@ -84,7 +94,12 @@ internal sealed class RaceScene : IDisposable
         _turboFlame = uploader.Upload(LightShapes.Cone(TurboColor));
         _padGlow = uploader.Upload(LightShapes.Cone(PadColor));
         _marker = uploader.Upload(LightShapes.Ring(MarkerColor, inner: 1.7f, outer: 2.1f));
-        _airStreak = uploader.Upload(LightShapes.Streak(track.Design.Particles));
+        _air = new AirParticles(track.Design.HasPetals);
+        _airStreak = uploader.Upload(
+            track.Design.HasPetals
+                ? LightShapes.Petal(PetalColor)
+                : LightShapes.Streak(track.Design.Particles)
+        );
         _spark = uploader.Upload(LightShapes.Streak(SparkColor));
         _fireball = uploader.Upload(LightShapes.Disc(FireColor));
         _cyanBit = uploader.Upload(LightShapes.Square(CyanColor));
@@ -133,7 +148,12 @@ internal sealed class RaceScene : IDisposable
         // in the air, the glider's place on the lap stands still until it lands: estimate it
         var glider = session.Race.Glider;
         _lapPlace = glider.IsAirborne ? _lapPlace + glider.Speed * seconds : glider.Distance;
-        _creature?.Advance(_lapPlace, seconds);
+        _creature?.Advance(_lapPlace, seconds, glider.Clock);
+        _untilFeed -= seconds;
+        if (_untilFeed <= 0)
+        {
+            (_isFeedDue, _untilFeed) = (true, FeedInterval);
+        }
         var isTurbo = session.Race.Glider.Turbo.IsActive;
         _effects.Update(session.Pose, session.Throttle, isTurbo, seconds);
         _sparks.Update(session.Race.Glider, seconds);
@@ -176,7 +196,13 @@ internal sealed class RaceScene : IDisposable
         _transforms[2] = session.Race.Glider.IsAirborne ? LandingMarker(pose) : default;
         var cameraDistance = Vector3.Distance(view.Camera.Position, pose.Position);
         _effects.Write(_transforms[1], pose.PadCharge, cameraDistance, _transforms.AsSpan(3));
-        _air.Write(view.Camera.Position, pose.Travel, pose.Speed, _transforms.AsSpan(_firstStreak));
+        _air.Write(
+            view.Camera.Position,
+            pose.Travel,
+            pose.Speed,
+            _time,
+            _transforms.AsSpan(_firstStreak)
+        );
         _sparks.Write(session.Race.Glider.Velocity, _transforms.AsSpan(_firstSpark));
         _explosion.Write(
             pose.Position,
@@ -213,9 +239,29 @@ internal sealed class RaceScene : IDisposable
                 HazeStart = HazeStart,
                 Time = _time,
                 Bloom = world.Bloom,
+                Feed = TakeFeed(pose),
+                ShowsFeed = world.HasLiveScreens,
                 Hud = hud,
             }
         );
+    }
+
+    /// <summary>Where the screens' next picture is taken from, when it is time for one.</summary>
+    private Camera? TakeFeed(in GliderPose pose)
+    {
+        if (!_isFeedDue || !_track.Design.HasLiveScreens)
+        {
+            return null;
+        }
+
+        _isFeedDue = false;
+        var right = Vector3.Cross(pose.Forward, pose.GravityUp);
+        var place =
+            pose.Position
+            + pose.Forward * FeedAhead
+            + right * FeedAside
+            + pose.GravityUp * FeedAbove;
+        return new Camera(place, pose.Position, FeedFieldOfView) { Up = pose.GravityUp };
     }
 
     /// <inheritdoc />

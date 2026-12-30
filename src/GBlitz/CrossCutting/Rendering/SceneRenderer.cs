@@ -29,6 +29,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     /// <summary>The most lamps in one frame. As many as in scene.glsl.</summary>
     public const int MaxLamps = 16;
 
+    // as in scene.glsl
+    private const int LampsPerGroup = 4;
+
     // The shadow map knows nothing about the blocks. Half of them still cast about the same shadow as all.
     private const float MaxShadowDissolved = 0.5f;
 
@@ -40,6 +43,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     // of the image's height; longer streaks would show the individual samples
     private const float MaxBlur = 0.06f;
 
+    // the ordinary surfaces of a view, sorted by how far they are; kept, so that a frame allocates nothing
+    private (int Model, int Mesh)[] _order = new (int, int)[256];
+    private float[] _distances = new float[256];
+
     private readonly SDL_GPUDevice* _device;
     private readonly Pipelines _pipelines;
     private readonly RenderTargets _targets;
@@ -50,6 +57,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     private readonly SDL_GPUSampler* _shadowSampler;
     private readonly SDL_GPUSampler* _screenSampler;
     private readonly SDL_GPUSampler* _blurSampler;
+    private int _feed; // the newest picture for the screens
+    private bool _hasFeed;
 
     /// <summary>Creates the pipelines and render targets.</summary>
     /// <param name="graphics">The GPU device.</param>
@@ -138,7 +147,30 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             scene.ShadowRadius
         );
         DrawShadowMap(frame.Commands, scene, sun);
-        DrawScene(frame, scene, sun);
+        if (scene.Feed is { } feed)
+        {
+            var next = 1 - _feed;
+            var into = new SceneTarget
+            {
+                Color = _targets.FeedColor,
+                Depth = _targets.FeedDepth,
+                Resolved = _targets.Feed(next),
+                Width = RenderTargets.FeedWidth,
+                Height = RenderTargets.FeedHeight,
+            };
+            DrawScene(frame.Commands, scene, feed, sun, into);
+            (_feed, _hasFeed) = (next, true);
+        }
+
+        var picture = new SceneTarget
+        {
+            Color = _targets.Color,
+            Depth = _targets.Depth,
+            Resolved = _targets.Hdr,
+            Width = frame.Width,
+            Height = frame.Height,
+        };
+        DrawScene(frame.Commands, scene, scene.Camera, sun, picture);
         if (scene.Bloom > 0)
         {
             DrawBloom(frame.Commands);
@@ -181,6 +213,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var pass = SDL_BeginGPURenderPass(commands, null, 0, &depth);
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Shadow);
         BindInstances(pass);
+        var lit = new ViewVolume(sun);
         foreach (ref readonly var item in scene.Models)
         {
             if (item.Dissolved > MaxShadowDissolved)
@@ -188,9 +221,13 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 continue;
             }
 
+            var stands = StandsAtTheOrigin(scene, item);
             foreach (ref readonly var mesh in item.Model.Meshes)
             {
-                if (mesh.Pass is MeshPass.Opaque or MeshPass.Track)
+                if (
+                    mesh.Pass is MeshPass.Opaque or MeshPass.Track
+                    && (!stands || lit.Sees(mesh.Min, mesh.Max))
+                )
                 {
                     DrawGeometry(pass, mesh, item);
                 }
@@ -200,16 +237,22 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_EndGPURenderPass(pass);
     }
 
-    private void DrawScene(in Frame frame, in Scene scene, Matrix4x4 sun)
+    private void DrawScene(
+        SDL_GPUCommandBuffer* commands,
+        in Scene scene,
+        in Camera camera,
+        Matrix4x4 sun,
+        in SceneTarget target
+    )
     {
-        var commands = frame.Commands;
-        var viewProjection = scene.Camera.ViewProjection((float)frame.Width / frame.Height);
+        var viewProjection = camera.ViewProjection((float)target.Width / target.Height);
+        var seen = new ViewVolume(viewProjection);
         Matrix4x4.Invert(viewProjection, out var inverse);
         var atmosphere = scene.Atmosphere;
         var uniforms = new SceneUniforms(
             sun,
             inverse,
-            new Vector4(scene.Camera.Position, 1),
+            new Vector4(camera.Position, 1),
             new Vector4(atmosphere.SunDirection, 0),
             new Vector4(atmosphere.Sun * scene.Daylight, 0),
             new Vector4(
@@ -225,16 +268,12 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             new Vector4(atmosphere.Ground, 0),
             new Vector4(atmosphere.Grid, 0),
             new Vector4(scene.Lamps.Length, 0, 0, 0),
+            LampBounds.Of(scene.Lamps),
             LampUniforms.Of(scene.Lamps)
         );
         var view = new ViewUniforms(
             viewProjection,
-            new Vector4(
-                scene.Camera.Position.X,
-                scene.GroundHeight,
-                scene.Camera.Position.Z,
-                GroundHalfSize
-            )
+            new Vector4(camera.Position.X, scene.GroundHeight, camera.Position.Z, GroundHalfSize)
         );
         SDL_PushGPUVertexUniformData(commands, 0, (nint)(&view), (uint)sizeof(ViewUniforms));
         SDL_PushGPUFragmentUniformData(commands, 0, (nint)(&uniforms), (uint)sizeof(SceneUniforms));
@@ -242,21 +281,23 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         // the sky covers every pixel nothing else does, so the old colour needn't be cleared
         var color = new SDL_GPUColorTargetInfo
         {
-            texture = _targets.Color,
+            texture = target.Color,
             load_op = SDL_GPULoadOp.SDL_GPU_LOADOP_DONT_CARE,
             store_op = SDL_GPUStoreOp.SDL_GPU_STOREOP_RESOLVE,
-            resolve_texture = _targets.Hdr,
+            resolve_texture = target.Resolved,
             cycle = true,
             cycle_resolve_texture = true,
         };
-        var depth = DepthTarget(_targets.Depth, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
+        var depth = DepthTarget(target.Depth, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
         var pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
-        DrawMeshes(commands, pass, scene, MeshPass.Opaque, _pipelines.Opaque);
-        DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track);
-        DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain);
-        DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain);
-        DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock);
-        DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava);
+        // the road first: what it hides need not be shaded
+        DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track, seen);
+        DrawNearestFirst(commands, pass, scene, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Screen, _pipelines.Screen, seen);
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -270,10 +311,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Sky);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
-        DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama);
-        DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent);
-        DrawMeshes(commands, pass, scene, MeshPass.Smoke, _pipelines.Smoke);
-        DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow);
+        DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Smoke, _pipelines.Smoke, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow, seen);
         SDL_EndGPURenderPass(pass);
     }
 
@@ -282,44 +323,119 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_GPURenderPass* pass,
         in Scene scene,
         MeshPass meshPass,
-        SDL_GPUGraphicsPipeline* pipeline
+        SDL_GPUGraphicsPipeline* pipeline,
+        in ViewVolume seen
     )
     {
         SDL_BindGPUGraphicsPipeline(pass, pipeline);
         BindInstances(pass);
-        var samplers = stackalloc SDL_GPUTextureSamplerBinding[5];
+        // only surfaces whose shader leaves every vertex where it is can be left out by where that is
+        var canCull = meshPass is MeshPass.Opaque or MeshPass.Screen;
         foreach (ref readonly var item in scene.Models)
         {
+            var stands = canCull && StandsAtTheOrigin(scene, item);
             foreach (ref readonly var mesh in item.Model.Meshes)
             {
-                if (mesh.Pass != meshPass)
+                if (mesh.Pass != meshPass || (stands && !seen.Sees(mesh.Min, mesh.Max)))
                 {
                     continue;
                 }
 
-                samplers[0] = new() { texture = mesh.BaseColor, sampler = _materialSampler };
-                samplers[1] = new() { texture = mesh.Normal, sampler = _materialSampler };
-                samplers[2] = new() { texture = mesh.Orm, sampler = _materialSampler };
-                samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
-                samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
-                SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-                var material = mesh.Material with
-                {
-                    MetallicRoughness = mesh.Material.MetallicRoughness with
-                    {
-                        Z = item.MovesWithCamera ? 1 : 0,
-                        W = item.Dissolved,
-                    },
-                };
-                SDL_PushGPUFragmentUniformData(
-                    commands,
-                    1,
-                    (nint)(&material),
-                    (uint)sizeof(MaterialUniforms)
-                );
-                DrawGeometry(pass, mesh, item);
+                DrawMesh(commands, pass, scene, item, mesh);
             }
         }
+    }
+
+    /// <summary>
+    /// Draws the ordinary surfaces that may be seen, from near to far: what already stands in front then keeps the
+    /// pixels behind it from being lit for nothing.
+    /// </summary>
+    private void DrawNearestFirst(
+        SDL_GPUCommandBuffer* commands,
+        SDL_GPURenderPass* pass,
+        in Scene scene,
+        Vector3 eye,
+        in ViewVolume seen
+    )
+    {
+        var count = 0;
+        for (var model = 0; model < scene.Models.Length; model++)
+        {
+            ref readonly var item = ref scene.Models[model];
+            var stands = StandsAtTheOrigin(scene, item);
+            var meshes = item.Model.Meshes;
+            for (var index = 0; index < meshes.Length; index++)
+            {
+                ref readonly var mesh = ref meshes[index];
+                if (mesh.Pass != MeshPass.Opaque || (stands && !seen.Sees(mesh.Min, mesh.Max)))
+                {
+                    continue;
+                }
+
+                if (count == _order.Length)
+                {
+                    // only while a larger scene than any before is first drawn
+                    Array.Resize(ref _order, count * 2);
+                    Array.Resize(ref _distances, count * 2);
+                }
+
+                // where a model that moves is, its box doesn't tell; such are few and small, and go first
+                _distances[count] = stands
+                    ? Vector3.DistanceSquared(eye, Vector3.Clamp(eye, mesh.Min, mesh.Max))
+                    : 0;
+                _order[count++] = (model, index);
+            }
+        }
+
+        Array.Sort(_distances, _order, 0, count);
+        SDL_BindGPUGraphicsPipeline(pass, _pipelines.Opaque);
+        BindInstances(pass);
+        for (var i = 0; i < count; i++)
+        {
+            var (model, index) = _order[i];
+            ref readonly var item = ref scene.Models[model];
+            DrawMesh(commands, pass, scene, item, item.Model.Meshes[index]);
+        }
+    }
+
+    private void DrawMesh(
+        SDL_GPUCommandBuffer* commands,
+        SDL_GPURenderPass* pass,
+        in Scene scene,
+        in SceneModel item,
+        in GpuMesh mesh
+    )
+    {
+        var samplers = stackalloc SDL_GPUTextureSamplerBinding[5];
+        samplers[0] = new() { texture = mesh.BaseColor, sampler = _materialSampler };
+        samplers[1] = new() { texture = mesh.Normal, sampler = _materialSampler };
+        samplers[2] = new() { texture = mesh.Orm, sampler = _materialSampler };
+        samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
+        samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
+        SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
+        var isLive = item.MovesWithCamera;
+        if (mesh.Pass == MeshPass.Screen)
+        {
+            samplers[1] = new() { texture = _targets.Feed(_feed), sampler = _blurSampler };
+            SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
+            isLive = scene.ShowsFeed && _hasFeed;
+        }
+
+        var material = mesh.Material with
+        {
+            MetallicRoughness = mesh.Material.MetallicRoughness with
+            {
+                Z = isLive ? 1 : 0,
+                W = item.Dissolved,
+            },
+        };
+        SDL_PushGPUFragmentUniformData(
+            commands,
+            1,
+            (nint)(&material),
+            (uint)sizeof(MaterialUniforms)
+        );
+        DrawGeometry(pass, mesh, item);
     }
 
     /// <summary>
@@ -427,6 +543,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_EndGPURenderPass(pass);
     }
 
+    /// <summary>Whether a model is drawn once, unmoved: its meshes' boxes then say where they are.</summary>
+    private static bool StandsAtTheOrigin(in Scene scene, in SceneModel item) =>
+        item.Copies == 1 && scene.Transforms[item.FirstTransform].IsIdentity;
+
     private void BindInstances(SDL_GPURenderPass* pass)
     {
         var instances = _instances.Buffer;
@@ -470,6 +590,16 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             cycle = true,
         };
 
+    /// <summary>Where a view of the scene is drawn to.</summary>
+    private struct SceneTarget
+    {
+        public SDL_GPUTexture* Color;
+        public SDL_GPUTexture* Depth;
+        public SDL_GPUTexture* Resolved;
+        public uint Width;
+        public uint Height;
+    }
+
     /// <summary>Matches <c>Scene</c> in scene.glsl.</summary>
     [StructLayout(LayoutKind.Sequential)]
     private readonly record struct SceneUniforms(
@@ -486,8 +616,46 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 Ground,
         Vector4 Grid,
         Vector4 LampCount,
+        LampBounds LampBounds,
         LampUniforms Lamps
     );
+
+    /// <summary>
+    /// For every group of lamps, a sphere around all they reach, so that a pixel outside skips the whole group. Lamps
+    /// that follow each other in the scene should be close to each other.
+    /// </summary>
+    [InlineArray(MaxLamps / LampsPerGroup)]
+    private struct LampBounds
+    {
+        private Vector4 _first;
+
+        public static LampBounds Of(ReadOnlySpan<Lamp> lamps)
+        {
+            var result = new LampBounds();
+            for (var start = 0; start < lamps.Length; start += LampsPerGroup)
+            {
+                var group = lamps[start..Math.Min(start + LampsPerGroup, lamps.Length)];
+                var center = Vector3.Zero;
+                foreach (ref readonly var lamp in group)
+                {
+                    center += lamp.Position / group.Length;
+                }
+
+                var radius = 0f;
+                foreach (ref readonly var lamp in group)
+                {
+                    radius = MathF.Max(
+                        radius,
+                        Vector3.Distance(center, lamp.Position) + lamp.Range
+                    );
+                }
+
+                result[start / LampsPerGroup] = new Vector4(center, radius);
+            }
+
+            return result;
+        }
+    }
 
     /// <summary>For every lamp, its position and range, and its colour.</summary>
     [InlineArray(MaxLamps * 2)]
