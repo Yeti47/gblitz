@@ -53,13 +53,15 @@ jobs:
       - name: Package for Windows
         run: release/package.sh "$VERSION" win-x64
 
-      - name: Race for a moment with the Linux package
+      # Without a graphics card, a race takes minutes to draw. The showroom also proves that the package starts, finds its files,
+      # and draws.
+      - name: Open the showroom with the Linux package
         run: |
           mkdir "$RUNNER_TEMP/try"
           tar -xzf "dist/G-Blitz-$VERSION-linux-x64.tar.gz" -C "$RUNNER_TEMP/try"
           cd "$RUNNER_TEMP/try/G-Blitz-$VERSION-linux-x64"
-          timeout 300 ./GBlitz --benchmark 3 --width 640 --height 360 --screenshot "$RUNNER_TEMP/race.png"
-          test -s "$RUNNER_TEMP/race.png"
+          timeout 300 ./GBlitz showroom --benchmark 3 --width 640 --height 360 --screenshot "$RUNNER_TEMP/showroom.png"
+          test -s "$RUNNER_TEMP/showroom.png"
         env:
           SDL_VIDEO_DRIVER: offscreen
           SDL_AUDIO_DRIVER: dummy

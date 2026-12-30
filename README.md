@@ -37,8 +37,8 @@ git push origin v0.1.0-alpha.1
 
 ```mermaid
 flowchart LR
-  Tag[Tag v0.1.0-alpha.1] --> Test[Tests] --> Package[Packages for Linux and Windows] --> Race[Short race with the Linux package]
-  Race --> Draft[Draft release] -->|tried and published by hand| Release
+  Tag[Tag v0.1.0-alpha.1] --> Test[Tests] --> Package[Packages for Linux and Windows] --> Try[Showroom with the Linux package]
+  Try --> Draft[Draft release] -->|tried and published by hand| Release
 ```
 
 The [workflow](.github/workflows/release.yml) prepares a draft that only maintainers can see. Try the downloads, then
