@@ -9,12 +9,7 @@ public sealed class TrackFactsTests
     public void Facts_AreMeasured()
     {
         Assert.Equal(
-            [
-                ("LENGTH", "5.1 KM"),
-                ("ANTI-GRAVITY", "NONE"),
-                ("LEAPS", "1"),
-                ("BOOSTER PADS", "NONE"),
-            ],
+            [("LENGTH", "9.4 KM"), ("ANTI-GRAVITY", "NONE"), ("LEAPS", "1"), ("BOOSTER PADS", "2")],
             new TrackFacts(new Track(BlizzardPeak.Layout)).Lines
         );
         Assert.Equal(

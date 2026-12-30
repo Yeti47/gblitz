@@ -27,24 +27,31 @@ public sealed class TrackModelTests
     [MemberData(nameof(Names))]
     public void Faces_AreWoundTheWayTheirNormalsPoint(string name)
     {
-        foreach (var mesh in Worlds[name].Model.Meshes)
+        // large surfaces are split into blocks, which share a name
+        foreach (var blocks in Worlds[name].Model.Meshes.GroupBy(mesh => mesh.Name))
         {
-            var reversed = 0;
-            for (var i = 0; i < mesh.Indices.Length; i += 3)
+            var (reversed, faces) = (0, 0);
+            foreach (var mesh in blocks)
             {
-                var a = mesh.Vertices[mesh.Indices[i]];
-                var b = mesh.Vertices[mesh.Indices[i + 1]].Position;
-                var c = mesh.Vertices[mesh.Indices[i + 2]].Position;
-                var facing = Vector3.Cross(b - a.Position, c - a.Position);
+                faces += mesh.Indices.Length / 3;
+                for (var i = 0; i < mesh.Indices.Length; i += 3)
+                {
+                    var a = mesh.Vertices[mesh.Indices[i]];
+                    var b = mesh.Vertices[mesh.Indices[i + 1]].Position;
+                    var c = mesh.Vertices[mesh.Indices[i + 2]].Position;
+                    var facing = Vector3.Cross(b - a.Position, c - a.Position);
 
-                Assert.Equal(1, a.Normal.Length(), tolerance: 0.001f);
-                reversed += Vector3.Dot(facing, a.Normal) < -1e-4f ? 1 : 0;
+                    Assert.Equal(1, a.Normal.Length(), tolerance: 0.001f);
+                    reversed += Vector3.Dot(facing, a.Normal) < -1e-4f ? 1 : 0;
+                }
             }
 
             // Normals of rock are smoothed. On sharp ridges far away, they can't match all faces around them.
-            var allowed =
-                mesh.Material.Surface == SurfaceKind.Rock ? mesh.Indices.Length / 3 / 100 : 0;
-            Assert.True(reversed <= allowed, $"{mesh.Name}: {reversed} faces");
+            var isSmoothed = blocks.All(mesh =>
+                mesh.Material.Surface is SurfaceKind.Rock or SurfaceKind.Snow
+            );
+            var allowed = isSmoothed ? faces / 100 : 0;
+            Assert.True(reversed <= allowed, $"{blocks.Key}: {reversed} of {faces} faces");
         }
     }
 

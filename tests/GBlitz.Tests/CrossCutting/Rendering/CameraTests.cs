@@ -30,6 +30,23 @@ public sealed class CameraTests
         Assert.Equal(full.X / 1.5f, wide.X, tolerance: 0.0001f);
     }
 
+    [Fact]
+    public void Depth_IsReversed_AndTellsMillimetresApartFarAway()
+    {
+        var viewProjection = Camera.ViewProjection(Camera.FullAspectRatio);
+
+        Assert.InRange(DepthAt(0.31f), 0.9f, 1);
+        Assert.InRange(DepthAt(7900), 0, 0.0001f);
+        // in the steps that a 32 bit depth buffer has
+        Assert.NotEqual(DepthAt(1000), DepthAt(1000.005f));
+
+        float DepthAt(float distance)
+        {
+            var point = Vector4.Transform(new Vector3(0, 0, distance), viewProjection);
+            return point.Z / point.W;
+        }
+    }
+
     /// <summary>Where a point to the side and above appears, from the middle (0) to the edge (1).</summary>
     private static Vector2 Project(float aspectRatio)
     {

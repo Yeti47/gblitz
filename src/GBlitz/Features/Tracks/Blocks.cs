@@ -1,9 +1,9 @@
 using GBlitz.CrossCutting.Models;
 
-namespace GBlitz.Features.Tracks.Veil;
+namespace GBlitz.Features.Tracks;
 
 /// <summary>
-/// Cuts a mesh that spans the whole city into one for every block of it, so that the blocks out of sight need not be
+/// Cuts a mesh that spans the whole world into one for every block of it, so that the blocks out of sight need not be
 /// drawn.
 /// </summary>
 internal static class Blocks

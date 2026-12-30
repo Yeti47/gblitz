@@ -25,7 +25,7 @@ vec3 neutral(vec3 color) {
 
 // How far this pixel's surface has moved across the screen while the shutter was open, in texture coordinates.
 vec2 motion(float near) {
-    vec4 far = finish.inverseViewProjection * vec4(inNdc, 1.0, 1.0);
+    vec4 far = finish.inverseViewProjection * vec4(inNdc, 0.0, 1.0);
     vec3 dir = normalize(far.xyz / far.w - finish.eye.xyz);
     // the point is eye + dir / near; multiplied by near, this also works for the infinitely distant sky
     vec4 before = finish.previousViewProjection * vec4(finish.eye.xyz * near + dir, near);

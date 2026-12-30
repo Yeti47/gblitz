@@ -9,10 +9,10 @@ internal readonly struct ViewVolume
     private readonly Vector4 _right;
     private readonly Vector4 _bottom;
     private readonly Vector4 _top;
-    private readonly Vector4 _near;
-    private readonly Vector4 _far;
+    private readonly Vector4 _front; // the near and the far plane, or the other way around where depth is reversed
+    private readonly Vector4 _back;
 
-    /// <param name="viewProjection">From the world to clip space, with depths from 0 to 1.</param>
+    /// <param name="viewProjection">From the world to clip space, with depths from 0 to 1, in either direction.</param>
     public ViewVolume(in Matrix4x4 viewProjection)
     {
         var m = viewProjection;
@@ -22,7 +22,7 @@ internal readonly struct ViewVolume
         var w = new Vector4(m.M14, m.M24, m.M34, m.M44);
         (_left, _right) = (w + x, w - x);
         (_bottom, _top) = (w + y, w - y);
-        (_near, _far) = (z, w - z);
+        (_front, _back) = (z, w - z);
     }
 
     /// <summary>
@@ -34,8 +34,8 @@ internal readonly struct ViewVolume
         && Reaches(_right, min, max)
         && Reaches(_bottom, min, max)
         && Reaches(_top, min, max)
-        && Reaches(_near, min, max)
-        && Reaches(_far, min, max);
+        && Reaches(_front, min, max)
+        && Reaches(_back, min, max);
 
     /// <summary>Whether the corner that lies farthest along a plane's normal is on its inner side.</summary>
     private static bool Reaches(Vector4 plane, Vector3 min, Vector3 max) =>

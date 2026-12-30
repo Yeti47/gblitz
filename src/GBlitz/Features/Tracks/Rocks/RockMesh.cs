@@ -85,6 +85,46 @@ internal sealed class RockMesh(BakedLight light)
         }
     }
 
+    /// <summary>
+    /// Adds the same surface as <see cref="AddGrid"/>, but every face is flat, and has sharp edges: for what has broken, like
+    /// ice.
+    /// </summary>
+    /// <param name="places">The places, by row and column.</param>
+    /// <param name="exposure">The state of each place.</param>
+    public void AddFacets(Vector3[,] places, Func<int, int, Exposure> exposure)
+    {
+        var (rows, columns) = (places.GetLength(0), places.GetLength(1));
+        for (var row = 0; row < rows - 1; row++)
+        {
+            for (var column = 0; column < columns - 1; column++)
+            {
+                AddFacet((row, column), (row, column + 1), (row + 1, column + 1));
+                AddFacet((row, column), (row + 1, column + 1), (row + 1, column));
+            }
+        }
+
+        void AddFacet((int Row, int Column) a, (int Row, int Column) b, (int Row, int Column) c)
+        {
+            var (first, second, third) = (
+                places[a.Row, a.Column],
+                places[b.Row, b.Column],
+                places[c.Row, c.Column]
+            );
+            var normal = Vector3.Cross(second - first, third - first);
+            if (normal.LengthSquared() < 1e-8f)
+            {
+                return; // at a pole
+            }
+
+            normal = Vector3.Normalize(normal);
+            _mesh.Triangle(
+                _mesh.Add(Lit(first, normal, exposure(a.Row, a.Column))),
+                _mesh.Add(Lit(second, normal, exposure(b.Row, b.Column))),
+                _mesh.Add(Lit(third, normal, exposure(c.Row, c.Column)))
+            );
+        }
+    }
+
     /// <summary>Adds a cratered boulder.</summary>
     /// <param name="center">Its middle.</param>
     /// <param name="radius">Its size, on average.</param>
@@ -147,12 +187,18 @@ internal sealed class RockMesh(BakedLight light)
             }
         );
 
+    /// <summary>Finishes the mesh with a material of its own.</summary>
+    /// <param name="name">Its name.</param>
+    /// <param name="material">Its surface: <see cref="SurfaceKind.Rock"/> or <see cref="SurfaceKind.Snow"/>.</param>
+    /// <returns>The mesh.</returns>
+    public MeshData Build(string name, MaterialData material) => _mesh.Build(name, material);
+
     private Vertex Lit(Vector3 place, Vector3 normal, Exposure exposure) =>
         new(
             place,
             normal,
             new Vector4(light.At(place, normal) + exposure.Glow, exposure.Openness),
-            new Vector2(exposure.Heat, 0)
+            new Vector2(exposure.Heat + exposure.Ice, exposure.Snow)
         );
 
     private static Vector3 RandomDirection(Random random)
@@ -168,4 +214,11 @@ internal sealed class RockMesh(BakedLight light)
 /// <param name="Openness">How open it is to the sky, from 0 to 1.</param>
 /// <param name="Heat">0 is cold, 1 is molten.</param>
 /// <param name="Glow">Light that arrives from something too large to be a lamp, like a lake of lava.</param>
-internal readonly record struct Exposure(float Openness, float Heat = 0, Vector3 Glow = default);
+internal readonly record struct Exposure(float Openness, float Heat = 0, Vector3 Glow = default)
+{
+    /// <summary>Only under snow: 0 is rock, 1 is ice.</summary>
+    public float Ice { get; init; }
+
+    /// <summary>Only under snow: how much of it stays. 0 is none, 0.5 is usual, and 1 even covers walls.</summary>
+    public float Snow { get; init; }
+}

@@ -13,7 +13,8 @@ layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
 layout(location = 2) centroid in vec4 inTrack; // x: half the track's width, y: 1 where a jump is coming up,
-                                               // z, w: centre and half width of a recharge strip, w is 0 without one
+                                               // z, w: centre and half width of a recharge strip, w is 0 without one,
+                                               // and negative under snow: -1 where that covers everything
 layout(location = 3) centroid in vec2 inUv;    // metres from the centre line, metres from the start line
 layout(location = 0) out vec4 outColor;
 
@@ -48,12 +49,27 @@ void main() {
     albedo = mix(albedo, vec3(0.75, 0.82, 0.90), dash * paint);
 
     vec3 glow = material.emissive.rgb * edge * 2.2;
+    // snow drifts over the track, groomed into fine grooves like a ski run, with the marks of whoever came down before
+    float snow = 0.0, groove = 0.0;
+    if (inTrack.w < 0.0) {
+        float drift = billows(inPosition.xz * 0.11);
+        snow = smoothstep(0.0, 0.22, -inTrack.w * 1.25 - drift);
+        float near = clamp(1.4 - pixel.x * 14.0, 0.0, 1.0);
+        groove = cos(across * 2.0 * PI / 0.28) * 0.10 * near;
+        float trail = across + 3.5 * sin(along * 0.021) + 5.0 * sin(along * 0.0083 + 1.0);
+        float marks = 0.0;
+        for (int i = -3; i <= 3; i++) marks += line(abs(trail - float(i) * 9.7 - 2.0 * sin(float(i) * 2.3 + along * 0.017)) - 0.7, 0.16, pixel.x);
+        vec3 fresh = mix(vec3(0.66, 0.73, 0.84), vec3(0.80, 0.84, 0.90), drift) * (1.0 - 0.16 * clamp(marks, 0.0, 1.0)) * (1.0 + 0.10 * groove);
+        albedo = mix(albedo, fresh, snow);
+        roughness = mix(roughness, 0.7, snow);
+        orm.r = mix(orm.r, 1.0, snow);
+    }
     // orange arrows ahead of a jump, pointing in driving direction
     float arrow = line(repeat(along + abs(across) * 0.9, 12.0), 1.1, pixel.x + pixel.y) * coarse * step(1.4, side);
     glow += vec3(1.0, 0.30, 0.03) * arrow * inTrack.y * 0.9;
     // ticks along both edges: something close by to see the speed against
     float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
-    albedo = mix(albedo, vec3(0.55, 0.70, 0.85), tick * paint);
+    albedo = mix(albedo, mix(vec3(0.55, 0.70, 0.85), vec3(0.10, 0.32, 0.55), snow), tick * paint);
     if (inTrack.w > 0.0) {
         // recharge strip: a green lane with chevrons in driving direction
         float beside = across - inTrack.z, inside = clamp((inTrack.w - abs(beside)) / pixel.x + 0.5, 0.0, 1.0);
@@ -71,7 +87,7 @@ void main() {
     vec3 dx = dFdx(inPosition), dy = dFdy(inPosition);
     vec2 across2 = vec2(dFdx(across), dFdy(across)), along2 = vec2(dFdx(along), dFdy(along));
     vec3 right = normalize((dx * along2.y - dy * along2.x) * sign(across2.x * along2.y - across2.y * along2.x));
-    vec2 tilt = texture(normalMap, uv).xy * 2.0 - 1.0;
+    vec2 tilt = mix(texture(normalMap, uv).xy * 2.0 - 1.0, vec2(groove, 0.0), snow);
     vec3 n = normalize(right * tilt.x + cross(right, up) * -tilt.y + up * sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
     vec3 color = shade(inPosition, n, albedo, 0.0, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
     color += lampLight(inPosition, n, albedo, 0.0, roughness);

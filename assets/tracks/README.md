@@ -4,6 +4,7 @@ Shapes and pictures that belong to a single track. Scripts compute most of them.
 
 | File | Content |
 |---|---|
+| `blizzard_peak/spirit.py` | The spirit of Blizzard Peak: `spirit_body.glb` and `spirit_head.glb`, which the game turns after the player. `-- preview.png` also renders pictures of it |
 | `ember_caldera/dragon.py` | The dragon of Ember Caldera: `dragon_head.glb`, `dragon_body.glb`, `dragon_legs.glb`, and `dragon_tail.glb`. The game strings copies of the body along its way |
 | `ember_caldera/portal.py` | `portal.glb`, the claws around the mouths of the lava tube. It uses the helpers of `dragon.py` |
 | `blacklight_veil/statues.py` | The swordsmen of the hall (`statue.glb`, `statue_high.glb`, `master.glb`), their swords (`katana.glb`, `hilt.glb`, `eyes.glb`), and the spirit cranes (`crane_*.glb`). It uses the helpers of `dragon.py` |
@@ -13,10 +14,11 @@ Shapes and pictures that belong to a single track. Scripts compute most of them.
 The pictures in `blacklight_veil/art/` (the ads in `ads_*.jpg`, `shops_source.jpg`, and `highrise_source.jpg`) were
 generated with the same model; `signs.py` adds the lettering, and picks out what shines on the buildings.
 
-The meshes are named after their materials (`scales`, `gold`, `steel`, `glow`), which the game assigns. To rebuild the
+The meshes are named after their materials (`scales`, `gold`, `steel`, `glow`, `ice`, and so on), which the game assigns. To rebuild the
 models after a change:
 
 ```bash
+blender --background --python assets/tracks/blizzard_peak/spirit.py
 blender --background --python assets/tracks/ember_caldera/dragon.py
 blender --background --python assets/tracks/ember_caldera/portal.py
 blender --background --python assets/tracks/blacklight_veil/statues.py

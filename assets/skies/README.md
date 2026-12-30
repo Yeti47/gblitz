@@ -12,7 +12,8 @@ horizon. The left and the right edge have to match. The sun belongs in the middl
 that the middle is where the scene's light comes from (`Atmosphere.SunDirection`).
 
 The model returns the full panorama with 7680 × 3840 pixels. Of that, `frostline.png` has the upper half, shifted by 1.3%
-to bring the sun to the middle. `ember.png` is the upper half as
+to bring the sun to the middle, and its dark peaks along the horizon are faded into the haze, or their tips would stick
+out behind the snowy mountains of Blizzard Peak like floating rocks. `ember.png` is the upper half as
 it came.
 
 The black sun in `abyss.png` is 22 degrees high, like the light of Dark Abyss in `TrackRoster.cs`. To rebuild the image

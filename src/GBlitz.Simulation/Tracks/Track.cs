@@ -61,6 +61,7 @@ public sealed class Track
         _boosterPads = [.. layout.BoosterPads];
         _tubes = [.. layout.Tubes];
         CheckTubes(layout);
+        CheckWideStretches(layout);
         CheckDirections(layout);
         var samples = Resample(layout.Points, out var length);
         Length = length;
@@ -76,7 +77,8 @@ public sealed class Track
         _frames = BuildFrames(samples);
         // banking lowers one of the edges
         LowestAltitude = _frames.Min(frame =>
-            frame.Position.Y - MathF.Abs(frame.Right.Y) * layout.HalfWidth
+            frame.Position.Y
+            - MathF.Abs(frame.Right.Y) * (frame.IsCurled ? layout.HalfWidth : frame.HalfWidth)
         );
         _rocks =
         [
@@ -346,6 +348,29 @@ public sealed class Track
         }
     }
 
+    private static void CheckWideStretches(TrackLayout layout)
+    {
+        foreach (var wide in layout.WideStretches)
+        {
+            if (wide.Length < 2 * WideStretch.EaseLength || wide.HalfWidth < layout.HalfWidth)
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' has a wide stretch at {wide.Start} m that is too small. It needs a length of at "
+                        + $"least {2 * WideStretch.EaseLength} m, and a half width of at least {layout.HalfWidth} m.",
+                    nameof(layout)
+                );
+            }
+
+            if (layout.Tubes.Any(tube => tube.Start < wide.End && tube.End > wide.Start))
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' has a tube in the wide stretch at {wide.Start} m. Move one of them.",
+                    nameof(layout)
+                );
+            }
+        }
+    }
+
     private static void CheckDirections(TrackLayout layout)
     {
         for (var i = 0; i < layout.Points.Count; i++)
@@ -452,7 +477,7 @@ public sealed class Track
         return result;
     }
 
-    /// <summary>How the surface is shaped across the track. As it curls up, it widens until the edges meet.</summary>
+    /// <summary>How the surface is shaped across the track. Where it curls up, it widens until the edges meet.</summary>
     private (float Curl, float HalfWidth, float Closure) CrossSectionAt(float distance)
     {
         foreach (var tube in _tubes)
@@ -462,6 +487,15 @@ public sealed class Track
             {
                 var halfWidth = float.Lerp(Layout.HalfWidth, tube.Radius * MathF.PI, closure);
                 return (closure / tube.Radius, halfWidth, closure);
+            }
+        }
+
+        foreach (var wide in Layout.WideStretches)
+        {
+            var share = wide.ShareAt(distance);
+            if (share > 0)
+            {
+                return (0, float.Lerp(Layout.HalfWidth, wide.HalfWidth, share), 0);
             }
         }
 

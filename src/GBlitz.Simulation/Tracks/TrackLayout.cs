@@ -20,6 +20,9 @@ public sealed record TrackLayout
     /// <summary>Stretches that curl up into a tube, which gliders drive through on the inside.</summary>
     public IReadOnlyList<Tube> Tubes { get; init; } = [];
 
+    /// <summary>Stretches where the track is wider.</summary>
+    public IReadOnlyList<WideStretch> WideStretches { get; init; } = [];
+
     /// <summary>Stretches without a surface, to be jumped across.</summary>
     public IReadOnlyList<TrackGap> Gaps { get; init; } = [];
 
@@ -80,6 +83,28 @@ public readonly record struct Tube(float Start, float Length, float Radius = 12)
     }
 }
 
+/// <summary>A stretch where the track is wider, like a slope to ski down.</summary>
+/// <param name="Start">Where it begins to widen, in metres from the start line.</param>
+/// <param name="Length">From there to where it is as narrow as before, including both transitions.</param>
+/// <param name="HalfWidth">Distance from the centre line to either edge, between the transitions.</param>
+public readonly record struct WideStretch(float Start, float Length, float HalfWidth)
+{
+    /// <summary>
+    /// How far it takes to widen, and again to narrow. Shorter, and the rails close in faster than a glider can move aside.
+    /// </summary>
+    public const float EaseLength = 180;
+
+    /// <summary>Where the track is as narrow as before.</summary>
+    public float End => Start + Length;
+
+    /// <summary>How much of the additional width there is at a distance from the start line, from 0 to 1.</summary>
+    public float ShareAt(float distance)
+    {
+        var share = Math.Clamp(MathF.Min(distance - Start, End - distance) / EaseLength, 0, 1);
+        return share * share * (3 - 2 * share);
+    }
+}
+
 /// <summary>A hole across the whole width of the track.</summary>
 /// <param name="Start">Where it begins, in metres from the start line.</param>
 /// <param name="Length">How far it is to the other side.</param>
@@ -101,7 +126,13 @@ public readonly record struct Obstacle(
     float Length,
     float Width,
     float Height
-);
+)
+{
+    private const float MaxJump = 3; // a full charge lifts a glider about 5 m, but only for a moment
+
+    /// <summary>Low enough to fly over with a jump. Anything taller is meant to be passed by.</summary>
+    public bool IsJumpable => Height <= MaxJump;
+}
 
 /// <summary>A lane on the surface that restores the health of gliders driving on it.</summary>
 /// <param name="Start">Where it begins, in metres from the start line.</param>

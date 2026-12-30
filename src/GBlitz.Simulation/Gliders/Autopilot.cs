@@ -172,10 +172,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         foreach (var obstacle in track.Obstacles)
         {
             var edge = obstacle.Distance - obstacle.Length / 2 - ObstacleClearance;
-            if (
-                !IsHeld(obstacle.Distance)
-                && IsWithin(glider, edge, takeoffDistance, chargeDistance)
-            )
+            if (!IsPassedBy(obstacle) && IsWithin(glider, edge, takeoffDistance, chargeDistance))
             {
                 return true;
             }
@@ -303,16 +300,16 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         return best;
     }
 
-    /// <summary>
-    /// Where the track holds gliders, a jump is hard to land: it steers around blocks there instead.
-    /// </summary>
+    /// <summary>Steers around the next block that it doesn't jump over.</summary>
     private float PastBlocks(Glider glider, float speed)
     {
         foreach (var obstacle in track.Obstacles)
         {
             var ahead = track.Difference(_distance, obstacle.Distance);
             if (
-                IsHeld(obstacle.Distance)
+                IsPassedBy(obstacle)
+                // the middle of the track is free beside this one: the next one matters more
+                && MathF.Abs(obstacle.Lateral) < obstacle.Width / 2 + BlockMargin
                 && ahead > -ObstacleClearance
                 && ahead < MathF.Max(speed, MinBladeSpeed) * BlockSeconds
             )
@@ -321,7 +318,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
                 var lateral = track.Locate(glider.Position, _distance).Lateral;
                 var side = obstacle.Width / 2 + BlockMargin;
                 var (left, right) = (obstacle.Lateral - side, obstacle.Lateral + side);
-                var reach = track.Layout.HalfWidth - 3;
+                var reach = track.FrameAt(obstacle.Distance).HalfWidth - 3;
                 var isLeft = right > reach || left >= -reach && lateral < obstacle.Lateral;
                 return isLeft ? MathF.Min(left, 0) : MathF.Max(right, 0);
             }
@@ -329,6 +326,10 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
 
         return 0;
     }
+
+    /// <summary>Too tall for a jump, or where the track holds gliders, and a jump is hard to land.</summary>
+    private bool IsPassedBy(in Obstacle obstacle) =>
+        !obstacle.IsJumpable || IsHeld(obstacle.Distance);
 
     private bool IsHeld(float distance) => track.FrameAt(distance).GravityUp != Vector3.UnitY;
 

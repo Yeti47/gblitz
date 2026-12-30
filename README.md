@@ -111,7 +111,7 @@ flies along it.
 
 | | Faction | |
 |---|---|---|
-| **Blizzard Peak** | Talon Federation | A frozen lake at dawn. Fast, with one gap to jump and one hairpin to fly across |
+| **Blizzard Peak** | Talon Federation | A frozen lake at dawn, watched by a sabre-toothed spirit of ice. It passes a glacier, climbs into a cave of ice, and rushes down a wide slope of snow between rocks and ice blocks. One gap to jump, and one hairpin to fly across |
 | **Dark Abyss** | Talon Federation | A crater field below a black sun, lit by the windows of its towers. It dives straight down into a rift, twists until the craters are above you, and ends a loop with a leap between floating rocks |
 | **Ember Caldera** | Talon Federation | The inside of a volcano under a sky of ash, watched by a mechanical dragon. It runs along the lava, climbs through a tube, leaps the crater into a free fall you steer, and spirals home |
 | **Blacklight Veil** | Talon Federation | A neon metropolis at night, with cherry blossoms in the air. A boulevard of screens, slaloms between pagodas and skyscrapers, the hairpins of the old quarter, a hall of statues that swing katanas, and at last a spiral up the wall of the great tower and a dive from its top |
@@ -193,6 +193,10 @@ The same inputs always lead to exactly the same race, at any frame rate. Handlin
 Parts of a layout can curl up into a tube, which gliders drive through on the inside, all the way up the walls and across
 the ceiling. Ember Caldera has one, and `--track tube` leads to a plain test track for tuning how it feels.
 
+They can also widen for a stretch (`WideStretches`), like the slope of Blizzard Peak, which is almost four times as wide
+as the rest of the track, or the straight behind its hairpin, where shortcuts land. Obstacles up to 3 m high are meant to be jumped over, and announced by orange arrows. Taller ones
+are meant to be passed by.
+
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays
 will meet it where the player did.
@@ -220,7 +224,7 @@ to far; and pixels skip lamps that don't reach them. Check a new world with `--b
 with `--start <seconds>`.
 
 Apart from the gliders, nearly everything is generated in code: the tracks, the worlds around them, and the platforms in
-the selection. The exceptions are the dragon and the tube portals of Ember Caldera, and the statues, cranes, and images of Blacklight
+the selection. The exceptions are the spirit of Blizzard Peak, the dragon and the tube portals of Ember Caldera, and the statues, cranes, and images of Blacklight
 Veil, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by

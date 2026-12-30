@@ -30,7 +30,7 @@ public sealed class RaceHudTests
 
         for (
             var time = 0.0;
-            time < 120 && session.Race.Phase != RacePhase.Finished;
+            time < 180 && session.Race.Phase != RacePhase.Finished;
             time += seconds
         )
         {

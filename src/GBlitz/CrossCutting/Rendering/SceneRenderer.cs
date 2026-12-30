@@ -209,7 +209,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     private void DrawShadowMap(SDL_GPUCommandBuffer* commands, in Scene scene, Matrix4x4 sun)
     {
         SDL_PushGPUVertexUniformData(commands, 0, (nint)(&sun), (uint)sizeof(Matrix4x4));
-        var depth = DepthTarget(_targets.ShadowMap, SDL_GPUStoreOp.SDL_GPU_STOREOP_STORE);
+        var depth = DepthTarget(_targets.ShadowMap, 1, SDL_GPUStoreOp.SDL_GPU_STOREOP_STORE);
         var pass = SDL_BeginGPURenderPass(commands, null, 0, &depth);
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Shadow);
         BindInstances(pass);
@@ -225,7 +225,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             foreach (ref readonly var mesh in item.Model.Meshes)
             {
                 if (
-                    mesh.Pass is MeshPass.Opaque or MeshPass.Track
+                    mesh.Pass is MeshPass.Opaque or MeshPass.Track or MeshPass.Foliage
                     && (!stands || lit.Sees(mesh.Min, mesh.Max))
                 )
                 {
@@ -288,7 +288,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             cycle = true,
             cycle_resolve_texture = true,
         };
-        var depth = DepthTarget(target.Depth, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
+        var depth = DepthTarget(target.Depth, 0, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
         var pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
         // the road first: what it hides need not be shaded
         DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track, seen);
@@ -296,6 +296,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain, seen);
         DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain, seen);
         DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Snow, _pipelines.Snow, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Foliage, _pipelines.Foliage, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Spirit, _pipelines.Spirit, seen);
         DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava, seen);
         DrawMeshes(commands, pass, scene, MeshPass.Screen, _pipelines.Screen, seen);
 
@@ -330,7 +333,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, pipeline);
         BindInstances(pass);
         // only surfaces whose shader leaves every vertex where it is can be left out by where that is
-        var canCull = meshPass is MeshPass.Opaque or MeshPass.Screen;
+        var canCull =
+            meshPass is MeshPass.Opaque or MeshPass.Screen or MeshPass.Snow or MeshPass.Foliage;
         foreach (ref readonly var item in scene.Models)
         {
             var stands = canCull && StandsAtTheOrigin(scene, item);
@@ -577,12 +581,13 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 
     private static SDL_GPUDepthStencilTargetInfo DepthTarget(
         SDL_GPUTexture* texture,
+        float farthest,
         SDL_GPUStoreOp store
     ) =>
         new()
         {
             texture = texture,
-            clear_depth = 1,
+            clear_depth = farthest,
             load_op = SDL_GPULoadOp.SDL_GPU_LOADOP_CLEAR,
             store_op = store,
             stencil_load_op = SDL_GPULoadOp.SDL_GPU_LOADOP_DONT_CARE,

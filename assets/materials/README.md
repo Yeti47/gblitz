@@ -8,8 +8,11 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `metal` | Rails, pillars, gates, the towers of Dark Abyss, the selection's platform, and parts of Ember Caldera's dragon and portals |
 | `lake` | The ice of Blizzard Peak |
 | `crystal` | The crystals of Blizzard Peak |
+| `glacier` | All ice of Blizzard Peak that isn't the lake: the glacier, the cave, the ice blocks, and the spirit |
+| `snow` | The bumps of the snow on Blizzard Peak |
+| `fir` | The boughs of the firs on Blizzard Peak |
 | `stone` | The floor and the talons of the selection's platform |
-| `rock` | The mountains around the platform |
+| `rock` | The mountains around the platform, and the rocks of Blizzard Peak |
 | `regolith` | The ground, the rift, and the floating rocks of Dark Abyss |
 | `basalt` | The rock of Ember Caldera |
 | `lava` | The lava of Ember Caldera |
@@ -39,6 +42,13 @@ python3 assets/materials/build.py road    # or without a name, for all of them
 python3 assets/materials/regolith.py
 ```
 
+`fir` has no original either, and doesn't repeat: `fir.py` draws two boughs needle by needle. The alpha of `color.png` is
+their outline, and the green of `orm.png` is how likely snow lies there, instead of the roughness. To rebuild it:
+
+```bash
+python3 assets/materials/fir.py
+```
+
 ## Prompts
 
 All with an aspect ratio of 1:1, and a resolution of 2K with Nano Banana 3, or 1024 × 1024 in high quality with
@@ -66,6 +76,24 @@ Sunburst.
 > Chinese cloud and swirl patterns, fine gold inlay lines, small rivets and precise panel seams, slight wear showing
 > bare steel on edges. Evenly lit with flat diffuse light, no directional shadows, no perspective, fills the whole
 > frame edge to edge, photorealistic PBR albedo map, very high detail, no text, no characters.
+
+`glacier`:
+
+> Seamless tileable game texture, albedo map: vertical wall of a massive ancient glacier, a calving front of compressed
+> ice. Deep saturated blue and turquoise ice with horizontal layers and folded bands, big vertical fractures and
+> scalloped broken faces, milky white veins, thin seams of dark sediment, crusts of white snow on small ledges. Strictly
+> frontal orthographic view, completely flat and even overcast lighting, no cast shadows, no highlights, no perspective,
+> no vignette, no sky, no water. Realistic PBR material scan, evenly distributed detail without any single eye-catching
+> feature. The left and right edges and the top and bottom edges match perfectly when repeated. No text, no objects.
+
+`snow`:
+
+> Seamless tileable game texture, albedo map: wind-blown fresh alpine snow. Soft sastrugi ripples and small drifts
+> running diagonally, fine grain with tiny ice crystals, a few crusted patches, very subtle pale blue in the hollows.
+> Bright white, low contrast. Strictly top-down orthographic view, completely flat and even overcast lighting, no cast
+> shadows, no perspective, no vignette. Realistic PBR material scan, evenly distributed detail without any single
+> eye-catching feature. The left and right edges and the top and bottom edges match perfectly when repeated. No
+> footprints, no tracks, no stones, no plants, no text, no objects.
 
 `road`:
 

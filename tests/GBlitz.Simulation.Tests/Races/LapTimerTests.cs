@@ -59,7 +59,8 @@ public sealed class LapTimerTests
     {
         for (var i = 1; i <= seconds; i++)
         {
-            var distance = Track.Wrap(Track.Length * i / seconds + 0.01f);
+            // a little beyond the line, by less than a glider moves in a step, but more than rounding adds up to
+            var distance = Track.Wrap(Track.Length * i / seconds + 0.5f);
             timer.Update(distance, TimeSpan.FromSeconds(startSecond + i));
         }
     }

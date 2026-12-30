@@ -245,6 +245,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     )
     {
         var place = Across(frame, share);
+        var snow = SnowAt(distance);
         return new(
             place.Position,
             place.Up,
@@ -252,16 +253,31 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
                 frame.HalfWidth,
                 IsJumpAhead(distance) ? 1 : 0,
                 strip.Lateral,
-                strip.Width / 2
+                snow > 0 ? -snow : strip.Width / 2
             ),
             new Vector2((2 * share - 1) * frame.HalfWidth, distance)
         );
     }
 
+    /// <summary>How much of the surface is under snow, from 0 to 1.</summary>
+    private float SnowAt(float distance)
+    {
+        const float fade = 110;
+        var deepest = 0f;
+        foreach (var (start, end) in design.Snowed)
+        {
+            var share = MathF.Min(distance - start, end - distance) / fade;
+            deepest = MathF.Max(deepest, Math.Clamp(share, 0, 1));
+        }
+
+        return deepest;
+    }
+
     private bool IsJumpAhead(float distance) =>
         track.Layout.Gaps.Any(gap => IsShortlyBefore(distance, gap.Start))
         || track.Layout.Obstacles.Any(obstacle =>
-            IsShortlyBefore(distance, obstacle.Distance - obstacle.Length / 2)
+            obstacle.IsJumpable
+            && IsShortlyBefore(distance, obstacle.Distance - obstacle.Length / 2)
         );
 
     private bool IsShortlyBefore(float distance, float place) =>
@@ -303,7 +319,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
                 frame.HasSurface
                 && !frame.IsCurled
                 && frame.GravityUp == Vector3.UnitY
-                && top - bottom < MaxPillarHeight
+                && top - bottom is > 0 and < MaxPillarHeight // none where it leads through a mountain
             )
             {
                 var turn = MathF.Atan2(frame.Forward.X, frame.Forward.Z);
@@ -359,6 +375,11 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         foreach (var obstacle in track.Layout.Obstacles)
         {
             const float light = 0.25f;
+            if (design.HasOwnObstacles)
+            {
+                break;
+            }
+
             var (x, z) = (obstacle.Width / 2, obstacle.Length / 2);
             var place = PlaceAt(obstacle.Distance, obstacle.Lateral);
             _structure.Box(
@@ -428,7 +449,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
             foreach (var side in (ReadOnlySpan<float>)[-1, 1])
             {
-                var place = PlaceAt(distance, side * (_halfWidth + RailWidth + 0.3f));
+                var place = PlaceAt(distance, side * (frame.HalfWidth + RailWidth + 0.3f));
                 _structure.Box(
                     new Vector3(-0.2f, -Track.Thickness, -0.3f),
                     new Vector3(0.2f, 4.6f, 0.3f),
@@ -446,7 +467,6 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private void AddArches()
     {
         const float height = 10;
-        var x = _halfWidth + RailWidth + 0.8f;
         var last = 0f;
         for (var distance = 1f; distance < track.Length - ArchSpacing / 2; distance += 1)
         {
@@ -463,6 +483,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             }
 
             var place = PlaceAt(distance, 0);
+            var x = track.FrameAt(distance).HalfWidth + RailWidth + 0.8f;
             _structure.Box(
                 new Vector3(-x - 0.8f, -Track.Thickness, -0.6f),
                 new Vector3(-x, height, 0.6f),

@@ -80,6 +80,32 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
         );
+        Snow = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "snow.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Foliage = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "foliage.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new()
+            {
+                HasVertices = true,
+                CullBack = false,
+                WritesDepth = true,
+            }
+        );
+        Spirit = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "spirit.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
         Panorama = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -199,6 +225,13 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Terrain { get; }
     public SDL_GPUGraphicsPipeline* Mountain { get; }
     public SDL_GPUGraphicsPipeline* Rock { get; }
+    public SDL_GPUGraphicsPipeline* Snow { get; }
+
+    /// <summary>Boughs, cut out of flat faces.</summary>
+    public SDL_GPUGraphicsPipeline* Foliage { get; }
+
+    /// <summary>Bodies of ice that glow.</summary>
+    public SDL_GPUGraphicsPipeline* Spirit { get; }
     public SDL_GPUGraphicsPipeline* Panorama { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Lava { get; }
@@ -220,6 +253,9 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Terrain);
         SDL_ReleaseGPUGraphicsPipeline(_device, Mountain);
         SDL_ReleaseGPUGraphicsPipeline(_device, Rock);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Snow);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Foliage);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Spirit);
         SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Lava);
@@ -344,7 +380,10 @@ internal sealed unsafe class Pipelines : IDisposable
             {
                 enable_depth_test = !isScreen,
                 enable_depth_write = state.WritesDepth,
-                compare_op = SDL_GPUCompareOp.SDL_GPU_COMPAREOP_LESS_OR_EQUAL,
+                // cameras have their depth reversed, the sun hasn't
+                compare_op = state.IsShadow
+                    ? SDL_GPUCompareOp.SDL_GPU_COMPAREOP_LESS_OR_EQUAL
+                    : SDL_GPUCompareOp.SDL_GPU_COMPAREOP_GREATER_OR_EQUAL,
             },
             target_info = new SDL_GPUGraphicsPipelineTargetInfo
             {

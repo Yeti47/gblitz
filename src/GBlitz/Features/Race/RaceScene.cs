@@ -83,7 +83,7 @@ internal sealed class RaceScene : IDisposable
     )
     {
         _track = track;
-        _lamps = new TrackLamps(track.Track, track.Design.LampLight);
+        _lamps = new TrackLamps(track.Track, track.Design);
         _renderer = renderer;
         var glider = gliders.Get(design);
         _effects = new GliderEffects(glider.Data.Sockets);
@@ -232,7 +232,7 @@ internal sealed class RaceScene : IDisposable
                 ShadowCenter = pose.Position + pose.Forward * ShadowLead,
                 ShadowRadius = ShadowRadius,
                 Atmosphere = world.Atmosphere,
-                Daylight = world.DaylightAt(pose.Position.Y),
+                Daylight = world.DaylightAt(pose.Position.Y, session.Race.Glider.Distance),
                 Lamps = _nearLamps.AsSpan(0, lamps),
                 GroundHeight = world.GroundHeight,
                 HazeDensity = world.HazeDensity,

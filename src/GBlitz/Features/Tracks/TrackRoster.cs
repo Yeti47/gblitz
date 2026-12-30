@@ -11,16 +11,17 @@ namespace GBlitz.Features.Tracks;
 /// <summary>All tracks in the game.</summary>
 public static class TrackRoster
 {
-    /// <summary>A frozen lake at dawn. Fast, and mostly on the ground.</summary>
+    /// <summary>A frozen lake at dawn. Fast, over a mountain, and down a slope of snow, watched by a spirit of ice.</summary>
     public static TrackDesign BlizzardPeak { get; } =
         new()
         {
             Faction = TalonFederation.Faction,
-            Description = "Fast and icy, with one gap to jump and one hairpin to fly across.",
+            Description = "Past the glacier, through a cave of ice, and down the great slope.",
             Callout = "announcer/blizzard_peak.wav",
             Music = "music/blizzard-peak.mp3",
             Layout = Simulation.Tracks.BlizzardPeak.Layout,
-            CreateScenery = track => new IceField(track),
+            CreateScenery = track => new PeakWorld(track),
+            Creature = new SpiritDesign(),
             // matches the light in assets/skies/frostline.png, only with a higher sun, or everything would lie in shadow
             Atmosphere = new Atmosphere
             {
@@ -31,10 +32,30 @@ public static class TrackRoster
                 Below = new Vector3(0.05f, 0.07f, 0.09f),
             },
             HazeDensity = 0.00055f,
-            GroundHeight = IceField.GroundHeight - 1,
+            GroundHeight = PeakField.LakeLevel - 1,
             Lights = new Vector3(0.15f, 0.9f, 2.4f),
             Lines = new Vector3(0.10f, 0.55f, 1.0f),
+            LampLight = new Vector3(10, 34, 52), // of the crystals in the cave
             Particles = new Vector3(1.1f, 1.35f, 1.6f),
+            HasOwnObstacles = true,
+            Caves =
+            [
+                (Simulation.Tracks.BlizzardPeak.CaveStart, Simulation.Tracks.BlizzardPeak.CaveEnd),
+            ],
+            Snowed =
+            [
+                (
+                    Simulation.Tracks.BlizzardPeak.CaveEnd + 20,
+                    Simulation.Tracks.BlizzardPeak.SlopeEnd
+                ),
+            ],
+            Bare =
+            [
+                (
+                    Simulation.Tracks.BlizzardPeak.CaveStart - 30,
+                    Simulation.Tracks.BlizzardPeak.CaveEnd + 30
+                ),
+            ],
         };
 
     /// <summary>A crater field below a black sun. Leaves the ground behind again and again.</summary>

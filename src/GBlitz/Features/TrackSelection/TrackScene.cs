@@ -75,7 +75,7 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
                 ShadowCenter = camera.Position,
                 ShadowRadius = ShadowRadius,
                 Atmosphere = design.Atmosphere,
-                Daylight = design.DaylightAt(camera.Position.Y),
+                Daylight = design.DaylightAt(camera.Position.Y, flight.Distance),
                 Lamps = _nearLamps.AsSpan(0, count),
                 GroundHeight = design.GroundHeight,
                 HazeDensity = design.HazeDensity,
@@ -94,7 +94,7 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
         {
             Track = track;
             Flight = new TrackFlight(track.Track);
-            Lamps = new TrackLamps(track.Track, track.Design.LampLight);
+            Lamps = new TrackLamps(track.Track, track.Design);
             Creature = track.Design.Creature?.Create(track.Track);
 
             var models = new List<SceneModel> { new(track.Model, 0, 1) };

@@ -188,7 +188,7 @@ public sealed class GliderStatsTests
             var track = new Track(BlizzardPeak.Layout);
             var race = new TimeTrial(track, tuning, laps: 1);
             var pilot = new Autopilot(track, tuning);
-            for (var i = 0; i < 60 * TimeTrial.StepRate && race.Phase < RacePhase.Finished; i++)
+            for (var i = 0; i < 90 * TimeTrial.StepRate && race.Phase < RacePhase.Finished; i++)
             {
                 race.Step(pilot.Decide(race.Glider));
             }

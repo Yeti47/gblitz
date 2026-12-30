@@ -17,13 +17,14 @@ internal sealed class TrackLamps
 
     private readonly Track _track;
     private readonly Vector3[] _places;
-    private readonly Vector3[] _colors; // black in gaps, where there are no poles
+    private readonly Vector3[] _colors; // black in gaps, where there are no poles, and outside of caves, if there are any
 
     /// <summary>Places the lamps.</summary>
     /// <param name="track">The track.</param>
-    /// <param name="color">Their light; zero for none.</param>
-    public TrackLamps(Track track, Vector3 color)
+    /// <param name="design">Their light, and where they shine.</param>
+    public TrackLamps(Track track, TrackDesign design)
     {
+        var color = design.LampLight;
         _track = track;
         var count = color == Vector3.Zero ? 0 : (int)(track.Length / TrackModel.PoleSpacing);
         _places = new Vector3[count];
@@ -32,12 +33,17 @@ internal sealed class TrackLamps
         {
             var frame = track.FrameAt(i * TrackModel.PoleSpacing);
             // alternating between both sides
-            var lateral = (i % 2 == 0 ? 1 : -1) * track.Layout.HalfWidth;
+            var lateral = (i % 2 == 0 ? 1 : -1) * frame.HalfWidth;
             // in a tube, they hang along its axis, where no glider gets
             _places[i] = frame.IsCurled
                 ? frame.Position + frame.Up / frame.Curl
                 : frame.Position + frame.Right * lateral + frame.Up * Height;
-            _colors[i] = frame.HasSurface ? color : Vector3.Zero;
+            var isLit =
+                design.Caves.Count == 0
+                || design.Caves.Any(cave =>
+                    i * TrackModel.PoleSpacing > cave.Start && i * TrackModel.PoleSpacing < cave.End
+                );
+            _colors[i] = frame.HasSurface && isLit ? color : Vector3.Zero;
         }
     }
 
@@ -56,14 +62,16 @@ internal sealed class TrackLamps
         var start = _track.Wrap(distance) - Behind;
         var first = (int)MathF.Ceiling(start / spacing);
         var reach = (Count - 1) * spacing;
+        var isDark = true;
         for (var i = 0; i < Count; i++)
         {
             var ahead = (first + i) * spacing - start;
             var fade = Math.Clamp(MathF.Min(ahead, reach - ahead) / FadeDistance, 0, 1);
             var index = (first + i + _places.Length) % _places.Length;
+            isDark &= _colors[index] == Vector3.Zero;
             lamps[i] = new Lamp(_places[index], Range, _colors[index] * fade);
         }
 
-        return Count;
+        return isDark ? 0 : Count;
     }
 }

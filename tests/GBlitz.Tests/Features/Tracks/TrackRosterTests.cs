@@ -50,9 +50,20 @@ public sealed class TrackRosterTests
     {
         var abyss = TrackRoster.DarkAbyss;
 
-        Assert.Equal(1, abyss.DaylightAt(0));
-        Assert.True(abyss.DaylightAt(-60) < 1);
-        Assert.InRange(abyss.DaylightAt(-200), 0.05f, 0.3f);
-        Assert.Equal(1, TrackRoster.BlizzardPeak.DaylightAt(-200));
+        Assert.Equal(1, abyss.DaylightAt(0, distance: 0));
+        Assert.True(abyss.DaylightAt(-60, distance: 0) < 1);
+        Assert.InRange(abyss.DaylightAt(-200, distance: 0), 0.05f, 0.3f);
+        Assert.Equal(1, TrackRoster.BlizzardPeak.DaylightAt(-200, distance: 0));
+    }
+
+    [Fact]
+    public void Daylight_FadesInCaves()
+    {
+        var peak = TrackRoster.BlizzardPeak;
+        var (start, end) = peak.Caves.Single();
+
+        Assert.Equal(1, peak.DaylightAt(200, start - 1));
+        Assert.InRange(peak.DaylightAt(200, (start + end) / 2), 0.1f, 0.5f);
+        Assert.Equal(1, peak.DaylightAt(200, end + 1));
     }
 }

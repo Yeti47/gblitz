@@ -50,7 +50,7 @@ public sealed class GroundClearanceTests
         var tuning = GliderRoster.Find(name).Stats.ToTuning();
         var track = new Track(BlizzardPeak.Layout);
         var session = new RaceSession(track, tuning, laps: 1, isDemo: true);
-        for (var i = 0; i < 40 * 60; i++)
+        for (var i = 0; i < 65 * 60; i++)
         {
             session.Advance(default, 1 / 60.0);
             if (i % 12 == 0)

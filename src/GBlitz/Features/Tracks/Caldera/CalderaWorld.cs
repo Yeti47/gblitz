@@ -61,7 +61,10 @@ internal sealed class CalderaWorld : IScenery
         [
             rock.Build("basalt", new Vector3(0.62f, 0.52f, 0.5f), new Vector3(5.5f, 1.25f, 0.12f)),
             lava.Build(),
-            smoke.Build(),
+            smoke.Build(
+                new Vector4(0.016f, 0.008f, 0.007f, 0.94f),
+                fire: new Vector3(1.2f, 0.18f, 0.015f)
+            ),
             sky.Build("Sky", MaterialData.LoadSky("ember")),
             .. Portals.Build(_track),
             BuildBeacons(),

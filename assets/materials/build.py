@@ -29,6 +29,8 @@ MATERIALS = {
     "lava": dict(size=1024, even=0.0, relief=1.5, rough=(0.80, 0.50), metal=0.0),
     "dragon_scales": dict(size=1024, even=0.2, relief=2.0, rough=(0.45, 0.24), metal=0.85),
     "dojo_wood": dict(size=1024, even=0.5, relief=1.6, rough=(0.55, 0.35), metal=0.0),
+    "glacier": dict(size=2048, even=0.4, relief=2.6, rough=(0.16, 0.55), metal=0.0),
+    "snow": dict(size=1024, even=0.8, relief=1.4, rough=(0.85, 0.60), metal=0.0),
     "roof_tiles": dict(size=1024, even=0.5, relief=3.0, rough=(0.50, 0.30), metal=0.1),
 }
 SEAM = 48  # width of the transition at the edges (px)

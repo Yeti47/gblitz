@@ -1,9 +1,9 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Models;
 
-namespace GBlitz.Features.Tracks.Caldera;
+namespace GBlitz.Features.Tracks;
 
-/// <summary>Columns of smoke and ash, which widen as they rise.</summary>
+/// <summary>Columns of smoke, ash, or mist, which widen as they rise.</summary>
 internal sealed class SmokeMesh
 {
     private const int Around = 28;
@@ -26,15 +26,17 @@ internal sealed class SmokeMesh
     }
 
     /// <summary>Finishes the mesh.</summary>
+    /// <param name="color">Its colour, and how dense it is.</param>
+    /// <param name="fire">Light from a fire at its foot; zero without one.</param>
     /// <returns>The mesh.</returns>
-    public MeshData Build() =>
+    public MeshData Build(Vector4 color, Vector3 fire) =>
         _mesh.Build(
             "Smoke",
             new MaterialData
             {
                 Surface = SurfaceKind.Smoke,
-                BaseColor = new Vector4(0.016f, 0.008f, 0.007f, 0.94f),
-                Emissive = new Vector3(1.2f, 0.18f, 0.015f),
+                BaseColor = color,
+                Emissive = fire,
                 IsTransparent = true,
             }
         );

@@ -71,12 +71,36 @@ public sealed record TrackDesign
     /// <summary>Stretches without poles and arches, because the scenery needs the room. In metres from the start line.</summary>
     public IReadOnlyList<(float Start, float End)> Bare { get; init; } = [];
 
-    /// <summary>How much daylight there is at an altitude, from 0 to 1.</summary>
+    /// <summary>
+    /// Stretches inside a mountain, in metres from the start line. Daylight fades there, and <see cref="LampLight"/> takes
+    /// over; if there are any, it shines nowhere else.
+    /// </summary>
+    public IReadOnlyList<(float Start, float End)> Caves { get; init; } = [];
+
+    /// <summary>Stretches where snow covers the track, in metres from the start line.</summary>
+    public IReadOnlyList<(float Start, float End)> Snowed { get; init; } = [];
+
+    /// <summary>The scenery has its own obstacles, exactly where the layout has them. Otherwise, they are metal blocks.</summary>
+    public bool HasOwnObstacles { get; init; }
+
+    /// <summary>How much daylight there is, from 0 to 1.</summary>
     /// <param name="altitude">The altitude.</param>
+    /// <param name="distance">The place on the track.</param>
     /// <returns>The share.</returns>
-    public float DaylightAt(float altitude)
+    public float DaylightAt(float altitude, float distance)
     {
         const float darkest = 0.15f;
+        const float inCave = 0.3f; // ice lets some of it through
+        const float fade = 170; // after this much of a cave, its end is out of sight
+        foreach (var (start, end) in Caves)
+        {
+            if (distance > start && distance < end)
+            {
+                var deep = Math.Clamp(MathF.Min(distance - start, end - distance) / fade, 0, 1);
+                return float.Lerp(1, inCave, deep * deep * (3 - 2 * deep));
+            }
+        }
+
         if (Dusk.X <= Dusk.Y)
         {
             return 1;
