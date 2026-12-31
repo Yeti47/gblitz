@@ -1,10 +1,10 @@
-"""The golden statues of Glory's Ascent: swans with raised wings, and Valkyries that guard the palace.
+"""The golden swans of Glory's Ascent, with raised wings. The Valkyries are made by valkyrie.py.
 
-Usage: blender --background --python statues.py [-- preview.png]    (writes swan.glb and valkyrie.glb next to this file)
+Usage: blender --background --python statues.py [-- preview.png]    (writes swan.glb next to this file)
 
 Everything is computed, with the helpers of Ember Caldera's dragon. Each object is named after its material: the game gives
-"gold", "ivory", "steel", "enamel", and "glow" their surfaces. Metres. They face -Y here, which is +Z in glTF, and Z is up.
-The swan is 10 m high and stands on 0, the Valkyrie is 40 m high.
+"gold", "ivory", "steel", and "glow" their surfaces. Metres. A swan is 10 m high, stands on 0, and faces -Y here, which is +Z in
+glTF.
 """
 import math
 import sys
@@ -124,94 +124,25 @@ def swan():
     return model
 
 
-def valkyrie():
-    """She stands in a long gown, with a winged helmet, a spear in her right hand, and a round shield in her left."""
-    model = dragon.Model()
-    gold, ivory, steel = model["gold"], model["ivory"], model["steel"]
-    lathe(ivory, (0, 0, 0), [(7.0, 0), (7.0, 1.6), (6.2, 1.9), (5.8, 4.4), (6.5, 4.8), (6.5, 5.6), (0.5, 5.7)], 8)
-    lathe(model["glow"], (0, 0, 0), [(6.32, 1.9), (6.32, 2.3), (6.0, 2.35)], 8)
-    # gown, belt, armour, neck
-    lathe(ivory, (0, 0, 5.6), [(5.0, 0), (4.5, 2.5), (3.9, 6), (3.2, 10), (2.55, 13.2), (1.95, 15.2)], 48, 0.8, 14, 0.16)
-    lathe(gold, (0, 0, 20.4), [(2.05, 0), (2.3, 0.15), (2.3, 0.9), (2.0, 1.05)], 24, 0.78)
-    for k in range(9):
-        angle = (k - 4) * 0.36
-        out = Vector((math.sin(angle), -math.cos(angle) * 0.8, 0))
-        dragon.plate(gold, out * 2.1 + Vector((0, 0, 20.6)), (out.x * 0.35, out.y * 0.35, -1), out, 3.6, 1.7, 0.3, 0.2)
-    lathe(gold, (0, 0, 21.2), [(1.85, 0), (2.05, 1.4), (2.6, 3.4), (2.75, 4.8), (2.3, 6.0), (1.1, 6.6), (0.8, 6.8)], 24, 0.72)
-    for side in (-1, 1):
-        dragon.ball(gold, (side * 1.05, -1.55, 25.0), 1.05, 14, 8, (1, 0.7, 1))
-    lathe(ivory, (0, 0, 27.6), [(0.8, 0), (0.7, 1.6)], 12)
-    # head, helmet with wings, hair
-    dragon.ball(ivory, (0, -0.15, 30.2), 1.35, 16, 10, (0.86, 1.0, 1.15))
-    lathe(gold, (0, 0.05, 30.5), [(1.42, -0.15), (1.45, 0.35), (1.3, 1.0), (0.9, 1.6), (0.35, 1.95), (0.05, 2.7)], 20, 1.08)
-    dragon.tube(gold, [(0, -1.55, 31.0), (0, -1.62, 30.2), (0, -1.5, 29.6)], [0.2, 0.14, 0.05], 6)
-    for side in (-1, 1):
-        dragon.tube(gold, [(side * 1.15, -0.75, 30.7), (side * 1.1, -0.85, 29.7), (side * 0.75, -1.0, 28.9)],
-                    [(0.3, 0.3), (0.26, 0.26), 0.06], 6)
-        for k in range(4):
-            root = Vector((side * 1.3, 0.1 + 0.1 * k, 30.9 + 0.12 * k))
-            feather(gold, root, root + Vector((side * (0.9 - 0.1 * k), 1.2 - 0.2 * k, 2.0 + 0.55 * k)), 0.6, (side, -0.5, 0), 0.15, 0.06)
-        braid = smooth([(side * 1.0, 0.3, 29.6), (side * 1.55, -0.8, 27.6), (side * 1.4, -1.95, 25.6), (side * 1.2, -2.0, 22.8)], 5)
-        dragon.tube(gold, braid, [0.34 + 0.09 * (i % 2) for i in range(len(braid) - 1)] + [0.1], 7)
-        # shoulder plates
-        for k in range(3):
-            dragon.plate(gold, (side * (2.3 + 0.35 * k), 0, 27.1 - 0.55 * k), (side, 0, -0.75), (side * 0.5, 0, 1), 1.9, 2.7, 0.25, 0.2)
-        # wings, higher than she is
-        wing(model, "gold", (side * 1.5, 1.5, 24.5), side, 19, 11.5, 3.4,
-             [(16, 0.62, 0.088), (13, 0.43, 0.092), (11, 0.26, 0.085)])
-    # right arm (her right is -X) with the spear, planted in front of her side
-    grip = Vector((-4.4, -2.6, 23.4))
-    dragon.tube(ivory, [(-2.9, 0, 26.3), (-4.2, -0.4, 24.0), (-4.5, -1.3, 22.9)], [0.85, 0.72, 0.62], 10)
-    dragon.tube(gold, [(-4.5, -1.1, 22.8), (-4.45, -2.0, 23.2), grip], [0.72, 0.62, 0.5], 10)
-    dragon.ball(ivory, grip, 0.55, 10, 7)
-    dragon.tube(steel, [(-4.4, -2.9, 5.6), (-4.4, -2.7, 22), (-4.4, -2.6, 35)], [0.22, 0.24, 0.2], 8)
-    dragon.blade(gold, [(-4.4, -2.6, 34.6), (-5.3, -2.6, 36.2), (-4.4, -2.6, 40), (-3.5, -2.6, 36.2)], 0.7, (0, 1, 0))
-    dragon.ball(model["glow"], (-4.4, -2.6, 34.7), 0.45, 10, 6)
-    # left arm behind the shield, which stands on the plinth
-    dragon.tube(ivory, [(2.9, 0, 26.3), (4.1, -0.7, 23.6), (4.0, -2.2, 21.4)], [0.85, 0.72, 0.6], 10)
-    middle, radius = Vector((3.9, -3.6, 16.6)), 5.0
-    for material, profile in (("enamel", [(0, -0.75), (2.0, -0.6), (4.3, -0.1)]),
-                              ("gold", [(4.2, -0.05), (4.25, -0.45), (4.9, -0.35), (5.0, 0.1), (4.4, 0.35), (0, 0.3)]),
-                              ("gold", [(0, -1.55), (0.7, -1.45), (1.15, -1.0), (1.3, -0.6)])):
-        places, faces, sides = [], [], 32
-        for r, depth in profile:
-            places += [middle + Vector((math.sin(k / sides * TAU) * max(r, 0.01), depth, math.cos(k / sides * TAU) * max(r, 0.01)))
-                       for k in range(sides)]
-        for i in range(len(profile) - 1):
-            for k in range(sides):
-                a, b = i * sides + k, i * sides + (k + 1) % sides
-                faces.append([a, b, b + sides, a + sides])
-        model[material].add(places, faces)
-    for k in range(6):
-        angle = k / 6 * TAU
-        way = Vector((math.sin(angle), 0, math.cos(angle)))
-        feather(gold, middle + way * 1.3 + Vector((0, -0.75, 0)), middle + way * 4.0 + Vector((0, -0.35, 0)), 0.9, (0, -1, 0), 0, 0.12)
-    assert radius < 5.6 + 6
-    return model
-
-
 def preview(path):
     import bpy
 
     bpy.ops.wm.read_factory_settings(use_empty=True)
     colors = {"gold": (0.95, 0.60, 0.18, 1), "ivory": (0.8, 0.72, 0.6, 1), "steel": (0.3, 0.24, 0.2, 1),
               "enamel": (0.4, 0.02, 0.03, 1), "glow": (1, 0.8, 0.4, 1)}
-    for name, x, scale in (("valkyrie", -9, 1.0), ("swan", 17, 3.0)):
-        bpy.ops.import_scene.gltf(filepath=str(FOLDER / f"{name}.glb"))
-        for item in bpy.context.selected_objects:
-            item.location, item.scale = (x, 0, 0), (scale,) * 3
-            material = bpy.data.materials.new(item.name)
-            material.use_nodes = True
-            shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-            kind = item.name.split(".")[0]
-            shader.inputs["Base Color"].default_value = colors[kind]
-            shader.inputs["Metallic"].default_value = 0.9 if kind in ("gold", "steel") else 0
-            shader.inputs["Roughness"].default_value = 0.35
-            item.data.materials.clear()
-            item.data.materials.append(material)
+    bpy.ops.import_scene.gltf(filepath=str(FOLDER / "swan.glb"))
+    for item in bpy.context.selected_objects:
+        material = bpy.data.materials.new(item.name)
+        material.use_nodes = True
+        shader = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        shader.inputs["Base Color"].default_value = colors[item.name]
+        shader.inputs["Metallic"].default_value = 0.9 if item.name == "gold" else 0
+        shader.inputs["Roughness"].default_value = 0.35
+        item.data.materials.clear()
+        item.data.materials.append(material)
     camera = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
-    camera.location = (16, -92, 14)
-    camera.rotation_euler = (Vector((3, 0, 20)) - camera.location).to_track_quat("-Z", "Y").to_euler()
+    camera.location = (9, -30, 7)
+    camera.rotation_euler = (Vector((0, 0, 5)) - camera.location).to_track_quat("-Z", "Y").to_euler()
     bpy.context.collection.objects.link(camera)
     for turn, energy in (((0.9, 0.3, 0.5), 5), ((1.2, -0.5, -0.9), 2)):
         sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
@@ -229,6 +160,5 @@ def preview(path):
 
 if __name__ == "__main__":
     dragon.export_to(FOLDER / "swan.glb", swan())
-    dragon.export_to(FOLDER / "valkyrie.glb", valkyrie())
     if "--" in sys.argv:
         preview(sys.argv[sys.argv.index("--") + 1])

@@ -24,6 +24,8 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `palace` | The walls of the palace of Glory's Ascent. A picture covers 36 m |
 | `gilded` | Everything carved in gold there: rails, arches, and the crowns of its towers |
 | `gilded_road` | The road of Glory's Ascent |
+| `roots` | The wall of its tube: roots of Yggdrasil with golden sap between them. A picture covers 38 m |
+| `bark` | The roots that stand out of that wall, its pillars, and those around both holes |
 
 Each folder has these files:
 
@@ -53,7 +55,7 @@ python3 assets/materials/regolith.py
 python3 assets/materials/gilded_road.py
 ```
 
-`palace` and `gilded_road` have a fourth file, `light.png`: what shines, which is the windows and the seams.
+`palace`, `roots`, and `gilded_road` have a fourth file, `light.png`: what shines, which is the windows, the sap, and the seams.
 
 `fir` has no original either, and doesn't repeat: `fir.py` draws two boughs needle by needle. The alpha of `color.png` is
 their outline, and the green of `orm.png` is how likely snow lies there, instead of the roughness. To rebuild it:
@@ -216,3 +218,23 @@ Sunburst.
 > shadows, no bright highlights, no reflections, no perspective, no vignette. Realistic PBR material scan, crisp, evenly
 > distributed detail without any single eye-catching feature. The left and right edges and the top and bottom edges
 > match perfectly when repeated. No text, no runes, no animals, no objects.
+
+`roots`:
+
+> Seamless tileable game texture, albedo map: a wall of densely interwoven giant roots of the mythical world tree, seen
+> strictly straight-on. Thick and thin ancient roots, smooth and polished by time, flow mostly from the bottom to the
+> top of the image, twisting around and over each other like Viking knotwork, dark umber and warm brown bark with fine
+> grain, small patches of deep green moss. In the narrow gaps between the roots glows bright molten golden sap, thin
+> luminous veins of pure amber-gold light that contrast strongly with the dark wood. Completely flat and even lighting,
+> no cast shadows from a direction, no perspective, no vignette, no tunnel. Realistic PBR material scan, crisp, evenly
+> distributed detail without any single eye-catching feature. The left and right edges and the top and bottom edges
+> match perfectly when repeated. No text, no runes, no leaves, no animals.
+
+`bark` (resolution 1K):
+
+> Seamless tileable game texture, albedo map: bark of an ancient gigantic tree root, seen strictly straight-on. Long
+> flowing fibres and deep furrows run from the bottom to the top of the image, gently twisting, dark umber and warm
+> grey-brown wood, with a little deep green moss in the furrows and a few very thin veins of golden amber resin.
+> Completely flat and even lighting, no cast shadows from a direction, no perspective, no vignette. Realistic PBR
+> material scan, crisp, evenly distributed detail without any single eye-catching feature. The left and right edges and
+> the top and bottom edges match perfectly when repeated. No text, no leaves, no animals, no objects.

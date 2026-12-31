@@ -53,6 +53,18 @@ public sealed record TrackDesign
     /// <summary>Multiplied with the road's colour.</summary>
     public Vector3 RoadTint { get; init; } = new(2.1f);
 
+    /// <summary>
+    /// What closed tubes are made of instead of <see cref="Road"/>: another folder. They have no markings and no rings of light
+    /// then. Empty where the road just goes on.
+    /// </summary>
+    public string Tube { get; init; } = string.Empty;
+
+    /// <summary>Multiplied with the colour of <see cref="Tube"/>.</summary>
+    public Vector3 TubeTint { get; init; } = Vector3.One;
+
+    /// <summary>Metres that a picture of <see cref="Tube"/> covers. A whole number of them should fit around.</summary>
+    public float TubeTile { get; init; } = 13;
+
     /// <summary>What rails, poles, arches, and pillars are made of: another folder.</summary>
     public string Structure { get; init; } = "metal";
 
@@ -91,6 +103,11 @@ public sealed record TrackDesign
 
     /// <summary>Stretches where snow covers the track, in metres from the start line.</summary>
     public IReadOnlyList<(float Start, float End)> Snowed { get; init; } = [];
+
+    /// <summary>
+    /// Stretches where the road is a rainbow, in metres from the start line. There can't be any recharge strips on them.
+    /// </summary>
+    public IReadOnlyList<(float Start, float End)> Rainbows { get; init; } = [];
 
     /// <summary>The scenery has its own gate over the start line.</summary>
     public bool HasOwnGate { get; init; }

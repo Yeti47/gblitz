@@ -55,6 +55,12 @@ public sealed record Atmosphere
 /// <param name="Color">Its colour in the sun, in linear HDR.</param>
 public readonly record struct CloudLayer(float Base, float Top, float Density, Vector3 Color)
 {
+    /// <summary>
+    /// Thin mist on top of it, which softens the clouds and everything that stands in them. X is its density per metre right
+    /// above the layer, and Y the height at which a third of that is left. The default is none.
+    /// </summary>
+    public Vector2 Veil { get; init; }
+
     private const float Opaque = 4; // times the length that takes away two thirds: less than 2% is left
 
     /// <summary>Whether it lies between a viewpoint and all of something, and is thick enough to hide it.</summary>

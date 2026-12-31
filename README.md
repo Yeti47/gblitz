@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the jump pads, leap over obstacles, and find shortcuts.
 
-Early days: twelve gliders in two factions, four tracks, and a time trial over three laps.
+Early days: twelve gliders in two factions, five tracks, and a time trial over three laps.
 
 ## Play
 
@@ -115,6 +115,7 @@ flies along it.
 | **Dark Abyss** | Talon Federation | A crater field below a black sun, lit by the windows of its towers. It dives straight down into a rift, twists until the craters are above you, and ends a loop with a leap between floating rocks |
 | **Ember Caldera** | Talon Federation | The inside of a volcano under a sky of ash, watched by a mechanical dragon. It runs along the lava, climbs through a tube, leaps the crater into a free fall you steer, and spirals home |
 | **Blacklight Veil** | Talon Federation | A neon metropolis at night, with cherry blossoms in the air. A boulevard of screens, slaloms between pagodas and skyscrapers, the hairpins of the old quarter, a hall of statues that swing katanas, and at last a spiral up the wall of the great tower and a dive from its top |
+| **Glory's Ascent** | Talon Federation | A golden road above a sea of clouds at sunset, guarded by Valkyries. It leaves a palace, twists once around itself while it plunges through the clouds to the ground, winds between the roots of Yggdrasil, and climbs back into the sky. A shortcut burns, and at last you fly along a rainbow |
 
 Where a track is steep, goes down walls, through loops, or upside down, it holds your glider: you fall towards the track, wherever
 that is, so you can jump and hover there like anywhere else. Only ramps really throw you into the air.
@@ -157,6 +158,7 @@ end of you.
 | `--seconds <s>` | Close by itself |
 | `--benchmark <frames>` | Measure offscreen, then exit |
 | `--start <s>` | Skip this much of the race before measuring |
+| `--shortcuts true` | The autopilot takes every shortcut |
 | `--screenshot <file.png>` | Save the last benchmark frame |
 | `--gpu-debug true` | Use the Vulkan validation layers, if installed |
 
@@ -202,9 +204,7 @@ fit side by side, and gliders change from one to the other by driving on. Progre
 stretch it skips. Any road can also have hazard strips, which burn: they cost health for as long as a glider drives on
 them, but not while it is in the air. Booster rings do in the air what booster pads do on the ground.
 
-All of that is for the next track, Glory's Ascent: a golden road above the clouds, made for the Valkyrie Swan. Its layout,
-the land below the clouds, and the palace above them are finished, but the tube, the rainbow, and the fire still look plain, so
-players are not offered it yet; `--track glory` leads there.
+Glory's Ascent has all of that.
 
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays

@@ -33,7 +33,8 @@ public static class RaceModule
                     track.Track,
                     setup.Glider.Stats.ToTuning(),
                     options.Laps,
-                    options.Demo || options.BenchmarkFrames > 0
+                    options.Demo || options.BenchmarkFrames > 0,
+                    options.Shortcuts
                 );
                 var scene = new RaceScene(
                     track,

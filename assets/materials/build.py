@@ -19,7 +19,7 @@ from PIL import Image
 # rough: roughness of the darkest and the brightest parts
 # metal: how metallic it is
 # gilt: only what is as yellow as gold is that metallic, and the rest isn't at all
-# light: how red windows are, from which on they shine (0 to 1); makes a light.png of what does
+# light: how red windows or sap are, from which on they shine (0 to 1); makes a light.png of what does
 MATERIALS = {
     "road": dict(size=2048, even=0.5, relief=2.2, rough=(0.62, 0.38), metal=0.0),
     "metal": dict(size=1024, even=0.6, relief=2.2, rough=(0.70, 0.38), metal=0.55),
@@ -37,6 +37,8 @@ MATERIALS = {
     "meadow": dict(size=1024, even=0.75, relief=1.8, rough=(0.95, 0.80), metal=0.0),
     "palace": dict(size=2048, even=0.0, relief=2.0, rough=(0.55, 0.30), metal=0.9, gilt=True, light=0.91),
     "gilded": dict(size=1024, even=0.3, relief=3.0, rough=(0.55, 0.26), metal=1.0),
+    "roots": dict(size=2048, even=0.4, relief=3.4, rough=(0.85, 0.50), metal=0.0, light=0.72),
+    "bark": dict(size=1024, even=0.6, relief=3.0, rough=(0.92, 0.62), metal=0.0),
     "roof_tiles": dict(size=1024, even=0.5, relief=3.0, rough=(0.50, 0.30), metal=0.1),
 }
 SEAM = 48  # width of the transition at the edges (px)

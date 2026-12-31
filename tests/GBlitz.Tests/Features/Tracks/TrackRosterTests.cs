@@ -21,17 +21,14 @@ public sealed class TrackRosterTests
     }
 
     [Fact]
-    public void BothTracks_BelongToTheTalonFederation() =>
+    public void EveryTrack_BelongsToTheTalonFederation() =>
         Assert.All(TrackRoster.All, track => Assert.Same(TalonFederation.Faction, track.Faction));
 
     [Fact]
     public void EveryTrack_HasItsOwnMusic()
     {
-        // the last one isn't offered to players yet
-        TrackDesign[] tracks = [.. TrackRoster.All, TrackRoster.GlorysAscent];
-
-        Assert.Distinct(tracks.Select(track => track.Music));
-        Assert.All(tracks, track =>
+        Assert.Distinct(TrackRoster.All.Select(track => track.Music));
+        Assert.All(TrackRoster.All, track =>
             Assert.True(
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", track.Music)),
                 track.Music
@@ -40,13 +37,16 @@ public sealed class TrackRosterTests
     }
 
     [Fact]
-    public void EveryName_IsRecorded() =>
+    public void EveryName_IsRecorded()
+    {
+        Assert.Distinct(TrackRoster.All.Select(track => track.Callout));
         Assert.All(TrackRoster.All, track =>
             Assert.True(
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", track.Callout)),
                 track.Callout
             )
         );
+    }
 
     [Fact]
     public void Daylight_FadesOnlyBelowTheGround()

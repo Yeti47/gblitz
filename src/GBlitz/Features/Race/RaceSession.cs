@@ -13,14 +13,21 @@ namespace GBlitz.Features.Race;
 /// <param name="tuning">How the glider handles.</param>
 /// <param name="laps">Laps until the finish.</param>
 /// <param name="isDemo">The autopilot drives instead of the player.</param>
-internal sealed class RaceSession(Track track, GliderTuning tuning, int laps, bool isDemo)
+/// <param name="takesShortcuts">The autopilot takes every shortcut.</param>
+internal sealed class RaceSession(
+    Track track,
+    GliderTuning tuning,
+    int laps,
+    bool isDemo,
+    bool takesShortcuts = false
+)
 {
     // After a long pause, continue where we were instead of catching up. Also when a computer is too slow.
     private const double MaxFrameSeconds = 0.1;
     private const float LandingResponse = 9; // per second
     private const float ClimbResponse = 10; // likewise, for the nose following the flight path
 
-    private readonly Autopilot _autopilot = new(track, tuning);
+    private readonly Autopilot _autopilot = new(track, tuning) { TakesShortcuts = takesShortcuts };
     private GliderPose _previous;
     private GliderPose _current;
     private Quaternion _landing = Quaternion.Identity;

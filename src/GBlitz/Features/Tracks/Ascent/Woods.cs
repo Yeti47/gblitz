@@ -111,7 +111,7 @@ internal sealed class Woods(LandField field)
     }
 
     /// <summary>Two pointed stars above each other, which is what a fir looks like from far above.</summary>
-    private static void AddSimple(MeshBuilder mesh, Vector3 foot, float size, float turn)
+    internal static void AddSimple(MeshBuilder mesh, Vector3 foot, float size, float turn)
     {
         var height = 15 * size;
         AddStar(

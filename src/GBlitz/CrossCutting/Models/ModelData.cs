@@ -86,6 +86,12 @@ public sealed record MaterialData
     /// <summary>Blended over what is behind it, and visible from both sides.</summary>
     public bool IsTransparent { get; init; }
 
+    /// <summary>
+    /// Only for a <see cref="SurfaceKind.Track"/>: metres that the images cover, on a surface without any markings. 0 is a
+    /// road, with panels of the usual size.
+    /// </summary>
+    public float Tile { get; init; }
+
     /// <summary>What kind of surface it is.</summary>
     public SurfaceKind Surface { get; init; }
 
@@ -112,6 +118,7 @@ public enum SurfaceKind
     /// A race track, with its markings. Texture coordinates are metres across (from the centre line) and along
     /// (from the start line). The tangent holds half the track's width (X), 1 where a jump is ahead (Y), and the middle (Z) and
     /// half width (W) of a recharge strip. A negative W is how much of it is under snow instead, from 0 to -1. A Y of -1 turns the strip into a surface that burns.
+    /// With a W of 0, Z is how much of a rainbow the road is, from 0 to 1.
     /// The emitted light is the colour of the lines along its edges, and of what shines in the emissive image, if there is one.
     /// </summary>
     Track,
@@ -132,6 +139,8 @@ public enum SurfaceKind
     /// Mountains, with snow where it would stay. The base colour image is the rock, and repeats. The normal map and the ORM
     /// image cover the whole landscape once, seen from above with -Z at the top; there, green is where snow gathers. The
     /// tangent's X is how deep a place is in the mist, from 0 to 1.
+    /// The tangent's Y is how much more snow it holds than usual, and a Z of 1 gives it tilted layers of rock in different
+    /// colours. The blue channel of the ORM image is how much of the sun is blocked.
     /// </summary>
     Mountain,
 

@@ -119,7 +119,12 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
             Material = new MaterialUniforms(
                 material.BaseColor,
                 new Vector4(material.Emissive, material.EmissiveImage.IsEmpty ? 0 : 1),
-                new Vector4(material.Metallic, material.Roughness, 0, 0)
+                new Vector4(
+                    material.Metallic,
+                    material.Roughness,
+                    material.Surface == SurfaceKind.Track ? material.Tile : 0,
+                    0
+                )
             ),
             Pass = material switch
             {

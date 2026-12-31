@@ -48,7 +48,10 @@ internal sealed class CloudSea
 
     /// <summary>The layer. The road crosses it on the way down, and on the way up.</summary>
     public static CloudLayer Layer { get; } =
-        new(Base: 1130, Top: 1345, Density: 0.024f, Color: new Vector3(0.88f, 0.47f, 0.29f));
+        new(Base: 1130, Top: 1345, Density: 0.024f, Color: new Vector3(0.88f, 0.47f, 0.29f))
+        {
+            Veil = new Vector2(0.0042f, 42),
+        };
 
     /// <summary>Builds both sides.</summary>
     /// <param name="sun">The direction to the sun, for the shadows that the heaps cast on each other.</param>

@@ -8,9 +8,7 @@ namespace GBlitz.Tests.Features.Tracks;
 
 public sealed class TrackModelTests
 {
-    // the last one isn't offered to players yet, but can be driven on
-    private static IEnumerable<TrackDesign> Designs =>
-        TrackRoster.All.Append(TrackRoster.GlorysAscent);
+    private static IReadOnlyList<TrackDesign> Designs => TrackRoster.All;
 
     // generating them takes a moment, so all tests share them
     private static readonly Dictionary<string, (Track Track, ModelData Model)> Worlds =
@@ -56,6 +54,7 @@ public sealed class TrackModelTests
                     is SurfaceKind.Rock
                         or SurfaceKind.Snow
                         or SurfaceKind.Land
+                        or SurfaceKind.Mountain
                         or SurfaceKind.Cloud
             );
             var allowed = isSmoothed ? faces / 100 : 0;
@@ -68,8 +67,9 @@ public sealed class TrackModelTests
     public void Surface_LiesWhereThePhysicsExpectIt_AndLeavesGapsOpen(string name)
     {
         var (track, model) = Worlds[name];
-        var surface = model.Meshes.Single(mesh => mesh.Name == "Surface");
-        foreach (var vertex in surface.Vertices)
+        // tubes can be made of something else than the rest of the road
+        var surfaces = model.Meshes.Where(mesh => mesh.Name is "Surface" or "Tubes");
+        foreach (var vertex in surfaces.SelectMany(mesh => mesh.Vertices))
         {
             var location = track.Locate(vertex.Position, vertex.Uv.Y);
             Assert.Equal(0, location.Height, tolerance: 0.05f);
@@ -81,6 +81,16 @@ public sealed class TrackModelTests
             );
         }
     }
+
+    [Fact]
+    public void Rainbows_HaveNoRechargeStrips_BecauseTheirVerticesHoldEither() =>
+        Assert.All(Designs, design =>
+            Assert.DoesNotContain(design.Layout.RechargeStrips, strip =>
+                design.Rainbows.Any(rainbow =>
+                    strip.Start < rainbow.End && strip.Start + strip.Length > rainbow.Start
+                )
+            )
+        );
 
     [Fact]
     public void Shortcut_IsDrawnWhereThePhysicsExpectIt_ButNotOnTopOfTheLap()

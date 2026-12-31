@@ -31,6 +31,7 @@ var configuration = new ConfigurationBuilder()
             ["--laps"] = "Race:Laps",
             ["--tune"] = "Race:Tune",
             ["--demo"] = "Race:Demo",
+            ["--shortcuts"] = "Race:Shortcuts",
             ["--start"] = "Race:BenchmarkStart",
             ["--track"] = "Race:Track",
             ["--glider"] = $"{feature}:Glider",

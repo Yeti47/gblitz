@@ -270,7 +270,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             LayerOf(atmosphere.CloudLayer),
             new Vector4(atmosphere.CloudLayer.Color, atmosphere.SunBelowClouds),
             LayerOf(atmosphere.Mist),
-            new Vector4(atmosphere.Mist.Color, 0),
+            new Vector4(atmosphere.Mist.Color, atmosphere.CloudLayer.Veil.Y),
             new Vector4(scene.Lamps.Length, 0, 0, 0),
             LampBounds.Of(scene.Lamps),
             LampUniforms.Of(scene.Lamps)
@@ -376,7 +376,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
     }
 
     private static Vector4 LayerOf(in CloudLayer layer) =>
-        new(layer.Base, layer.Top, layer.Density, 0);
+        new(layer.Base, layer.Top, layer.Density, layer.Veil.X);
 
     /// <summary>Whether any of a mesh may be seen: it is in view, and not behind the clouds.</summary>
     private static bool IsVisible(
@@ -492,19 +492,23 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         samplers[3] = new() { texture = mesh.Emissive, sampler = _materialSampler };
         samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
         SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-        var isLive = item.MovesWithCamera;
+        var third = item.MovesWithCamera ? 1f : 0;
         if (mesh.Pass == MeshPass.Screen)
         {
             samplers[1] = new() { texture = _targets.Feed(_feed), sampler = _blurSampler };
             SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
-            isLive = scene.ShowsFeed && _hasFeed;
+            third = scene.ShowsFeed && _hasFeed ? 1 : 0;
+        }
+        else if (mesh.Pass == MeshPass.Track)
+        {
+            third = mesh.Material.MetallicRoughness.Z; // the size of its images, which never changes
         }
 
         var material = mesh.Material with
         {
             MetallicRoughness = mesh.Material.MetallicRoughness with
             {
-                Z = isLive ? 1 : 0,
+                Z = third,
                 W = item.Dissolved,
             },
         };

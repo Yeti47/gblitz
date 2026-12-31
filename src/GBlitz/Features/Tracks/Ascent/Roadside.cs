@@ -46,7 +46,7 @@ internal sealed class Roadside(Track track)
             .. Blocks.Split(Banner(0).At(_banners[0])),
             .. Blocks.Split(Banner(1).At(_banners[1])),
             .. Blocks.Split(Shield().At(_shields)),
-            .. AscentMaterials.PlaceStatues("swan", _swans),
+            .. AscentMaterials.PlaceStatues("swan", AscentMaterials.Swan, _swans),
         ];
     }
 

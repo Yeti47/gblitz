@@ -6,7 +6,7 @@ namespace GBlitz.Features.Tracks.Ascent;
 
 /// <summary>
 /// The land's surface: fine where the road meets it, and coarse everywhere else, where it is only seen through haze or from
-/// far above. It has round holes for the road.
+/// far above. It has round holes for the road, and ends where the <see cref="Summit"/> begins.
 /// </summary>
 /// <param name="field">Its shape.</param>
 internal sealed class LandMesh(LandField field)
@@ -56,7 +56,11 @@ internal sealed class LandMesh(LandField field)
             for (var j = 0; j + 1 < zs.Length; j++)
             {
                 var middle = new Vector2(xs[i] + xs[i + 1], zs[j] + zs[j + 1]) / 2;
-                if (!IsAtHole(middle, field.Entry) && !IsAtHole(middle, field.Exit))
+                if (
+                    !IsAtHole(middle, field.Entry)
+                    && !IsAtHole(middle, field.Exit)
+                    && !IsBelowSummit(i, j)
+                )
                 {
                     AddFace(
                         indices[i, j],
@@ -67,6 +71,12 @@ internal sealed class LandMesh(LandField field)
                 }
             }
         }
+
+        bool IsBelowSummit(int i, int j) =>
+            MathF.Max(
+                MathF.Max(vertices[i, j].Position.Y, vertices[i + 1, j].Position.Y),
+                MathF.Max(vertices[i, j + 1].Position.Y, vertices[i + 1, j + 1].Position.Y)
+            ) > Summit.LandEnd;
 
         AddHole(field.Entry);
         AddHole(field.Exit);

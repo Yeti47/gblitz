@@ -180,15 +180,14 @@ public static class TrackRoster
         };
 
     /// <summary>
-    /// A golden road above the clouds. Not offered to players yet, because parts of its world are still missing: only
-    /// <see cref="Find"/> knows it, so `--track glory` leads there. Until then, it borrows the callout of another.
+    /// A golden road above the clouds, with a dive to the roots of the world tree, and a rainbow that leads back into the sky.
     /// </summary>
     public static TrackDesign GlorysAscent { get; } =
         new()
         {
             Faction = TalonFederation.Faction,
             Description = "Through sacred fire, down to earth, and off the rainbow into the sky.",
-            Callout = "announcer/blizzard_peak.wav",
+            Callout = "announcer/glorys_ascent.wav",
             Music = "music/glorys-ascent.mp3",
             Layout = Simulation.Tracks.GlorysAscent.Layout,
             CreateScenery = track => new AscentWorld(track),
@@ -209,14 +208,26 @@ public static class TrackRoster
             GroundHeight = AscentWorld.BelowEverything,
             Road = "gilded_road",
             RoadTint = new Vector3(1.8f, 2.2f, 2.9f),
+            Tube = "roots",
+            TubeTint = new Vector3(1.35f, 1.4f, 1.35f),
+            TubeTile = MathF.Tau * Simulation.Tracks.GlorysAscent.TubeRadius / 4,
+            HasOwnObstacles = true,
             Structure = "gilded",
             StructureTint = new Vector3(2.7f, 2.5f, 2.1f),
             Lights = new Vector3(3.2f, 1.7f, 0.35f),
             Lines = new Vector3(1.5f, 0.85f, 0.2f),
-            LampLight = new Vector3(46, 32, 16), // below the ground
+            LampLight = new Vector3(34, 37, 33), // below the ground
             Particles = new Vector3(2.2f, 1.5f, 0.6f),
             Bloom = 0.7f,
             HasOwnGate = true,
+            // the ramp; at its end, the colours leave the road and go on through the air
+            Rainbows =
+            [
+                (
+                    Simulation.Tracks.GlorysAscent.RampEdge - 620,
+                    Simulation.Tracks.GlorysAscent.RampEdge + 110
+                ),
+            ],
             Bare = [(0, float.MaxValue)], // Roadside.cs has something better than poles
             Caves =
             [
@@ -229,7 +240,7 @@ public static class TrackRoster
 
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } =
-    [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil];
+    [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil, GlorysAscent];
 
     /// <summary>Finds a track by its name or a part of it, like "abyss".</summary>
     /// <param name="name">The name, in upper or lower case.</param>
@@ -237,8 +248,7 @@ public static class TrackRoster
     /// <exception cref="ArgumentException">There is no such track, or more than one.</exception>
     public static TrackDesign Find(string name)
     {
-        var matches = All.Append(GlorysAscent)
-            .Append(TestTube)
+        var matches = All.Append(TestTube)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]

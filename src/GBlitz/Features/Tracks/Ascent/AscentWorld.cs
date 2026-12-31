@@ -67,6 +67,7 @@ internal sealed class AscentWorld : IScenery
         return
         [
             .. new LandMesh(_field).Build(land),
+            .. new Summit().Build(),
             .. new Woods(_field).Build(
                 boughs,
                 PeakMaterials.Plain(new Vector3(0.026f, 0.024f, 0.016f))
@@ -76,6 +77,9 @@ internal sealed class AscentWorld : IScenery
             .. new Palace(_track).Build(),
             .. new Viaduct(_track).Build(),
             .. new Roadside(_track).Build(),
+            .. new Roots(_track, _field).Build(),
+            .. new Bifrost(_track).Build(),
+            .. new SacredFire(_track).Build(),
             .. _clouds.Build(SunDirection),
             sky.Build(
                 "Sky",

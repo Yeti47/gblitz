@@ -37,6 +37,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private const float ArrowWidth = 1.3f;
 
     private readonly MeshBuilder _surface = new();
+    private readonly MeshBuilder _tubes = new();
     private readonly MeshBuilder _shortcuts = new();
     private readonly MeshBuilder _rings = new(MetalTile);
     private readonly MeshBuilder _structure = new(MetalTile);
@@ -66,7 +67,11 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         AddArches();
         AddBoosterPads();
         AddPillars();
-        AddTubeLights();
+        if (!HasOwnTubes)
+        {
+            AddTubeLights();
+        }
+
         var surface = MaterialData.Load(design.Road) with
         {
             Surface = SurfaceKind.Track,
@@ -76,6 +81,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         IEnumerable<MeshData> meshes =
         [
             _surface.Build("Surface", surface),
+            .. HasOwnTubes ? [BuildTubes()] : Array.Empty<MeshData>(),
             _shortcuts.Build("Shortcuts", surface),
             _rings.Build(
                 "Rings",
@@ -102,6 +108,20 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             new Dictionary<string, Matrix4x4>()
         );
     }
+
+    private bool HasOwnTubes => design.Tube.Length > 0;
+
+    private MeshData BuildTubes() =>
+        _tubes.Build(
+            "Tubes",
+            MaterialData.Load(design.Tube) with
+            {
+                Surface = SurfaceKind.Track,
+                BaseColor = new Vector4(design.TubeTint, 1),
+                Emissive = design.Lines,
+                Tile = design.TubeTile,
+            }
+        );
 
     private void AddRibbon(int road)
     {
@@ -209,15 +229,16 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     {
         var strip = StripAt((start + end) / 2);
         var strips = StripCount(from, to);
+        var mesh = HasOwnTubes && from.IsClosed && to.IsClosed ? _tubes : _surface;
         for (var i = 0; i < strips; i++)
         {
             var (left, right) = ((float)i / strips, (float)(i + 1) / strips);
-            var a = _surface.Add(SurfaceVertex(from, start, left, strip));
-            var b = _surface.Add(SurfaceVertex(from, start, right, strip));
-            var c = _surface.Add(SurfaceVertex(to, end, right, strip));
-            var d = _surface.Add(SurfaceVertex(to, end, left, strip));
-            _surface.Triangle(a, b, c);
-            _surface.Triangle(a, c, d);
+            var a = mesh.Add(SurfaceVertex(from, start, left, strip));
+            var b = mesh.Add(SurfaceVertex(from, start, right, strip));
+            var c = mesh.Add(SurfaceVertex(to, end, right, strip));
+            var d = mesh.Add(SurfaceVertex(to, end, left, strip));
+            mesh.Triangle(a, b, c);
+            mesh.Triangle(a, c, d);
         }
     }
 
@@ -289,7 +310,8 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     )
     {
         var place = Across(frame, share);
-        var snow = SnowAt(distance);
+        var snow = ShareOf(design.Snowed, distance);
+        var rainbow = ShareOf(design.Rainbows, distance);
         var hazard = _shortcut.HazardAt(distance, road: 0);
         return new(
             place.Position,
@@ -299,19 +321,19 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
                 : new Vector4(
                     frame.HalfWidth,
                     IsJumpAhead(distance) ? 1 : 0,
-                    strip.Lateral,
+                    rainbow > 0 ? rainbow : strip.Lateral,
                     snow > 0 ? -snow : strip.Width / 2
                 ),
             new Vector2((2 * share - 1) * frame.HalfWidth, distance)
         );
     }
 
-    /// <summary>How much of the surface is under snow, from 0 to 1.</summary>
-    private float SnowAt(float distance)
+    /// <summary>How far inside one of these stretches a place is, from 0 to 1. They fade in and out.</summary>
+    private static float ShareOf(IReadOnlyList<(float Start, float End)> stretches, float distance)
     {
         const float fade = 110;
         var deepest = 0f;
-        foreach (var (start, end) in design.Snowed)
+        foreach (var (start, end) in stretches)
         {
             var share = MathF.Min(distance - start, end - distance) / fade;
             deepest = MathF.Max(deepest, Math.Clamp(share, 0, 1));

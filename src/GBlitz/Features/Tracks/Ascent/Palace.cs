@@ -59,8 +59,8 @@ internal sealed class Palace
             .. Blocks.Split(_ivory.Build("Palace stone", AscentMaterials.Ivory)),
             .. Blocks.Split(_glow.Build("Palace lights", AscentMaterials.Glow)),
             _crystal.Build("Crystal", AscentMaterials.Crystal),
-            .. AscentMaterials.PlaceStatues("valkyrie", [.. Guards()]),
-            .. AscentMaterials.PlaceStatues("swan", [.. GateSwans()]),
+            .. AscentMaterials.PlaceStatues("valkyrie", AscentMaterials.Valkyrie, [.. Guards()]),
+            .. AscentMaterials.PlaceStatues("swan", AscentMaterials.Swan, [.. GateSwans()]),
         ];
     }
 

@@ -31,6 +31,9 @@ public sealed class RaceOptions
     /// <summary>The autopilot drives. Always on in benchmarks.</summary>
     public bool Demo { get; set; }
 
+    /// <summary>The autopilot takes every shortcut, whatever that costs.</summary>
+    public bool Shortcuts { get; set; }
+
     /// <summary>Closes the window after this many seconds. 0 leaves it open until the player closes it.</summary>
     public double Seconds { get; set; }
 

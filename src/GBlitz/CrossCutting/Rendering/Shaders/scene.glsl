@@ -12,10 +12,10 @@ layout(set = 3, binding = 0) uniform Scene {
     vec4 below;          // light from below
     vec4 ground;
     vec4 grid;
-    vec4 cloud;             // a layer of clouds. x: its base, y: its top, z: density per metre (0: none)
+    vec4 cloud;             // a layer of clouds. x: its base, y: its top, z: density per metre (0: none), w: of the veil on it
     vec4 cloudColor;        // w: the share of the sun that comes through
     vec4 mist;              // likewise, a thin layer on the ground
-    vec4 mistColor;
+    vec4 mistColor;         // w: height of the clouds' veil
     vec4 lampCount;      // x
     vec4 lampGroups[4];  // for every four lamps, a sphere around all they reach: centre and radius
     vec4 lamps[32];      // pairs: position and range, colour
@@ -49,22 +49,68 @@ vec3 cloudLight(float altitude) {
     return scene.cloudColor.rgb * mix(BelowClouds, vec3(1.0), smoothstep(scene.cloud.x - 20.0, scene.cloud.y, altitude));
 }
 
+// The thin mist on top of the clouds, between the eye and a place. It gets thinner with height, but never quite ends.
+float veilCover(vec3 view) {
+    if (scene.cloud.w <= 0.0) return 0.0;
+    float size = scene.mistColor.w;
+    float a = exp(-max(scene.eye.y - scene.cloud.y, 0.0) / size), b = exp(-max(scene.eye.y + view.y - scene.cloud.y, 0.0) / size);
+    float way = length(view);
+    float mean = abs(view.y) > 1.0 ? abs(a - b) * size / abs(view.y) : a;
+    return 1.0 - exp(-min(mean, 1.0) * way * scene.cloud.w);
+}
+
+// White in the shade, and golden towards the sun.
+vec3 veilColor(vec3 view) {
+    float ahead = pow(max(dot(normalize(view), scene.sunDirection.xyz), 0.0), 4.0);
+    return mix(scene.horizon.rgb, vec3(dot(scene.horizon.rgb, vec3(0.333))), 0.45) * 1.08 + scene.sunColor.rgb * 0.07 * ahead;
+}
+
+vec3 applyVeil(vec3 color, vec3 view) {
+    // from inside or below, the clouds hide it
+    float above = smoothstep(scene.cloud.y - 20.0, scene.cloud.y + 30.0, scene.eye.y);
+    return mix(color, veilColor(view), veilCover(view) * above);
+}
+
 vec3 applyLayers(vec3 color, vec3 view, bool isEndless) {
     color = mix(color, scene.mistColor.rgb, layerCover(scene.mist, view, isEndless));
     return mix(color, cloudLight(scene.eye.y), layerCover(scene.cloud, view, isEndless));
+}
+
+// Whether the eye is below the clouds: 1 is below, 0 above, or there are none.
+float eyeBelowClouds() {
+    return scene.cloud.z > 0.0 ? 1.0 - smoothstep(scene.cloud.x, scene.cloud.y, scene.eye.y) : 0.0;
+}
+
+// What distant things fade into: the sky at the horizon.
+vec3 airColor(vec3 view) {
+    return mix(vec3(1.0), BelowClouds * 0.62, eyeBelowClouds()) * skyColor(normalize(vec3(view.x, 0.0, view.z) + 1e-5), 0.0);
+}
+
+// Below the clouds, nothing can be seen farther away than this (m). The land has to be larger.
+const float SightStart = 700.0, SightEnd = 3300.0;
+
+// How much that limit counts. Inside of the clouds, these already hide everything.
+float sightLimit() {
+    return scene.cloud.z > 0.0 ? 1.0 - smoothstep(scene.cloud.x - 110.0, scene.cloud.x, scene.eye.y) : 0.0;
 }
 
 // Fades distant things into the sky at the horizon.
 vec3 applyAir(vec3 color, vec3 position) {
     vec3 view = position - scene.eye.xyz;
     float amount = 1.0 - exp(-max(length(view) - scene.haze.y, 0.0) * scene.haze.x);
-    vec3 air = scene.cloud.z > 0.0 ? mix(BelowClouds * 0.62, vec3(1.0), smoothstep(scene.cloud.x, scene.cloud.y, scene.eye.y)) : vec3(1.0);
-    return mix(color, air * skyColor(normalize(vec3(view.x, 0.0, view.z) + 1e-5), 0.0), amount);
+    amount = max(amount, sightLimit() * smoothstep(SightStart, SightEnd, length(view.xz)));
+    return mix(color, airColor(view), amount);
+}
+
+// The sky as seen through a layer of clouds. Below them, it ends in the same air as the land and the clouds do.
+vec3 applyLayersToSky(vec3 color, vec3 dir) {
+    return mix(applyLayers(color, dir, true), airColor(dir), sightLimit() * smoothstep(0.30, 0.10, dir.y));
 }
 
 // Everything that lies between the eye and a place: clouds, mist, and air.
 vec3 applyHaze(vec3 color, vec3 position) {
-    return applyAir(applyLayers(color, position - scene.eye.xyz, false), position);
+    vec3 view = position - scene.eye.xyz;
+    return applyAir(applyVeil(applyLayers(color, view, false), view), position);
 }
 
 // What a surface reflects: the sky, and the ground below it.
