@@ -57,16 +57,20 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
         BoosterRingShape.Add(track.Rings, _rings, _boosters);
         AddObstacles();
-        AddStartGate();
+        if (!design.HasOwnGate)
+        {
+            AddStartGate();
+        }
+
         AddPoles();
         AddArches();
         AddBoosterPads();
         AddPillars();
         AddTubeLights();
-        var surface = MaterialData.Load("road") with
+        var surface = MaterialData.Load(design.Road) with
         {
             Surface = SurfaceKind.Track,
-            BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
+            BaseColor = new Vector4(design.RoadTint, 1),
             Emissive = design.Lines,
         };
         IEnumerable<MeshData> meshes =
@@ -82,9 +86,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             ),
             _structure.Build(
                 "Structure",
-                MaterialData.Load("metal") with
+                MaterialData.Load(design.Structure) with
                 {
-                    BaseColor = new Vector4(1.7f, 1.7f, 1.8f, 1),
+                    BaseColor = new Vector4(design.StructureTint, 1),
                 }
             ),
             _lights.Build("Lights", Glowing(design.Lights)),

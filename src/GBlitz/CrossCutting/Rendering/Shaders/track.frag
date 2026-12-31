@@ -4,9 +4,10 @@
 layout(set = 2, binding = 0) uniform sampler2D baseColorMap;
 layout(set = 2, binding = 1) uniform sampler2D normalMap;
 layout(set = 2, binding = 2) uniform sampler2D ormMap;
+layout(set = 2, binding = 3) uniform sampler2D lightMap;
 layout(set = 3, binding = 1) uniform Material {
     vec4 baseColor;
-    vec4 emissive;
+    vec4 emissive;          // w: 1 if there is an image of what shines
     vec4 metallicRoughness; // x: metallic, y: roughness
 } material;
 layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
@@ -50,6 +51,8 @@ void main() {
     albedo = mix(albedo, vec3(0.75, 0.82, 0.90), dash * paint);
 
     vec3 glow = material.emissive.rgb * edge * 2.2;
+    float metallic = orm.b * material.metallicRoughness.x;
+    if (material.emissive.w > 0.0) glow += material.emissive.rgb * texture(lightMap, uv).r * 0.55;
     // snow drifts over the track, groomed into fine grooves like a ski run, with the marks of whoever came down before
     float snow = 0.0, groove = 0.0;
     if (inTrack.w < 0.0) {
@@ -102,7 +105,9 @@ void main() {
     vec3 right = normalize((dx * along2.y - dy * along2.x) * sign(across2.x * along2.y - across2.y * along2.x));
     vec2 tilt = mix(texture(normalMap, uv).xy * 2.0 - 1.0, vec2(groove, 0.0), snow);
     vec3 n = normalize(right * tilt.x + cross(right, up) * -tilt.y + up * sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
-    vec3 color = shade(inPosition, n, albedo, 0.0, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
-    color += lampLight(inPosition, n, albedo, 0.0, roughness);
+    // paint, snow, and embers cover the metal
+    metallic *= 1.0 - max(max(dash, tick) * paint, max(snow, inTrack.w > 0.0 ? 1.0 - smoothstep(inTrack.w - 0.1, inTrack.w, abs(across - inTrack.z)) : 0.0));
+    vec3 color = shade(inPosition, n, albedo, metallic, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
+    color += lampLight(inPosition, n, albedo, metallic, roughness);
     outColor = vec4(applyHaze(color + glow, inPosition), nearness(inPosition));
 }

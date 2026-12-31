@@ -47,6 +47,18 @@ public sealed record TrackDesign
     /// </summary>
     public Vector2 Dusk { get; init; }
 
+    /// <summary>What the road is made of: a folder below <c>assets/materials</c>. If that has a light image, its light has the colour of <see cref="Lines"/>.</summary>
+    public string Road { get; init; } = "road";
+
+    /// <summary>Multiplied with the road's colour.</summary>
+    public Vector3 RoadTint { get; init; } = new(2.1f);
+
+    /// <summary>What rails, poles, arches, and pillars are made of: another folder.</summary>
+    public string Structure { get; init; } = "metal";
+
+    /// <summary>Multiplied with the colour of <see cref="Structure"/>.</summary>
+    public Vector3 StructureTint { get; init; } = new(1.7f, 1.7f, 1.8f);
+
     /// <summary>Colour of the lights along the rails, in linear HDR.</summary>
     public required Vector3 Lights { get; init; }
 
@@ -79,6 +91,9 @@ public sealed record TrackDesign
 
     /// <summary>Stretches where snow covers the track, in metres from the start line.</summary>
     public IReadOnlyList<(float Start, float End)> Snowed { get; init; } = [];
+
+    /// <summary>The scenery has its own gate over the start line.</summary>
+    public bool HasOwnGate { get; init; }
 
     /// <summary>The scenery has its own obstacles, exactly where the layout has them. Otherwise, they are metal blocks.</summary>
     public bool HasOwnObstacles { get; init; }

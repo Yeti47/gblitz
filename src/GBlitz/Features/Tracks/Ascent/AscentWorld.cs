@@ -17,13 +17,20 @@ internal sealed class AscentWorld : IScenery
     private const float WaterCell = 60;
     private const float WaterReach = 6900;
 
+    /// <summary>Towards the sun, which is low: long shadows give the clouds their shape.</summary>
+    public static Vector3 SunDirection { get; } = new(0.62f, 0.30f, 0.70f);
+
     private readonly LandField _field;
+    private readonly CloudSea _clouds;
+    private readonly Track _track;
 
     /// <summary>Shapes the land.</summary>
     /// <param name="track">The track.</param>
     public AscentWorld(Track track)
     {
+        _track = track;
         _field = new LandField(track);
+        _clouds = new CloudSea(track, _field);
         Ground = new Land(_field);
     }
 
@@ -48,6 +55,15 @@ internal sealed class AscentWorld : IScenery
             BaseColor = new Vector4(1.35f, 1.35f, 0.9f, 1),
             Metallic = 0, // no snow
         };
+        // around everything, but the shader draws it infinitely far away
+        const float skyReach = 3500; // still inside of the camera's range from everywhere on the lap
+        var reach = new Vector3(skyReach);
+        var sky = new MeshBuilder();
+        sky.Box(
+            -reach,
+            reach,
+            Matrix4x4.CreateTranslation(LandField.Peak.X, 800, LandField.Peak.Y)
+        );
         return
         [
             .. new LandMesh(_field).Build(land),
@@ -57,7 +73,17 @@ internal sealed class AscentWorld : IScenery
             ),
             .. new StoneCircle(_field).Build(),
             .. BuildWater(),
-            .. CloudSea.Build(),
+            .. new Palace(_track).Build(),
+            .. new Viaduct(_track).Build(),
+            .. new Roadside(_track).Build(),
+            .. _clouds.Build(SunDirection),
+            sky.Build(
+                "Sky",
+                MaterialData.LoadSky("glory") with
+                {
+                    BaseColor = new Vector4(1.55f, 1.5f, 1.45f, 1),
+                }
+            ),
         ];
     }
 

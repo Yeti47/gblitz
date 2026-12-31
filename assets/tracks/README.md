@@ -10,6 +10,8 @@ Shapes and pictures that belong to a single track. Scripts compute most of them.
 | `blacklight_veil/statues.py` | The swordsmen of the hall (`statue.glb`, `statue_high.glb`, `master.glb`), their swords (`katana.glb`, `hilt.glb`, `eyes.glb`), and the spirit cranes (`crane_*.glb`). It uses the helpers of `dragon.py` |
 | `blacklight_veil/signs.py` | `screens.png` (16 ads), `signs.png` (upright neon signs), and the fronts of buildings (`facade_*.png`, `highrise*.png`, `shops*.png`) |
 | `glorys_ascent/fan.py` | `fan.glb`, the three golden wings that turn in the mouth of Glory's Ascent's tube. It uses the helpers of `dragon.py`. `-- preview.png` also renders a picture of it |
+| `glorys_ascent/statues.py` | The swans along the road (`swan.glb`) and the Valkyries at the gates (`valkyrie.glb`) of Glory's Ascent. It uses the helpers of `dragon.py`. `-- preview.png` also renders a picture of them |
+| `glorys_ascent/banners.png`, `shield.png` | Two banners side by side, and a round shield: the pictures in `glorys_ascent/art/`, only smaller. Generated with Google's Nano Banana 3 through OpenRouter |
 | `blacklight_veil/mural.png` | The crane in UV paint, generated with Google's Nano Banana 3 (`google/gemini-nano-banana-3`) through OpenRouter |
 
 The pictures in `blacklight_veil/art/` (the ads in `ads_*.jpg`, `shops_source.jpg`, and `highrise_source.jpg`) were
@@ -24,6 +26,7 @@ blender --background --python assets/tracks/ember_caldera/dragon.py
 blender --background --python assets/tracks/ember_caldera/portal.py
 blender --background --python assets/tracks/blacklight_veil/statues.py
 blender --background --python assets/tracks/glorys_ascent/fan.py
+blender --background --python assets/tracks/glorys_ascent/statues.py
 python3 assets/tracks/blacklight_veil/signs.py
 ```
 
@@ -80,3 +83,22 @@ python3 assets/tracks/blacklight_veil/signs.py
 > speeding with light trails, pink and cyan. Bottom left: a giant glowing koi fish swimming between skyscrapers, purple.
 > Bottom right: a steaming plate of korean barbecue on a grill with flames and a happy cartoon pig chef, red. Bold vivid
 > neon advertising style, subjects centered, some empty space in the lower quarter.
+
+`glorys_ascent/art/banners_source.jpg`:
+
+> Game texture sheet, albedo map, split exactly in the middle into two flat rectangular cloth panels that touch each
+> other and fill the whole image from edge to edge, each half the image wide and the full image high. Left panel: deep
+> crimson velvet banner with a large elegant golden swan with raised wings, embroidered in gold thread, inside a laurel
+> wreath, above and below it bands of golden Viking knotwork, and a golden embroidered border along all edges of the
+> panel. Right panel: the same crimson velvet and golden border, with a large golden valknut symbol of three interlocked
+> triangles above a pair of spread golden wings. Symmetrical, heraldic, crisp. Strictly frontal orthographic view, the
+> cloth is completely flat, even lighting, no folds, no shadows, no perspective, no fringe, no pole, no background
+> visible, no text, no letters.
+
+`glorys_ascent/art/shield_source.jpg`:
+
+> Game texture, albedo map: the front of a single round Viking ceremonial shield, exactly centered, perfectly circular,
+> its rim touching all four edges of the square image. Crimson lacquered wood, wide golden rim with engraved knotwork
+> and evenly spaced golden rivets, and in the middle a golden emblem of a swan with spread wings around a round golden
+> boss. Strictly frontal orthographic view, flat even lighting, no cast shadows, no highlights, no perspective. The
+> corners outside of the shield are plain black. Symmetrical, crisp, heraldic, no text, no letters.

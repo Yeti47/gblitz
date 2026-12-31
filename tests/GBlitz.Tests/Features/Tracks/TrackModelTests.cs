@@ -50,9 +50,13 @@ public sealed class TrackModelTests
                 }
             }
 
-            // Normals of rock and land are smoothed. On sharp ridges far away, they can't match all faces around them.
+            // Normals of rock, land, and clouds are smoothed. On sharp ridges far away, they can't match all faces around them.
             var isSmoothed = blocks.All(mesh =>
-                mesh.Material.Surface is SurfaceKind.Rock or SurfaceKind.Snow or SurfaceKind.Land
+                mesh.Material.Surface
+                    is SurfaceKind.Rock
+                        or SurfaceKind.Snow
+                        or SurfaceKind.Land
+                        or SurfaceKind.Cloud
             );
             var allowed = isSmoothed ? faces / 100 : 0;
             Assert.True(reversed <= allowed, $"{blocks.Key}: {reversed} of {faces} faces");

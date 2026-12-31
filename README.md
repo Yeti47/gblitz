@@ -202,9 +202,9 @@ fit side by side, and gliders change from one to the other by driving on. Progre
 stretch it skips. Any road can also have hazard strips, which burn: they cost health for as long as a glider drives on
 them, but not while it is in the air. Booster rings do in the air what booster pads do on the ground.
 
-All of that is for the next track, Glory's Ascent: a golden road above the clouds, made for the Valkyrie Swan. Its layout
-and the land below the clouds are finished, but the golden palace above them is still missing, so players are not offered it
-yet; `--track glory` leads there.
+All of that is for the next track, Glory's Ascent: a golden road above the clouds, made for the Valkyrie Swan. Its layout,
+the land below the clouds, and the palace above them are finished, but the tube, the rainbow, and the fire still look plain, so
+players are not offered it yet; `--track glory` leads there.
 
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays
@@ -235,7 +235,7 @@ with `--start <seconds>`.
 
 Apart from the gliders, nearly everything is generated in code: the tracks, the worlds around them, and the platforms in
 the selection. The exceptions are the spirit of Blizzard Peak, the dragon and the tube portals of Ember Caldera, the statues, cranes, and images of Blacklight
-Veil, and the fan of Glory's Ascent, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
+Veil, and the fan and the statues of Glory's Ascent, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).

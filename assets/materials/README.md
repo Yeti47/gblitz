@@ -21,6 +21,9 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `roof_tiles` | The tiled roofs of Blacklight Veil |
 | `canopy` | The forests of Glory's Ascent, as seen from far above |
 | `meadow` | The clearings and river banks of Glory's Ascent |
+| `palace` | The walls of the palace of Glory's Ascent. A picture covers 36 m |
+| `gilded` | Everything carved in gold there: rails, arches, and the crowns of its towers |
+| `gilded_road` | The road of Glory's Ascent |
 
 Each folder has these files:
 
@@ -43,6 +46,14 @@ python3 assets/materials/build.py road    # or without a name, for all of them
 ```bash
 python3 assets/materials/regolith.py
 ```
+
+`gilded_road` has no original either: `gilded_road.py` computes golden hexagons with light in their seams. To rebuild it:
+
+```bash
+python3 assets/materials/gilded_road.py
+```
+
+`palace` and `gilded_road` have a fourth file, `light.png`: what shines, which is the windows and the seams.
 
 `fir` has no original either, and doesn't repeat: `fir.py` draws two boughs needle by needle. The alpha of `color.png` is
 their outline, and the green of `orm.png` is how likely snow lies there, instead of the roughness. To rebuild it:
@@ -186,3 +197,22 @@ Sunburst.
 > overcast lighting, no cast shadows, no perspective, no vignette. Realistic PBR material scan, evenly distributed
 > detail without any single eye-catching feature. The left and right edges and the top and bottom edges match perfectly
 > when repeated. No trees, no paths, no flowers in focus, no text, no objects.
+
+`palace`:
+
+> Seamless tileable game texture, albedo map: facade of a colossal golden palace in Norse mythology style, seen strictly
+> straight-on and orthographic. Four tall narrow pointed-arch windows per row, in two rows, glowing in warm bright
+> amber-white light, each framed by slender golden columns and carved gold arches. Between them walls of warm ivory
+> stone and brushed gold with bands of carved Viking knotwork, slim vertical ribs, small round shield medallions, and a
+> horizontal golden frieze of interlaced knotwork between the rows. Completely flat and even lighting, no cast shadows,
+> no perspective, no sky, no ground. Regular, architectural, precise, rich detail. The left and right edges and the top
+> and bottom edges match perfectly when repeated. No text, no runes, no letters, no people.
+
+`gilded`:
+
+> Seamless tileable game texture, albedo map: polished antique gold metal, carved in shallow relief with interlaced
+> Viking knotwork in broad ribbons, regular square repeat, with fine engraved lines along every ribbon and darker bronze
+> patina in the recesses between them. Strictly frontal orthographic view, completely flat and even lighting, no cast
+> shadows, no bright highlights, no reflections, no perspective, no vignette. Realistic PBR material scan, crisp, evenly
+> distributed detail without any single eye-catching feature. The left and right edges and the top and bottom edges
+> match perfectly when repeated. No text, no runes, no animals, no objects.

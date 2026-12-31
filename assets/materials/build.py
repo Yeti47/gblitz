@@ -18,6 +18,8 @@ from PIL import Image
 # relief: strength of the bumps
 # rough: roughness of the darkest and the brightest parts
 # metal: how metallic it is
+# gilt: only what is as yellow as gold is that metallic, and the rest isn't at all
+# light: how red windows are, from which on they shine (0 to 1); makes a light.png of what does
 MATERIALS = {
     "road": dict(size=2048, even=0.5, relief=2.2, rough=(0.62, 0.38), metal=0.0),
     "metal": dict(size=1024, even=0.6, relief=2.2, rough=(0.70, 0.38), metal=0.55),
@@ -33,6 +35,8 @@ MATERIALS = {
     "snow": dict(size=1024, even=0.8, relief=1.4, rough=(0.85, 0.60), metal=0.0),
     "canopy": dict(size=2048, even=0.75, relief=2.6, rough=(0.95, 0.80), metal=0.0),
     "meadow": dict(size=1024, even=0.75, relief=1.8, rough=(0.95, 0.80), metal=0.0),
+    "palace": dict(size=2048, even=0.0, relief=2.0, rough=(0.55, 0.30), metal=0.9, gilt=True, light=0.91),
+    "gilded": dict(size=1024, even=0.3, relief=3.0, rough=(0.55, 0.26), metal=1.0),
     "roof_tiles": dict(size=1024, even=0.5, relief=3.0, rough=(0.50, 0.30), metal=0.1),
 }
 SEAM = 48  # width of the transition at the edges (px)
@@ -76,8 +80,15 @@ def build(name):
     brightness = np.clip(0.5 + height / 5, 0, 1)
     dark, bright = settings["rough"]
     occlusion = np.clip(1 + np.minimum(height + 0.6, 0) * 0.25, 0.35, 1)
-    orm = np.stack([occlusion, dark + (bright - dark) * brightness, np.full_like(x, settings["metal"])], 2)
-    for file, values in (("color", color), ("normal", normal * 0.5 + 0.5), ("orm", orm)):
+    metal = np.full_like(x, settings["metal"])
+    if settings.get("gilt"):
+        yellow = (color[..., 0] - color[..., 2]) / np.maximum(color[..., 0], 0.05)
+        metal *= np.clip((blur(yellow, 1.5) - 0.28) / 0.17, 0, 1)
+    orm = np.stack([occlusion, dark + (bright - dark) * brightness, metal], 2)
+    files = {"color": color, "normal": normal * 0.5 + 0.5, "orm": orm}
+    if "light" in settings:
+        files["light"] = color * np.clip((blur(color[..., 0], 1.0) - settings["light"]) / 0.06, 0, 1)[..., None]
+    for file, values in files.items():
         if file != "color":
             values = cv2.resize(values.astype(np.float32), (size // 2, size // 2), interpolation=cv2.INTER_AREA)
         Image.fromarray((values * 255 + 0.5).astype(np.uint8)).save(folder / f"{file}.png", optimize=True)

@@ -9,6 +9,7 @@ public sealed class AscentWorldTests
 {
     private static readonly Track Track = new(GlorysAscent.Layout);
     private static readonly LandField Field = new(Track);
+    private static readonly CloudSea Clouds = new(Track, Field);
     private static readonly MeshData[] World = [.. new AscentWorld(Track).Build()];
 
     [Theory]
@@ -33,10 +34,12 @@ public sealed class AscentWorldTests
         }
     }
 
-    [Fact]
-    public void Land_FacesUpEverywhere()
+    [Theory]
+    [InlineData("Land")]
+    [InlineData("Clouds above")]
+    public void Surface_FacesUpEverywhere(string name)
     {
-        foreach (var mesh in World.Where(mesh => mesh.Name == "Land"))
+        foreach (var mesh in World.Where(mesh => mesh.Name == name))
         {
             for (var i = 0; i < mesh.Indices.Length; i += 3)
             {
@@ -98,13 +101,38 @@ public sealed class AscentWorldTests
                 for (var z = -40; z <= 40; z += 10)
                 {
                     var place = hole + new Vector2(x, z);
-                    Assert.True(CloudSea.HeightAt(place, isUpper: true) < CloudSea.Layer.Top - 10);
-                    Assert.True(
-                        CloudSea.HeightAt(place, isUpper: false) > CloudSea.Layer.Base + 10
-                    );
+                    Assert.True(Clouds.HeightAt(place, isUpper: true) < CloudSea.Layer.Top - 10);
+                    Assert.True(Clouds.HeightAt(place, isUpper: false) > CloudSea.Layer.Base + 10);
                 }
             }
         }
+    }
+
+    [Fact]
+    public void Clouds_StayBelowTheRoad_ExceptWhereItDivesThroughThem()
+    {
+        for (var at = 0f; at < Track.Length; at += 40)
+        {
+            var position = Track.FrameAt(at).Position;
+            if (position.Y > CloudSea.Layer.Top)
+            {
+                var clouds = Clouds.HeightAt(new Vector2(position.X, position.Z), isUpper: true);
+                Assert.True(clouds < position.Y - 10 || position.Y < 1420, $"{clouds} at {at}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("Palace walls")]
+    [InlineData("Palace stone")]
+    [InlineData("Viaduct pillars")]
+    public void Foundations_EndInsideTheClouds(string name)
+    {
+        var lowest = World
+            .Where(mesh => mesh.Name == name)
+            .SelectMany(mesh => mesh.Vertices)
+            .Min(vertex => vertex.Position.Y);
+        Assert.InRange(lowest, CloudSea.Layer.Base, CloudSea.Layer.Top - 50);
     }
 
     [Fact]

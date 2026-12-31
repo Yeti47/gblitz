@@ -5,6 +5,7 @@
 | `frostline.png` | Generated with Tencent's HY World 2.1 Panorama (`tencent/hy-world-2.1-panorama`) through OpenRouter, for the project's author |
 | `ember.png` | Generated with the same model as `frostline.png` |
 | `veil.png` | Made by `veil.py` from `veil_source.jpg`, which was generated with the same model as `frostline.png`. The script draws a much larger moon and a skyline |
+| `glory.png` | Made by `glory.py` from `glory_source.jpg`, which was generated with Google's Nano Banana 3 (`google/gemini-nano-banana-3`) through OpenRouter. The script closes its seam, and computes the sky above it |
 | `abyss.png` | Computed by `build.py`, without a source image |
 
 A sky is the upper half of a 360° panorama (equirectangular): all around from left to right, and from straight up to the
@@ -21,6 +22,9 @@ after a change, run `python3 assets/skies/build.py`.
 
 The moon in `veil.png` is 20 degrees high, like the light of Blacklight Veil. To rebuild it, run
 `python3 assets/skies/veil.py`.
+
+The sun in `glory.png` is 17.8 degrees high, like the light of Glory's Ascent in `AscentWorld.cs`. Its source is a strip around
+the horizon, 45 degrees high. To rebuild it, run `python3 assets/skies/glory.py`.
 
 ## Prompts
 
@@ -51,3 +55,16 @@ The moon in `veil.png` is 20 degrees high, like the light of Blacklight Veil. To
 > pale full moon, large and low, just above the skyline in the exact center of the image. Deep indigo to black sky with
 > thin drifting violet clouds and faint stars. The lower half is only flat dark city haze. Photorealistic, high-end
 > sci-fi game skybox, crisp detail, mystic atmosphere, no people, no vehicles, no text, no signs with letters.
+
+`glory_source.jpg` (aspect ratio 8:1, resolution 4K):
+
+> Extremely wide 360 degree panoramic strip of the sky above an endless sea of clouds at golden hour, the left and right
+> edges match when joined. A continuous chain of towering majestic cumulus clouds with crisp cauliflower tops rises
+> along the entire width, of very different heights, the tallest reaching two thirds of the image height, with gaps
+> between them. In the exact horizontal center, at one third of the image height, a brilliant golden sun with soft rays;
+> the clouds near it have blazing golden rims. Clouds are lit in gold, peach and rose on the sides towards the sun, with
+> mauve and slate-violet shadows; the clouds far from the sun, at the left and right ends, are fully lit from the front
+> in warm peach and gold. Behind them a clear luminous sky, warm gold near the center to soft coral and lilac at the
+> ends, becoming smooth lilac-violet at the top edge, with a few feathery pink cirrus streaks. The bottom edge is a
+> level bank of soft hazy peach clouds. Heavenly, glorious, photorealistic, high-end fantasy game skybox, crisp detail,
+> no mountains, no buildings, no birds, no people, no text, no borders.

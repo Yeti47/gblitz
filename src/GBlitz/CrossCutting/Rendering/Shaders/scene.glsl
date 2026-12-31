@@ -55,12 +55,16 @@ vec3 applyLayers(vec3 color, vec3 view, bool isEndless) {
 }
 
 // Fades distant things into the sky at the horizon.
-vec3 applyHaze(vec3 color, vec3 position) {
+vec3 applyAir(vec3 color, vec3 position) {
     vec3 view = position - scene.eye.xyz;
-    color = applyLayers(color, view, false);
     float amount = 1.0 - exp(-max(length(view) - scene.haze.y, 0.0) * scene.haze.x);
     vec3 air = scene.cloud.z > 0.0 ? mix(BelowClouds * 0.62, vec3(1.0), smoothstep(scene.cloud.x, scene.cloud.y, scene.eye.y)) : vec3(1.0);
     return mix(color, air * skyColor(normalize(vec3(view.x, 0.0, view.z) + 1e-5), 0.0), amount);
+}
+
+// Everything that lies between the eye and a place: clouds, mist, and air.
+vec3 applyHaze(vec3 color, vec3 position) {
+    return applyAir(applyLayers(color, position - scene.eye.xyz, false), position);
 }
 
 // What a surface reflects: the sky, and the ground below it.

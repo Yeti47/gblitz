@@ -180,7 +180,7 @@ public static class TrackRoster
         };
 
     /// <summary>
-    /// A golden road above the clouds. Not offered to players yet, because its world is still missing: only
+    /// A golden road above the clouds. Not offered to players yet, because parts of its world are still missing: only
     /// <see cref="Find"/> knows it, so `--track glory` leads there. Until then, it borrows the callout of another.
     /// </summary>
     public static TrackDesign GlorysAscent { get; } =
@@ -193,13 +193,13 @@ public static class TrackRoster
             Layout = Simulation.Tracks.GlorysAscent.Layout,
             CreateScenery = track => new AscentWorld(track),
             Creature = new FanDesign(),
-            // a low, golden sun
+            // matches assets/skies/glory.png: a low, golden sun
             Atmosphere = new Atmosphere
             {
-                SunDirection = new Vector3(0.62f, 0.40f, 0.70f),
+                SunDirection = AscentWorld.SunDirection,
                 Sun = new Vector3(6.2f, 4.1f, 2.4f),
-                Zenith = new Vector3(0.17f, 0.20f, 0.36f),
-                Horizon = new Vector3(0.88f, 0.55f, 0.36f),
+                Zenith = new Vector3(0.12f, 0.12f, 0.29f),
+                Horizon = new Vector3(0.78f, 0.43f, 0.28f),
                 Below = new Vector3(0.24f, 0.17f, 0.13f),
                 CloudLayer = CloudSea.Layer,
                 SunBelowClouds = 0.16f,
@@ -207,11 +207,17 @@ public static class TrackRoster
             },
             HazeDensity = 0.00018f,
             GroundHeight = AscentWorld.BelowEverything,
+            Road = "gilded_road",
+            RoadTint = new Vector3(1.8f, 2.2f, 2.9f),
+            Structure = "gilded",
+            StructureTint = new Vector3(2.7f, 2.5f, 2.1f),
             Lights = new Vector3(3.2f, 1.7f, 0.35f),
             Lines = new Vector3(1.5f, 0.85f, 0.2f),
             LampLight = new Vector3(46, 32, 16), // below the ground
             Particles = new Vector3(2.2f, 1.5f, 0.6f),
             Bloom = 0.7f,
+            HasOwnGate = true,
+            Bare = [(0, float.MaxValue)], // Roadside.cs has something better than poles
             Caves =
             [
                 (

@@ -118,7 +118,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
             Emissive = (SDL_GPUTexture*)textures[3],
             Material = new MaterialUniforms(
                 material.BaseColor,
-                new Vector4(material.Emissive, 0),
+                new Vector4(material.Emissive, material.EmissiveImage.IsEmpty ? 0 : 1),
                 new Vector4(material.Metallic, material.Roughness, 0, 0)
             ),
             Pass = material switch
