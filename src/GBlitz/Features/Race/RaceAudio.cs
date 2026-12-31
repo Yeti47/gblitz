@@ -32,6 +32,7 @@ internal sealed class RaceAudio
     private readonly int _lightImpact;
     private readonly int _heavyImpact;
     private readonly int _recharge;
+    private readonly int _burn;
     private readonly int _explosion;
     private readonly int _alarm;
     private readonly int _turbo;
@@ -73,6 +74,7 @@ internal sealed class RaceAudio
         _lightImpact = sounds.AddEffect("sounds/impact_light.wav");
         _heavyImpact = sounds.AddEffect("sounds/impact_heavy.wav");
         _recharge = sounds.AddLoop("sounds/recharge.wav");
+        _burn = sounds.AddLoop("sounds/burn.wav");
         _explosion = sounds.AddEffect("sounds/explosion.wav");
         _alarm = sounds.AddEffect("sounds/alarm.wav");
         _turbo = sounds.AddEffect("sounds/turbo.wav");
@@ -118,7 +120,8 @@ internal sealed class RaceAudio
             Charge: pose.PadCharge,
             Scrape: glider.Scraping != 0 ? Math.Clamp(pose.Speed / 60, 0, 1) : 0,
             Air: glider.IsAirborne ? 1 : 0,
-            Recharge: hull.IsRecharging ? 1 : 0
+            Recharge: hull.IsRecharging ? 1 : 0,
+            Burn: hull.IsBurning ? 1 : 0
         );
         _levels = Levels.Lerp(_levels, target, 1 - MathF.Exp(-Response * seconds));
         Apply();
@@ -197,7 +200,7 @@ internal sealed class RaceAudio
 
     private void Apply()
     {
-        var (power, speed, throttle, left, right, charge, scrape, air, recharge) = _levels;
+        var (power, speed, throttle, left, right, charge, scrape, air, recharge, burn) = _levels;
         // The turbine tells the speed by its pitch; the jets tell the throttle by their volume.
         _sounds.SetLoop(
             _engine,
@@ -221,6 +224,7 @@ internal sealed class RaceAudio
             SidePan * _scrapedSide
         );
         _sounds.SetLoop(_recharge, power * 0.45f * recharge, 0.9f + 0.2f * recharge);
+        _sounds.SetLoop(_burn, power * 0.6f * burn, 0.9f + 0.2f * speed);
     }
 
     private void PlayImpact(in Impact impact, Glider glider)
@@ -256,7 +260,8 @@ internal sealed class RaceAudio
         float Charge,
         float Scrape,
         float Air,
-        float Recharge
+        float Recharge,
+        float Burn
     )
     {
         public static Levels Lerp(in Levels a, in Levels b, float amount) =>
@@ -269,7 +274,8 @@ internal sealed class RaceAudio
                 float.Lerp(a.Charge, b.Charge, amount),
                 float.Lerp(a.Scrape, b.Scrape, amount),
                 float.Lerp(a.Air, b.Air, amount),
-                float.Lerp(a.Recharge, b.Recharge, amount)
+                float.Lerp(a.Recharge, b.Recharge, amount),
+                float.Lerp(a.Burn, b.Burn, amount)
             );
     }
 }

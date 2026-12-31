@@ -1,7 +1,7 @@
 namespace GBlitz.Simulation.Gliders;
 
 /// <summary>
-/// The push from a booster pad on the track. It lasts a little longer than the contact, costs nothing, and is the same for
+/// The push from a booster pad on the track, or a booster ring above it. It lasts a little longer than the contact, costs nothing, and is the same for
 /// every glider.
 /// </summary>
 public sealed class PadBoost
@@ -20,7 +20,7 @@ public sealed class PadBoost
     /// <summary>It is pushing right now.</summary>
     public bool IsActive => _secondsLeft > 0;
 
-    /// <summary>How many pads were hit. When this rises, it has just happened.</summary>
+    /// <summary>How many pads and rings were hit. When this rises, it has just happened.</summary>
     public int Uses { get; private set; }
 
     /// <summary>Advances by one step.</summary>
@@ -35,6 +35,13 @@ public sealed class PadBoost
         }
 
         _wasOnPad = isOnPad;
+    }
+
+    /// <summary>Flew through a ring: starts a push, or the same one all over again.</summary>
+    internal void Trigger()
+    {
+        _secondsLeft = Seconds;
+        Uses++;
     }
 
     /// <summary>Ends a push early.</summary>

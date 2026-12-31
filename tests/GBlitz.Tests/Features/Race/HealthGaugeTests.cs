@@ -36,6 +36,22 @@ public sealed class HealthGaugeTests
     }
 
     [Fact]
+    public void Burning_TurnsThePictureRed_UntilItIsOver()
+    {
+        for (var i = 0; i < 50; i++)
+        {
+            _hull.Burn(isOnHazard: true, 0.01f);
+            _gauge.Update(_hull, 0.01f);
+        }
+
+        Assert.True(_gauge.Alarm > 0.4f);
+
+        _hull.Burn(isOnHazard: false, 0.01f);
+        Run(2);
+        Assert.Equal(0, _gauge.Alarm, tolerance: 0.001f);
+    }
+
+    [Fact]
     public void SpentHealth_IsShown_ButIsNoReasonForAlarm()
     {
         _hull.Spend(0.2f);

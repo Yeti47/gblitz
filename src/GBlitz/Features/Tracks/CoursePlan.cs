@@ -10,6 +10,7 @@ internal sealed class CoursePlan
     private const float Spacing = 45; // metres between the points of the line
 
     private readonly Vector2[] _line;
+    private readonly Vector2[][] _shortcuts;
     private readonly bool[] _isRoad; // without one, there is a gap to jump over
     private readonly Vector2 _right;
     private readonly Vector2 _forward;
@@ -30,6 +31,12 @@ internal sealed class CoursePlan
             .ToArray();
         _line = [.. frames.Select(frame => Direction(frame.Position))];
         _isRoad = [.. frames.Select(frame => frame.HasSurface)];
+        _shortcuts =
+        [
+            .. track.Layout.Shortcuts.Select(
+                (shortcut, i) => PointsAlong(track, shortcut, road: i + 1)
+            ),
+        ];
         _low = _line.Aggregate(Vector2.Min);
         var extent = _line.Aggregate(Vector2.Max) - _low;
         _scale = size / MathF.Max(extent.X, extent.Y);
@@ -49,6 +56,15 @@ internal sealed class CoursePlan
     {
         for (var layer = 0; layer < 2; layer++)
         {
+            foreach (var shortcut in _shortcuts)
+            {
+                for (var i = 0; i < shortcut.Length - 1; i++)
+                {
+                    var (from, to) = (At(corner, shortcut[i]), At(corner, shortcut[i + 1]));
+                    canvas.Line(from, to, layer == 0 ? 11 : 3, layer == 0 ? outline : line);
+                }
+            }
+
             for (var i = 0; i < _line.Length; i++)
             {
                 var next = (i + 1) % _line.Length;
@@ -88,6 +104,18 @@ internal sealed class CoursePlan
     /// <returns>The same direction on the canvas, as long as it is seen from above.</returns>
     public Vector2 Direction(Vector3 direction) =>
         new(Vector2.Dot(Flat(direction), _right), -Vector2.Dot(Flat(direction), _forward));
+
+    private Vector2[] PointsAlong(Track track, Shortcut shortcut, int road)
+    {
+        var count = Math.Max(1, (int)(track.LengthOf(road) / Spacing));
+        var step = (shortcut.End - shortcut.Start) / count;
+        return
+        [
+            .. Enumerable
+                .Range(0, count + 1)
+                .Select(i => Direction(track.FrameAt(shortcut.Start + i * step, road).Position)),
+        ];
+    }
 
     private Vector2 At(Vector2 corner, Vector2 point) => corner + (point - _low) * _scale;
 

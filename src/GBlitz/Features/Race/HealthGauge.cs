@@ -16,6 +16,11 @@ internal sealed class HealthGauge
     private const float PulseBase = 0.28f;
     private const float PulseStrength = 0.17f;
 
+    // for as long as the surface burns: strong enough to look for a way out
+    private const float BurnGlow = 0.55f;
+    private const float BurnResponse = 9; // per second
+
+    private float _burn;
     private float _spent;
     private float _hold;
     private float _flash;
@@ -29,7 +34,7 @@ internal sealed class HealthGauge
     public float Recent { get; private set; } = 1;
 
     /// <summary>How red the picture should get, from 0 to 1.</summary>
-    public float Alarm => Math.Clamp(MathF.Max(_flash, _pulse), 0, 1);
+    public float Alarm => Math.Clamp(MathF.Max(MathF.Max(_flash, _pulse), _burn), 0, 1);
 
     /// <summary>Follows the hull.</summary>
     /// <param name="hull">The hull.</param>
@@ -52,6 +57,8 @@ internal sealed class HealthGauge
             _flash = MathF.Min(1, _flash + damage * FlashPerLoss);
         }
 
+        var burn = hull.IsBurning ? BurnGlow : 0;
+        _burn += (burn - _burn) * (1 - MathF.Exp(-BurnResponse * seconds));
         Recent = MathF.Max(Health, _hold > 0 ? Recent : Recent - DrainRate * seconds);
         _time = hull.IsCritical ? _time + seconds : 0;
         _pulse = hull.IsCritical

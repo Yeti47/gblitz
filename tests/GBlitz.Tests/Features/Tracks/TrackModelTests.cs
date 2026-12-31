@@ -8,9 +8,13 @@ namespace GBlitz.Tests.Features.Tracks;
 
 public sealed class TrackModelTests
 {
+    // the last one isn't offered to players yet, but can be driven on
+    private static IEnumerable<TrackDesign> Designs =>
+        TrackRoster.All.Append(TrackRoster.GlorysAscent);
+
     // generating them takes a moment, so all tests share them
     private static readonly Dictionary<string, (Track Track, ModelData Model)> Worlds =
-        TrackRoster.All.ToDictionary(
+        Designs.ToDictionary(
             design => design.Name,
             design =>
             {
@@ -21,7 +25,7 @@ public sealed class TrackModelTests
             }
         );
 
-    public static TheoryData<string> Names => [.. TrackRoster.All.Select(design => design.Name)];
+    public static TheoryData<string> Names => [.. Designs.Select(design => design.Name)];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -60,7 +64,7 @@ public sealed class TrackModelTests
     public void Surface_LiesWhereThePhysicsExpectIt_AndLeavesGapsOpen(string name)
     {
         var (track, model) = Worlds[name];
-        var surface = model.Meshes.Single(mesh => mesh.Material.Surface == SurfaceKind.Track);
+        var surface = model.Meshes.Single(mesh => mesh.Name == "Surface");
         foreach (var vertex in surface.Vertices)
         {
             var location = track.Locate(vertex.Position, vertex.Uv.Y);
@@ -71,6 +75,51 @@ public sealed class TrackModelTests
                 ),
                 $"surface at {vertex.Uv.Y} m"
             );
+        }
+    }
+
+    [Fact]
+    public void Shortcut_IsDrawnWhereThePhysicsExpectIt_ButNotOnTopOfTheLap()
+    {
+        var (track, model) = Worlds[TrackRoster.GlorysAscent.Name];
+        var shortcut = Assert.Single(track.Layout.Shortcuts);
+        var scale = (shortcut.End - shortcut.Start) / track.LengthOf(1);
+
+        var surface = model.Meshes.Single(mesh => mesh.Name == "Shortcuts");
+        foreach (var corners in surface.Indices.Chunk(3))
+        {
+            var vertices = corners.Select(index => surface.Vertices[index]).ToArray();
+            var middle = vertices.Aggregate(Vector3.Zero, (sum, v) => sum + v.Position) / 3;
+            var distance = shortcut.Start + (vertices[0].Uv.Y - shortcut.Start) * scale;
+            var location = track.Locate(middle, distance, road: 1);
+
+            Assert.Equal(0, location.Height, tolerance: 0.05f);
+            Assert.InRange(MathF.Abs(location.Lateral), 0, shortcut.HalfWidth + 0.01f);
+            Assert.False(
+                track.TryFindOtherRoad(middle, location, margin: 0.5f, out _),
+                $"twice at {distance}"
+            );
+        }
+    }
+
+    [Fact]
+    public void Rails_LeaveTheWayToTheShortcutOpen()
+    {
+        const float middleOfTheFork = GlorysAscent.ForkStart + 30;
+        var (track, model) = Worlds[TrackRoster.GlorysAscent.Name];
+        foreach (var mesh in model.Meshes.Where(mesh => mesh.Name is "Structure" or "Lights"))
+        {
+            foreach (var vertex in mesh.Vertices)
+            {
+                var place = track.Locate(vertex.Position, middleOfTheFork);
+                Assert.False(
+                    // it only looks around the place it is given
+                    MathF.Abs(place.Distance - middleOfTheFork) < 10
+                        && place.Height is > 0.1f and < 5
+                        && MathF.Abs(place.Lateral) < place.Frame.HalfWidth - 0.1f,
+                    $"{mesh.Name} at {vertex.Position}"
+                );
+            }
         }
     }
 

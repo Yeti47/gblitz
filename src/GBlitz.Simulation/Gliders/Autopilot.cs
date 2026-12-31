@@ -50,10 +50,24 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     // A ramp has to carry a glider this much farther than its gap is long. Otherwise, it jumps, too.
     private const float RampReserve = 1.05f;
 
+    // In a tube: looks this far ahead for pillars, and keeps this much room beside them.
+    private const float PillarSeconds = 2.2f;
+    private const float PillarMargin = 4;
+    private const float ForkSeconds = 2.5f; // before a shortcut, it moves over to it
+    private const float ForkMargin = 5; // but stays this far from the rail
+
+    // In the air, on a track with booster rings: looks this far ahead, which is more than from one ring to the next, and
+    // stays this far inside of them.
+    private const float RingSeconds = 1.5f;
+    private const float RingMargin = 3.5f;
+
     private readonly FloatingRock[] _rocks = [.. track.Layout.Rocks];
 
     // The glider only knows its place on the ground, so the pilot keeps track of it during a flight.
     private float _distance;
+
+    /// <summary>Takes every shortcut, whatever that costs. Otherwise, it stays on the lap.</summary>
+    public bool TakesShortcuts { get; init; }
 
     /// <summary>Decides what to do in the glider's current situation.</summary>
     /// <param name="glider">The glider.</param>
@@ -61,17 +75,22 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     public GliderInput Decide(Glider glider)
     {
         _distance = glider.IsAirborne
-            ? track.Locate(glider.Position, _distance).Distance
+            ? track.Locate(glider.Position, _distance, glider.Road).Distance
             : glider.Distance;
         var speed = MathF.Max(glider.Speed, 0);
-        var ahead = track.FrameAt(_distance + ReactionDistance + speed * LookaheadSeconds);
-        // In a tube, there is no need to come down: it stays about as far up the wall as it is, drifting back to the floor.
-        var lane = ahead.IsCurled
-            ? track.Locate(glider.Position, _distance).Lateral * WallShare
-            : Lane(glider, speed);
+        var reaction = ReactionDistance + speed * LookaheadSeconds;
+        var road = glider.Road != 0 ? glider.Road : ForkAhead(reaction);
+        var ahead = track.FrameAt(_distance + reaction * ProgressPerMetre(road), road);
+        var lane =
+            road != 0 ? 0
+            : ahead.IsCurled ? PastPillars(glider, speed)
+            : TowardsFork(speed) ?? Lane(glider, speed);
         var target = ahead.At(lane).Position;
         var direction = Vector3.Normalize(target - glider.Position);
-        var steer = Math.Clamp(Vector3.Dot(direction, glider.Right) * SteerGain, -1, 1);
+        var steer =
+            glider.IsAirborne && !track.Rings.IsEmpty && road == 0
+                ? SteerInAir(glider, AimInAir(glider, speed))
+                : Math.Clamp(Vector3.Dot(direction, glider.Right) * SteerGain, -1, 1);
         var limit = SpeedLimit(_distance, speed);
         var pads = glider.IsAirborne
             ? glider.ClimbRate < 0 && IsOverGap(glider)
@@ -90,6 +109,150 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
             LeftTrigger: pads || slide < 0,
             RightTrigger: pads || slide > 0
         );
+    }
+
+    /// <summary>How much progress on the lap a metre on a road is.</summary>
+    private float ProgressPerMetre(int road)
+    {
+        if (road == 0)
+        {
+            return 1;
+        }
+
+        var shortcut = track.Layout.Shortcuts[road - 1];
+        return (shortcut.End - shortcut.Start) / track.LengthOf(road);
+    }
+
+    /// <summary>The shortcut that begins before the place it steers for, if it is about to take one. 0 is the lap.</summary>
+    private int ForkAhead(float reaction)
+    {
+        for (var i = 0; TakesShortcuts && i < track.Layout.Shortcuts.Count; i++)
+        {
+            var passed = track.Difference(track.Layout.Shortcuts[i].Start, _distance + reaction);
+            if (passed is > 0 and < Shortcut.JunctionLength)
+            {
+                return i + 1;
+            }
+        }
+
+        return 0;
+    }
+
+    /// <summary>The lane that leads to the next shortcut, as soon as the lap is wide enough.</summary>
+    private float? TowardsFork(float speed)
+    {
+        for (var i = 0; TakesShortcuts && i < track.Layout.Shortcuts.Count; i++)
+        {
+            var shortcut = track.Layout.Shortcuts[i];
+            var ahead = track.Difference(_distance, shortcut.Start);
+            if (ahead > 0 && ahead < speed * ForkSeconds)
+            {
+                var room = track.FrameAt(_distance).HalfWidth - ForkMargin;
+                return Math.Clamp(shortcut.Lateral, -room, room);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Where to fly to: through the next booster ring, on the side that is closest, and after the last one to the middle
+    /// of the track.
+    /// </summary>
+    private Vector3 AimInAir(Glider glider, float speed)
+    {
+        var aim = track.FrameAt(_distance + speed * RingSeconds).Position;
+        var nearest = speed * RingSeconds;
+        foreach (var ring in track.Rings)
+        {
+            var offset = glider.Position - ring.Center;
+            var ahead = -Vector3.Dot(offset, ring.Forward);
+            if (ahead > 0 && ahead < nearest)
+            {
+                var right = Vector3.Cross(ring.Forward, ring.Up);
+                var room = ring.Radius - RingMargin;
+                var aside = Math.Clamp(Vector3.Dot(offset, right), -room, room);
+                (aim, nearest) = (ring.Center + right * aside, ahead);
+            }
+        }
+
+        return aim;
+    }
+
+    /// <summary>
+    /// In the air, a glider follows its nose only slowly. So what has to point at the target is its movement, and the nose
+    /// leads by as much as that is still off.
+    /// </summary>
+    private static float SteerInAir(Glider glider, Vector3 aim)
+    {
+        const float lead = 2;
+        var up = glider.GravityUp;
+        var travel = Vector3.Normalize(glider.Velocity - up * glider.ClimbRate);
+        var right = Vector3.Cross(travel, up);
+        var offset = aim - glider.Position;
+        var error = MathF.Atan2(Vector3.Dot(offset, right), Vector3.Dot(offset, travel));
+        var nose = Vector3.Dot(glider.Forward, right);
+        return Math.Clamp((error * lead - nose) * SteerGain, -1, 1);
+    }
+
+    /// <summary>
+    /// The way through a tube. There is no need to come down: it stays about as far up the wall as it is, drifting back to
+    /// the floor, unless there is a pillar in that lane.
+    /// </summary>
+    private float PastPillars(Glider glider, float speed)
+    {
+        var place = track.Locate(glider.Position, _distance);
+        var (best, bestCost) = (place.Lateral * WallShare, float.MaxValue);
+        var reach = MathF.Floor(place.Frame.HalfWidth);
+        for (var lane = -reach; lane <= reach; lane++)
+        {
+            var isBlocked = IsBlocked(place.Frame, lane, glider.Clock, speed);
+            var cost = MathF.Abs(place.Frame.Across(place.Lateral * WallShare, lane));
+            if (!isBlocked && cost < bestCost)
+            {
+                (best, bestCost) = (lane, cost);
+            }
+        }
+
+        return bestCost <= 1 ? place.Lateral * WallShare : best;
+    }
+
+    /// <summary>Whether there is a pillar in a lane of a tube, or will be a fan's blade when the glider gets there.</summary>
+    private bool IsBlocked(in TrackFrame here, float lane, float clock, float speed)
+    {
+        foreach (var pillar in track.Obstacles)
+        {
+            if (IsInLane(pillar, here))
+            {
+                return true;
+            }
+        }
+
+        foreach (var fan in track.Fans)
+        {
+            // from further away, the tube is still open, and its frame doesn't know that lanes meet at the top
+            var frame = track.FrameAt(fan.Distance);
+            var ahead = track.Difference(_distance, fan.Distance);
+            var arrival = clock + MathF.Max(ahead, 0) / MathF.Max(speed, MinBladeSpeed);
+            for (var blade = 0; blade < Fan.Blades; blade++)
+            {
+                if (IsInLane(fan.BladeAt(blade, arrival), frame))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+
+        bool IsInLane(in Obstacle obstacle, in TrackFrame frame)
+        {
+            var ahead = track.Difference(_distance, obstacle.Distance);
+            var room = MathF.Abs(frame.Across(obstacle.Lateral, lane)) - obstacle.Width / 2;
+            return ahead > -ObstacleClearance - obstacle.Length / 2
+                && ahead < MathF.Max(speed, MinBladeSpeed) * PillarSeconds
+                && room < PillarMargin;
+        }
     }
 
     /// <summary>The gap being flown across, if its far side lies beside the line of the jump.</summary>

@@ -101,9 +101,11 @@ public readonly record struct TrackFrame(
 /// <param name="Lateral">Across the track, along its surface; positive is right.</param>
 /// <param name="Height">Above the surface.</param>
 /// <param name="Frame">The surface right below: tilted with it, and positioned on it.</param>
+/// <param name="Road">Which road it is on: 0 is the lap itself, 1 its first shortcut, and so on.</param>
 public readonly record struct TrackLocation(
     float Distance,
     float Lateral,
     float Height,
-    TrackFrame Frame
+    TrackFrame Frame,
+    int Road = 0
 );

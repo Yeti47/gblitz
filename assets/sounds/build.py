@@ -186,3 +186,8 @@ t = times(0.8)
 zap = noise(0.8, band(700, 8000, 0.7)) * np.exp(-14 * t) * (1 + 0.6 * np.sign(tone(t, 47, 0)))
 rise = sum(sweep(t, 190 * n, 760 * n, 7) / n ** 1.2 for n in (1, 2, 3, 4)) * (1 - np.exp(-90 * t)) * np.exp(-4.5 * t)
 shot("booster_pad", np.tanh(0.8 * zap + 0.9 * rise + 1.5 * sweep(t, 190, 48, 12) * np.exp(-9 * t)), 0.85)
+
+# Burning: the roar of a fire right below the hull, with embers that crackle.
+roar = noise(2, band(90, 1300, 1.2)) * (1 + 0.4 * noise(2, band(3, 14)).clip(-2, 2))
+crackle = noise(2, band(1400, 9000, 0.4)) * (noise(2, band(25, 120)) > 1.5)
+loop("burn", np.tanh(0.9 * roar + 0.8 * crackle), 0.18)

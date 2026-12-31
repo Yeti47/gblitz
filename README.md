@@ -197,9 +197,18 @@ They can also widen for a stretch (`WideStretches`), like the slope of Blizzard 
 as the rest of the track, or the straight behind its hairpin, where shortcuts land. Obstacles up to 3 m high are meant to be jumped over, and announced by orange arrows. Taller ones
 are meant to be passed by.
 
+A layout can have shortcuts: roads that leave the lap and come back to it further on. The lap widens there, so that both
+fit side by side, and gliders change from one to the other by driving on. Progress on a shortcut counts like that on the
+stretch it skips. Any road can also have hazard strips, which burn: they cost health for as long as a glider drives on
+them, but not while it is in the air. Booster rings do in the air what booster pads do on the ground.
+
+All of that is for the next track, Glory's Ascent: a golden road above the clouds, made for the Valkyrie Swan. Its layout
+is finished, but its world is still missing, so players are not offered it yet; `--track glory` leads there.
+
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays
-will meet it where the player did.
+will meet it where the player did. The same goes for fans (`Fan.cs`), which turn inside of tubes. Their blades are solid,
+like pillars that move.
 
 A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of
 bends, climbs, and twists (`DarkAbyss.cs`). Its looks are in `GBlitz/Features/Tracks`: `TrackRoster.cs` says which faction
@@ -224,8 +233,8 @@ to far; and pixels skip lamps that don't reach them. Check a new world with `--b
 with `--start <seconds>`.
 
 Apart from the gliders, nearly everything is generated in code: the tracks, the worlds around them, and the platforms in
-the selection. The exceptions are the spirit of Blizzard Peak, the dragon and the tube portals of Ember Caldera, and the statues, cranes, and images of Blacklight
-Veil, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
+the selection. The exceptions are the spirit of Blizzard Peak, the dragon and the tube portals of Ember Caldera, the statues, cranes, and images of Blacklight
+Veil, and the fan of Glory's Ascent, which the scripts in [`assets/tracks`](assets/tracks/README.md) build. Their
 surfaces come from [`assets/materials`](assets/materials/README.md), and the skies behind the tracks from
 [`assets/skies`](assets/skies/README.md). The crests in the floors, the talons, the mountains, and the city are made by
 the scripts in [`assets/factions`](assets/factions/README.md).

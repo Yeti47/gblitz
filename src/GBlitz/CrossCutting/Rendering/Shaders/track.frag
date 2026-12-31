@@ -14,7 +14,8 @@ layout(location = 0) centroid in vec3 inPosition;
 layout(location = 1) centroid in vec3 inNormal;
 layout(location = 2) centroid in vec4 inTrack; // x: half the track's width, y: 1 where a jump is coming up,
                                                // z, w: centre and half width of a recharge strip, w is 0 without one,
-                                               // and negative under snow: -1 where that covers everything
+                                               // and negative under snow: -1 where that covers everything.
+                                               // With a y of -1, the strip burns instead
 layout(location = 3) centroid in vec2 inUv;    // metres from the centre line, metres from the start line
 layout(location = 0) out vec4 outColor;
 
@@ -66,11 +67,23 @@ void main() {
     }
     // orange arrows ahead of a jump, pointing in driving direction
     float arrow = line(repeat(along + abs(across) * 0.9, 12.0), 1.1, pixel.x + pixel.y) * coarse * step(1.4, side);
-    glow += vec3(1.0, 0.30, 0.03) * arrow * inTrack.y * 0.9;
+    glow += vec3(1.0, 0.30, 0.03) * arrow * max(inTrack.y, 0.0) * 0.9;
     // ticks along both edges: something close by to see the speed against
     float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
     albedo = mix(albedo, mix(vec3(0.55, 0.70, 0.85), vec3(0.10, 0.32, 0.55), snow), tick * paint);
-    if (inTrack.w > 0.0) {
+    if (inTrack.w > 0.0 && inTrack.y < 0.0) {
+        // Fire below a crust that breaks up again and again. Bright edges and ends: where it starts must be clear from afar.
+        float time = scene.haze.w;
+        float inside = clamp((inTrack.w - abs(across - inTrack.z)) / pixel.x + 0.5, 0.0, 1.0) * -inTrack.y;
+        vec2 place = vec2(across, along) * 0.24;
+        vec2 push = vec2(billows(place * 0.6 + time * 0.13), billows(place * 0.6 + 5.2 - time * 0.11)) - 0.5;
+        float veins = 1.0 - abs(2.0 * billows(place + push * 1.8 + vec2(0.0, time * 0.10)) - 1.0);
+        float heat = smoothstep(0.80, 1.0, veins) * (0.4 + 0.9 * billows(place * 0.35 - time * 0.21));
+        float rim = line(abs(across - inTrack.z) - inTrack.w + 0.35, 0.3, pixel.x) + line(inTrack.y + 0.5, 0.35, fwidth(inTrack.y) + 1e-4);
+        albedo = mix(albedo, vec3(0.035, 0.012, 0.008), inside);
+        roughness = mix(roughness, 0.9, inside);
+        glow = mix(glow, vec3(0.16, 0.012, 0.003) + vec3(1.9, 0.38, 0.03) * heat + vec3(1.6, 0.22, 0.02) * min(rim, 1.0), inside);
+    } else if (inTrack.w > 0.0) {
         // recharge strip: a green lane with chevrons in driving direction
         float beside = across - inTrack.z, inside = clamp((inTrack.w - abs(beside)) / pixel.x + 0.5, 0.0, 1.0);
         float chevron = line(repeat(along + abs(beside) * 0.8, 6.0), 0.8, pixel.x + pixel.y) * step(abs(beside), inTrack.w - 0.7);

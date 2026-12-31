@@ -2,6 +2,7 @@ using System.Numerics;
 using GBlitz.CrossCutting.Rendering;
 using GBlitz.Features.Factions;
 using GBlitz.Features.Tracks.Abyss;
+using GBlitz.Features.Tracks.Ascent;
 using GBlitz.Features.Tracks.Caldera;
 using GBlitz.Features.Tracks.Peak;
 using GBlitz.Features.Tracks.Veil;
@@ -178,6 +179,45 @@ public static class TrackRoster
             ],
         };
 
+    /// <summary>
+    /// A golden road above the clouds. Not offered to players yet, because its world is still missing: only
+    /// <see cref="Find"/> knows it, so `--track glory` leads there. Until then, it borrows the callout of another.
+    /// </summary>
+    public static TrackDesign GlorysAscent { get; } =
+        new()
+        {
+            Faction = TalonFederation.Faction,
+            Description = "Through sacred fire, down to earth, and off the rainbow into the sky.",
+            Callout = "announcer/blizzard_peak.wav",
+            Music = "music/glorys-ascent.mp3",
+            Layout = Simulation.Tracks.GlorysAscent.Layout,
+            CreateScenery = track => new AscentWorld(track),
+            Creature = new FanDesign(),
+            // a low, golden sun
+            Atmosphere = new Atmosphere
+            {
+                SunDirection = new Vector3(0.62f, 0.34f, 0.70f),
+                Sun = new Vector3(6.2f, 3.9f, 2.1f),
+                Zenith = new Vector3(0.20f, 0.15f, 0.30f),
+                Horizon = new Vector3(0.85f, 0.46f, 0.30f),
+                Below = new Vector3(0.30f, 0.17f, 0.13f),
+            },
+            HazeDensity = 0.00035f,
+            GroundHeight = AscentWorld.BelowEverything,
+            Lights = new Vector3(3.2f, 1.7f, 0.35f),
+            Lines = new Vector3(1.5f, 0.85f, 0.2f),
+            LampLight = new Vector3(46, 32, 16), // below the ground
+            Particles = new Vector3(2.2f, 1.5f, 0.6f),
+            Bloom = 0.7f,
+            Caves =
+            [
+                (
+                    Simulation.Tracks.GlorysAscent.GroundEntry - 60,
+                    Simulation.Tracks.GlorysAscent.GroundExit + 60
+                ),
+            ],
+        };
+
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } =
     [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil];
@@ -188,7 +228,8 @@ public static class TrackRoster
     /// <exception cref="ArgumentException">There is no such track, or more than one.</exception>
     public static TrackDesign Find(string name)
     {
-        var matches = All.Append(TestTube)
+        var matches = All.Append(GlorysAscent)
+            .Append(TestTube)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]

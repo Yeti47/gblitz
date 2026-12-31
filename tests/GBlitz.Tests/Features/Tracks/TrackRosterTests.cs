@@ -27,8 +27,11 @@ public sealed class TrackRosterTests
     [Fact]
     public void EveryTrack_HasItsOwnMusic()
     {
-        Assert.Distinct(TrackRoster.All.Select(track => track.Music));
-        Assert.All(TrackRoster.All, track =>
+        // the last one isn't offered to players yet
+        TrackDesign[] tracks = [.. TrackRoster.All, TrackRoster.GlorysAscent];
+
+        Assert.Distinct(tracks.Select(track => track.Music));
+        Assert.All(tracks, track =>
             Assert.True(
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "Assets", track.Music)),
                 track.Music

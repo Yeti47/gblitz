@@ -9,6 +9,7 @@ Shapes and pictures that belong to a single track. Scripts compute most of them.
 | `ember_caldera/portal.py` | `portal.glb`, the claws around the mouths of the lava tube. It uses the helpers of `dragon.py` |
 | `blacklight_veil/statues.py` | The swordsmen of the hall (`statue.glb`, `statue_high.glb`, `master.glb`), their swords (`katana.glb`, `hilt.glb`, `eyes.glb`), and the spirit cranes (`crane_*.glb`). It uses the helpers of `dragon.py` |
 | `blacklight_veil/signs.py` | `screens.png` (16 ads), `signs.png` (upright neon signs), and the fronts of buildings (`facade_*.png`, `highrise*.png`, `shops*.png`) |
+| `glorys_ascent/fan.py` | `fan.glb`, the three golden wings that turn in the mouth of Glory's Ascent's tube. It uses the helpers of `dragon.py`. `-- preview.png` also renders a picture of it |
 | `blacklight_veil/mural.png` | The crane in UV paint, generated with Google's Nano Banana 3 (`google/gemini-nano-banana-3`) through OpenRouter |
 
 The pictures in `blacklight_veil/art/` (the ads in `ads_*.jpg`, `shops_source.jpg`, and `highrise_source.jpg`) were
@@ -22,6 +23,7 @@ blender --background --python assets/tracks/blizzard_peak/spirit.py
 blender --background --python assets/tracks/ember_caldera/dragon.py
 blender --background --python assets/tracks/ember_caldera/portal.py
 blender --background --python assets/tracks/blacklight_veil/statues.py
+blender --background --python assets/tracks/glorys_ascent/fan.py
 python3 assets/tracks/blacklight_veil/signs.py
 ```
 

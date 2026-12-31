@@ -2,7 +2,9 @@ using System.Numerics;
 
 namespace GBlitz.Simulation.Tracks;
 
-/// <summary>A track that can be driven on: a closed ribbon in space, banked in its curves.</summary>
+/// <summary>
+/// A track that can be driven on: a closed ribbon in space, banked in its curves, and shortcuts that leave it and come back.
+/// </summary>
 public sealed class Track
 {
     /// <summary>Height of the rails along both edges, above the surface.</summary>
@@ -28,16 +30,20 @@ public sealed class Track
     // Closer to the direction of gravity than this (18 degrees), there is no telling which way is up.
     private const float MaxSteepness = 0.95f;
 
-    // Between two surfaces that face each other like this, only one can be below a glider.
-    private const float MinAgreement = 0.5f;
+    // Where two roads overlap, they are this level with each other.
+    private const float MaxRoadStep = 1;
+    private const float RoadTolerance = 0.5f; // metres: a shortcut's own ends belong to both
 
-    private readonly TrackFrame[] _frames;
+    private readonly Ribbon[] _roads; // the lap, followed by the shortcuts
     private readonly Obstacle[] _obstacles;
     private readonly TrackGap[] _gaps;
     private readonly Blade[] _blades;
+    private readonly Fan[] _fans;
     private readonly RechargeStrip[] _rechargeStrips;
     private readonly BoosterPad[] _boosterPads;
+    private readonly HazardStrip[] _hazards;
     private readonly Rock[] _rocks;
+    private readonly RingPlace[] _rings;
     private readonly float _spacing;
     private readonly Tube[] _tubes;
 
@@ -57,8 +63,10 @@ public sealed class Track
         _obstacles = [.. layout.Obstacles];
         _gaps = [.. layout.Gaps];
         _blades = [.. layout.Blades];
+        _fans = [.. layout.Fans];
         _rechargeStrips = [.. layout.RechargeStrips];
         _boosterPads = [.. layout.BoosterPads];
+        _hazards = [.. layout.HazardStrips];
         _tubes = [.. layout.Tubes];
         CheckTubes(layout);
         CheckWideStretches(layout);
@@ -74,9 +82,12 @@ public sealed class Track
             );
         }
 
-        _frames = BuildFrames(samples);
+        CheckShortcuts(layout, length);
+        var frames = BuildFrames(samples);
+        var lap = new Ribbon(frames, 0, 0, _spacing, _spacing, isLoop: true);
+        _roads = [lap, .. layout.Shortcuts.Select((shortcut, i) => Connect(lap, shortcut, i + 1))];
         // banking lowers one of the edges
-        LowestAltitude = _frames.Min(frame =>
+        LowestAltitude = frames.Min(frame =>
             frame.Position.Y
             - MathF.Abs(frame.Right.Y) * (frame.IsCurled ? layout.HalfWidth : frame.HalfWidth)
         );
@@ -87,6 +98,24 @@ public sealed class Track
                 var frame = FrameAt(rock.Distance);
                 var offset = frame.Right * rock.Lateral + frame.Up * rock.Height;
                 return new Rock(frame.Position + offset, rock.Radius);
+            }),
+        ];
+        _rings =
+        [
+            .. layout.BoosterRings.Select(ring =>
+            {
+                var frame = FrameAt(ring.Distance);
+                // upright, however steep the way is that leads through it
+                var facing = Vector3.Normalize(
+                    frame.Forward - frame.GravityUp * Vector3.Dot(frame.Forward, frame.GravityUp)
+                );
+                var right = Vector3.Cross(facing, frame.GravityUp);
+                return new RingPlace(
+                    frame.Position + right * ring.Lateral + frame.GravityUp * ring.Height,
+                    facing,
+                    frame.GravityUp,
+                    ring.Radius
+                );
             }),
         ];
     }
@@ -103,8 +132,17 @@ public sealed class Track
     /// <summary>The layout's blades, likewise.</summary>
     public ReadOnlySpan<Blade> Blades => _blades;
 
+    /// <summary>The layout's fans, likewise.</summary>
+    public ReadOnlySpan<Fan> Fans => _fans;
+
     /// <summary>The layout's floating rocks, placed in the world.</summary>
     public ReadOnlySpan<Rock> Rocks => _rocks;
+
+    /// <summary>The layout's booster rings, placed in the world.</summary>
+    public ReadOnlySpan<RingPlace> Rings => _rings;
+
+    /// <summary>How many roads there are: the lap is the first one (0), and each shortcut is another.</summary>
+    public int RoadCount => _roads.Length;
 
     /// <summary>One lap along the centre line, in metres.</summary>
     public float Length { get; }
@@ -127,13 +165,14 @@ public sealed class Track
 
     /// <summary>The track at a distance from the start line.</summary>
     /// <param name="distance">In metres; wraps around after a lap.</param>
+    /// <param name="road">Which road. A shortcut has nothing beyond its ends: there, this is the nearest one.</param>
     /// <returns>The frame there.</returns>
-    public TrackFrame FrameAt(float distance)
-    {
-        var position = Wrap(distance) / _spacing;
-        var index = (int)position;
-        return Between(index % _frames.Length, position - index);
-    }
+    public TrackFrame FrameAt(float distance, int road = 0) => _roads[road].FrameAt(Wrap(distance));
+
+    /// <summary>How long a road is. For a shortcut, this is less than the stretch of the lap that it skips.</summary>
+    /// <param name="road">Which road.</param>
+    /// <returns>Metres.</returns>
+    public float LengthOf(int road) => _roads[road].Length;
 
     /// <summary>Whether a place is on one of the layout's recharge strips.</summary>
     /// <param name="place">The place; its height doesn't matter.</param>
@@ -143,7 +182,8 @@ public sealed class Track
         foreach (var strip in _rechargeStrips)
         {
             if (
-                Wrap(place.Distance - strip.Start) <= strip.Length
+                place.Road == 0
+                && Wrap(place.Distance - strip.Start) <= strip.Length
                 && MathF.Abs(place.Frame.Across(strip.Lateral, place.Lateral)) <= strip.Width / 2
             )
             {
@@ -162,9 +202,55 @@ public sealed class Track
         foreach (var pad in _boosterPads)
         {
             if (
-                Wrap(place.Distance - pad.Start) <= pad.Length
+                place.Road == 0
+                && Wrap(place.Distance - pad.Start) <= pad.Length
                 && MathF.Abs(place.Frame.Across(pad.Lateral, place.Lateral)) <= pad.Width / 2
             )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a place is on one of the layout's hazard strips.</summary>
+    /// <param name="place">The place; its height doesn't matter.</param>
+    /// <returns>True if it is.</returns>
+    public bool IsOnHazard(in TrackLocation place)
+    {
+        foreach (var strip in _hazards)
+        {
+            if (
+                place.Road == strip.Road
+                && Wrap(place.Distance - strip.Start) <= strip.Length
+                && MathF.Abs(place.Lateral - strip.Lateral) <= strip.Width / 2
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether something flew through a booster ring.</summary>
+    /// <param name="from">Where it was.</param>
+    /// <param name="to">Where it is, one step later.</param>
+    /// <returns>True if it did, in racing direction.</returns>
+    public bool PassesRing(Vector3 from, Vector3 to)
+    {
+        foreach (var ring in _rings)
+        {
+            var before = Vector3.Dot(from - ring.Center, ring.Forward);
+            var after = Vector3.Dot(to - ring.Center, ring.Forward);
+            if (before >= 0 || after < 0)
+            {
+                continue;
+            }
+
+            var place = Vector3.Lerp(from, to, before / (before - after));
+            if (Vector3.DistanceSquared(place, ring.Center) < ring.Radius * ring.Radius)
             {
                 return true;
             }
@@ -195,24 +281,55 @@ public sealed class Track
     /// <summary>Finds a point relative to the track, near a known distance. For anything that follows the track.</summary>
     /// <param name="point">The point.</param>
     /// <param name="near">Where it was a moment ago.</param>
+    /// <param name="road">Which road it is on.</param>
     /// <returns>Its location.</returns>
-    public TrackLocation Locate(Vector3 point, float near)
+    public TrackLocation Locate(Vector3 point, float near, int road = 0) =>
+        _roads[road].Locate(point, Wrap(near));
+
+    /// <summary>
+    /// Finds another road that a point is on or above, where a shortcut leaves the lap or comes back to it. There, the
+    /// surfaces overlap, and gliders change from one to the other by driving on.
+    /// </summary>
+    /// <param name="point">The point.</param>
+    /// <param name="here">Where it is on its own road.</param>
+    /// <param name="margin">How far inside the other road's edges it has to be.</param>
+    /// <param name="other">Where it is on the other road.</param>
+    /// <returns>False if its own road is the only one there.</returns>
+    public bool TryFindOtherRoad(
+        Vector3 point,
+        in TrackLocation here,
+        float margin,
+        out TrackLocation other
+    )
     {
-        const int range = 6; // samples in both directions; far more than anything moves in one step
-        var center = (int)(Wrap(near) / _spacing);
-        var best = 0;
-        var bestSquared = float.MaxValue;
-        for (var i = center - range; i <= center + range; i++)
+        for (var i = 0; i < Layout.Shortcuts.Count; i++)
         {
-            var index = WrapIndex(i);
-            var squared = Vector3.DistanceSquared(_frames[index].Position, point);
-            if (squared < bestSquared)
+            var shortcut = Layout.Shortcuts[i];
+            var road = i + 1;
+            if (
+                here.Road != 0 && here.Road != road
+                || here.Distance < shortcut.Start - RoadTolerance
+                || here.Distance > shortcut.End + RoadTolerance
+            )
             {
-                (best, bestSquared) = (index, squared);
+                continue;
+            }
+
+            var near = OnOtherRoad(here.Distance, shortcut, road, isShortcut: here.Road == road);
+            other = Locate(point, near, here.Road == 0 ? road : 0);
+            if (
+                MathF.Abs(other.Lateral) <= other.Frame.HalfWidth - margin
+                && MathF.Abs(other.Height - here.Height) < MaxRoadStep
+                && other.Distance >= shortcut.Start - RoadTolerance
+                && other.Distance <= shortcut.End + RoadTolerance
+            )
+            {
+                return true;
             }
         }
 
-        return LocateAt(point, best);
+        other = default;
+        return false;
     }
 
     /// <summary>
@@ -224,6 +341,11 @@ public sealed class Track
     /// <returns>Where the surface takes it.</returns>
     public Vector3 Reshape(Vector3 point, in TrackLocation before)
     {
+        if (before.Road != 0)
+        {
+            return point; // shortcuts are flat
+        }
+
         var here = Locate(point, before.Distance);
         if (here.Frame.Curl == before.Frame.Curl)
         {
@@ -251,89 +373,40 @@ public sealed class Track
     {
         location = default;
         var found = false;
-        for (var i = 0; i < _frames.Length; i++)
+        foreach (var road in _roads)
         {
-            // cheap test first: most of the track is far away
-            var offset = point - _frames[i].Position;
-            if (
-                MathF.Abs(Vector3.Dot(offset, _frames[i].Forward)) > _spacing
-                || !_frames[i].HasSurface
-                || !_frames[i].IsCurled && Vector3.Dot(_frames[i].GravityUp, up) < MinAgreement
-            )
-            {
-                continue;
-            }
-
-            var candidate = LocateAt(point, i);
-            if (
-                candidate.Frame.HasSurface
-                && MathF.Abs(candidate.Lateral) <= candidate.Frame.HalfWidth
-                && candidate.Height >= 0
-                && (!found || candidate.Height < location.Height)
-            )
-            {
-                location = candidate;
-                found = true;
-            }
+            road.FindBelow(point, up, ref location, ref found);
         }
 
         return found;
     }
 
-    private TrackLocation LocateAt(Vector3 point, int nearest)
+    /// <summary>
+    /// The place on the other road that is as many metres from the junction. That close to it, both lead the same way.
+    /// </summary>
+    private float OnOtherRoad(float distance, in Shortcut shortcut, int road, bool isShortcut)
     {
-        // the point lies between the nearest sample and one of its neighbours
-        var along = Vector3.Dot(point - _frames[nearest].Position, _frames[nearest].Forward);
-        var index = along >= 0 ? nearest : WrapIndex(nearest - 1);
-        var start = _frames[index].Position;
-        var segment = _frames[WrapIndex(index + 1)].Position - start;
-        var fraction = Math.Clamp(
-            Vector3.Dot(point - start, segment) / segment.LengthSquared(),
-            0,
-            1
-        );
-        var frame = Between(index, fraction);
-        var (lateral, height) = frame.Project(point);
-        return new TrackLocation(
-            Wrap((index + fraction) * _spacing),
-            lateral,
-            height,
-            frame.At(lateral)
-        );
-    }
-
-    private TrackFrame Between(int index, float fraction)
-    {
-        var a = _frames[index];
-        var b = _frames[WrapIndex(index + 1)];
-        return new TrackFrame(
-            Vector3.Lerp(a.Position, b.Position, fraction),
-            Vector3.Normalize(Vector3.Lerp(a.Forward, b.Forward, fraction)),
-            Vector3.Normalize(Vector3.Lerp(a.Up, b.Up, fraction)),
-            float.Lerp(a.Curvature, b.Curvature, fraction),
-            fraction < 0.5f ? a.HasSurface : b.HasSurface,
-            // exactly the same on ordinary stretches, where even rounding would be a turn
-            a.GravityUp == b.GravityUp
-                ? a.GravityUp
-                : Vector3.Normalize(Vector3.Lerp(a.GravityUp, b.GravityUp, fraction))
-        )
+        var scale = (shortcut.End - shortcut.Start) / _roads[road].Length; // progress per metre on the shortcut
+        if (isShortcut)
         {
-            Curl = float.Lerp(a.Curl, b.Curl, fraction),
-            HalfWidth = float.Lerp(a.HalfWidth, b.HalfWidth, fraction),
-        };
-    }
+            scale = 1 / scale;
+        }
 
-    private int WrapIndex(int index) => (index % _frames.Length + _frames.Length) % _frames.Length;
+        var (fromStart, toEnd) = (distance - shortcut.Start, shortcut.End - distance);
+        return fromStart < toEnd
+            ? shortcut.Start + fromStart * scale
+            : shortcut.End - toEnd * scale;
+    }
 
     private static void CheckTubes(TrackLayout layout)
     {
         foreach (var tube in layout.Tubes)
         {
-            if (tube.Length < 2 * Tube.CurlLength || tube.Radius * MathF.PI < layout.HalfWidth)
+            if (tube.Length < 2 * tube.CurlLength || tube.Radius * MathF.PI < layout.HalfWidth)
             {
                 throw new ArgumentException(
                     $"Track '{layout.Name}' has a tube at {tube.Start} m that is too small. It needs a length of at least "
-                        + $"{2 * Tube.CurlLength} m, and a radius of at least {layout.HalfWidth / MathF.PI:F1} m.",
+                        + $"{2 * tube.CurlLength} m, and a radius of at least {layout.HalfWidth / MathF.PI:F1} m.",
                     nameof(layout)
                 );
             }
@@ -369,6 +442,111 @@ public sealed class Track
                 );
             }
         }
+    }
+
+    private static void CheckShortcuts(TrackLayout layout, float length)
+    {
+        foreach (var shortcut in layout.Shortcuts)
+        {
+            if (
+                shortcut.Start < 0
+                || shortcut.End > length
+                || shortcut.End - shortcut.Start < 2 * Shortcut.JunctionLength
+            )
+            {
+                throw new ArgumentException(
+                    $"Track '{layout.Name}' has a shortcut at {shortcut.Start} m that is too short, or doesn't end before "
+                        + $"the start line. It has to skip at least {2 * Shortcut.JunctionLength} m.",
+                    nameof(layout)
+                );
+            }
+        }
+
+        var roads = layout.Shortcuts.Count;
+        if (layout.HazardStrips.FirstOrDefault(strip => strip.Road > roads) is { Road: > 0 } lost)
+        {
+            throw new ArgumentException(
+                $"Track '{layout.Name}' has a hazard strip on road {lost.Road}, but only {roads} shortcuts.",
+                nameof(layout)
+            );
+        }
+    }
+
+    /// <summary>
+    /// Builds a shortcut: a smooth curve that leaves the lap in the direction it has there, and meets it again likewise.
+    /// </summary>
+    private Ribbon Connect(Ribbon lap, in Shortcut shortcut, int road)
+    {
+        const int steps = 2000;
+        const float handle = 0.35f; // of the distance between both ends: about as even as a bend can be
+        var (from, to) = (lap.FrameAt(shortcut.Start), lap.FrameAt(shortcut.End));
+        var start = from.Position + from.Right * shortcut.Lateral;
+        var end = to.Position + to.Right * shortcut.Lateral;
+        var reach = Vector3.Distance(start, end) * handle;
+        var (leaving, arriving) = (start + from.Forward * reach, end - to.Forward * reach);
+        var curve = new Vector3[steps + 1];
+        var travelled = new float[steps + 1];
+        for (var i = 0; i <= steps; i++)
+        {
+            var t = (float)i / steps;
+            var a = Vector3.Lerp(start, leaving, t);
+            var b = Vector3.Lerp(leaving, arriving, t);
+            var c = Vector3.Lerp(arriving, end, t);
+            curve[i] = Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t);
+            travelled[i] = i == 0 ? 0 : travelled[i - 1] + Vector3.Distance(curve[i - 1], curve[i]);
+        }
+
+        var count = (int)MathF.Round(travelled[^1] / TargetSpacing) + 1;
+        var spacing = travelled[^1] / (count - 1);
+        var places = new Vector3[count];
+        var step = 0;
+        for (var i = 0; i < count; i++)
+        {
+            while (step < steps - 1 && travelled[step + 1] < i * spacing)
+            {
+                step++;
+            }
+
+            var share = (i * spacing - travelled[step]) / (travelled[step + 1] - travelled[step]);
+            places[i] = Vector3.Lerp(curve[step], curve[step + 1], share);
+        }
+
+        var frames = new TrackFrame[count];
+        for (var i = 0; i < count; i++)
+        {
+            var forward =
+                i == 0 ? from.Forward
+                : i == count - 1 ? to.Forward
+                : Vector3.Normalize(places[i + 1] - places[i - 1]);
+            var next = i + 2 < count ? Vector3.Normalize(places[i + 2] - places[i]) : to.Forward;
+            var turn = Vector3.Dot(Vector3.Cross(forward, next), Vector3.UnitY);
+            frames[i] = new TrackFrame(
+                places[i],
+                forward,
+                Vector3.Normalize(Vector3.UnitY - forward * forward.Y),
+                -turn / spacing,
+                HasSurface: true,
+                Vector3.UnitY
+            )
+            {
+                HalfWidth = shortcut.HalfWidth,
+            };
+        }
+
+        var lapSpacing = (shortcut.End - shortcut.Start) / (count - 1);
+        return new Ribbon(frames, road, shortcut.Start, spacing, lapSpacing, isLoop: false);
+    }
+
+    /// <summary>How level the lap has to be, from 0 to 1: a shortcut can only join a surface that doesn't lean.</summary>
+    private float LevelAt(float distance)
+    {
+        var level = 0f;
+        foreach (var shortcut in Layout.Shortcuts)
+        {
+            level = MathF.Max(level, shortcut.LevelAt(distance));
+        }
+
+        return level;
     }
 
     private static void CheckDirections(TrackLayout layout)
@@ -435,7 +613,9 @@ public sealed class Track
             var (curl, halfWidth, closure) = CrossSectionAt(i * _spacing);
             // a tube has no use for banking, which would only move it aside
             var bank =
-                Math.Clamp(curvature[i] * BankPerCurvature, -MaxBank, MaxBank) * (1 - closure);
+                Math.Clamp(curvature[i] * BankPerCurvature, -MaxBank, MaxBank)
+                * (1 - closure)
+                * (1 - LevelAt(i * _spacing));
             var level = Vector3.Normalize(gravityUp[i] - forward[i] * steepness);
             var up = Vector3.Transform(level, Quaternion.CreateFromAxisAngle(forward[i], bank));
             frames[i] = new TrackFrame(
@@ -599,3 +779,10 @@ public sealed class Track
 /// <param name="Center">Its middle.</param>
 /// <param name="Radius">Its size.</param>
 public readonly record struct Rock(Vector3 Center, float Radius);
+
+/// <summary>A booster ring in the world.</summary>
+/// <param name="Center">Its middle.</param>
+/// <param name="Forward">The direction it has to be flown through.</param>
+/// <param name="Up">Where its top is.</param>
+/// <param name="Radius">Of its opening.</param>
+public readonly record struct RingPlace(Vector3 Center, Vector3 Forward, Vector3 Up, float Radius);

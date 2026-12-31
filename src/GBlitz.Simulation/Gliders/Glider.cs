@@ -62,6 +62,7 @@ public sealed class Glider
     private double _clock;
     private float _cutUntil;
     private float _safeDistance;
+    private int _safeRoad;
     private float _safeAltitude;
     private float _fallFloor; // the lowest altitude that a flight can be expected to end at
     private float _flightDistance; // the part of the track it flies along
@@ -110,6 +111,9 @@ public sealed class Glider
 
     /// <summary>Last known place along the track. In the air, this is where the glider took off.</summary>
     public float Distance { get; private set; }
+
+    /// <summary>Which of the track's roads it is on, or flies along. See <see cref="TrackLocation.Road"/>.</summary>
+    public int Road { get; private set; }
 
     /// <summary>Not held by the track.</summary>
     public bool IsAirborne { get; private set; }
@@ -215,7 +219,8 @@ public sealed class Glider
             Hull.Scrape(Speed, seconds);
         }
 
-        var place = _track.Locate(Position, Distance);
+        var place = _track.Locate(Position, Distance, Road);
+        Hull.Burn(!IsAirborne && _track.IsOnHazard(place), seconds);
         Hull.Recharge(!IsAirborne && _track.IsOnRechargeStrip(place), seconds);
         PadBoost.Update(!IsAirborne && _track.IsOnBoosterPad(place), seconds);
     }
@@ -241,7 +246,7 @@ public sealed class Glider
         var forwardSpeed = Vector3.Dot(Velocity, Forward);
         var sideSpeed = Vector3.Dot(Velocity, Right);
         var liftSpeed = Vector3.Dot(Velocity, Up);
-        var here = _track.Locate(Position, Distance);
+        var here = _track.Locate(Position, Distance, Road);
         Orient(here.Frame.Up);
         var travel = Forward * forwardSpeed + Right * sideSpeed;
 
@@ -269,7 +274,7 @@ public sealed class Glider
         SideVelocity = Right * SideThrust.Speed;
         Velocity = travel + Up * liftSpeed + SideVelocity;
         Position = _track.Reshape(Position + Velocity * seconds, before);
-        here = _track.Locate(Position, Distance);
+        here = ChangeRoads(_track.Locate(Position, Distance, Road));
         Distance = here.Distance;
         GravityUp = here.Frame.GravityUp;
         CollideWithTrack(here);
@@ -281,7 +286,28 @@ public sealed class Glider
 
         KeepAboveSurface();
         _safeDistance = Distance;
+        _safeRoad = Road;
         _safeAltitude = Position.Y;
+    }
+
+    /// <summary>
+    /// Where a shortcut leaves the lap or comes back to it, a glider that leaves its own road for the other one has
+    /// changed roads. There are no rails between the two.
+    /// </summary>
+    private TrackLocation ChangeRoads(in TrackLocation here)
+    {
+        var isLeaving = MathF.Abs(here.Lateral) > here.Frame.HalfWidth - HalfWidth;
+        var isAtEnd = Road != 0 && !_track.Layout.Shortcuts[Road - 1].IsWellInside(here.Distance);
+        if (
+            (isLeaving || isAtEnd)
+            && _track.TryFindOtherRoad(Position, here, HalfWidth, out var other)
+        )
+        {
+            Road = other.Road;
+            return other;
+        }
+
+        return here;
     }
 
     private void TakeOff()
@@ -290,8 +316,8 @@ public sealed class Glider
         PadCharge = 0;
         _flightDistance = Distance;
         _fallFloor = LowestLandingAltitude();
-        _flightTrackUp = _track.FrameAt(Distance).GravityUp;
-        var place = _track.Locate(Position, Distance);
+        _flightTrackUp = _track.FrameAt(Distance, Road).GravityUp;
+        var place = _track.Locate(Position, Distance, Road);
         _flightRoll = place.Lateral * place.Frame.Curl;
         _pitch = MathF.Asin(Math.Clamp(Vector3.Dot(Forward, GravityUp), -1, 1));
     }
@@ -348,12 +374,17 @@ public sealed class Glider
         SideVelocity = right * SideThrust.Speed;
         Velocity = travel + GravityUp * Fall(climbRate, pull, dive, seconds) + SideVelocity;
         var before = Position;
-        var start = _track.Locate(Position, _flightDistance);
+        var start = _track.Locate(Position, _flightDistance, Road);
         Position = _track.Reshape(Position + Velocity * seconds, start);
         CollideWithGapEdges(before);
         CollideWithRocks();
+        if (_track.PassesRing(before, Position))
+        {
+            PadBoost.Trigger();
+        }
+
         Height = NothingBelow;
-        var along = _track.Locate(Position, _flightDistance);
+        var along = ChangeRoads(_track.Locate(Position, _flightDistance, Road));
         _flightDistance = along.Distance;
         var isAboveTrack = _track.TryFindBelow(Position, GravityUp, out var below);
         if (!isAboveTrack && along.Frame.IsCurled)
@@ -364,9 +395,10 @@ public sealed class Glider
         if (isAboveTrack)
         {
             // In a loop, another part of it can be below. Going by its direction of gravity would throw the glider around.
-            if (_track.FrameAt(below.Distance).GravityUp == _flightTrackUp)
+            if (_track.FrameAt(below.Distance, below.Road).GravityUp == _flightTrackUp)
             {
                 _flightDistance = below.Distance;
+                Road = below.Road;
             }
 
             Height = below.Height;
@@ -391,7 +423,7 @@ public sealed class Glider
     /// </summary>
     private void FollowGravity(float seconds)
     {
-        var frame = _track.FrameAt(_flightDistance);
+        var frame = _track.FrameAt(_flightDistance, Road);
         RollGravity(frame, seconds);
         var up = frame.GravityUp;
         if (up == _flightTrackUp)
@@ -430,7 +462,7 @@ public sealed class Glider
         var target = 0f;
         if (frame.IsCurled)
         {
-            var place = _track.Locate(Position, _flightDistance);
+            var place = _track.Locate(Position, _flightDistance, Road);
             if (place.Height > TubeWallReach / place.Frame.Curl)
             {
                 return;
@@ -539,6 +571,7 @@ public sealed class Glider
         PadCharge = 0;
         _pitch = 0;
         Distance = surface.Distance;
+        Road = surface.Road;
         GravityUp = surface.Frame.GravityUp;
         var up = surface.Frame.Up;
         Report(ImpactKind.Landing, -Vector3.Dot(Velocity, up), up, HalfWidth / 2, MinLandingSpeed);
@@ -658,9 +691,22 @@ public sealed class Glider
             }
         }
 
+        if (here.Road != 0)
+        {
+            return; // everything in the way is on the lap
+        }
+
         foreach (var obstacle in _track.Obstacles)
         {
             CollideWithObstacle(obstacle, here);
+        }
+
+        foreach (var fan in _track.Fans)
+        {
+            for (var blade = 0; blade < Fan.Blades; blade++)
+            {
+                CollideWithObstacle(fan.BladeAt(blade, Clock), here);
+            }
         }
 
         CollideWithBlades(here);
@@ -704,7 +750,7 @@ public sealed class Glider
     /// </summary>
     private void GuideIntoTrack(in TrackLocation here, float lateral)
     {
-        var edge = _track.FrameAt(here.Distance).At(lateral);
+        var edge = _track.FrameAt(here.Distance, here.Road).At(lateral);
         var outward = here.Frame.Right * MathF.Sign(here.Lateral);
         Velocity -= outward * MathF.Max(0, Vector3.Dot(Velocity, outward));
         // the nose, too, or it would still point at the rail when the surface has become flat again
@@ -844,7 +890,7 @@ public sealed class Glider
 
     private void KeepAboveSurface()
     {
-        var here = _track.Locate(Position, Distance);
+        var here = _track.Locate(Position, Distance, Road);
         Height = here.Height;
         SurfaceUp = here.Frame.Up;
         var depth = BellyDepth + 0.05f - here.Height;
@@ -909,9 +955,17 @@ public sealed class Glider
         Position = next;
     }
 
-    /// <summary>A little before the fall. After a gap that was already crossed, that has to be on its far side.</summary>
+    /// <summary>
+    /// A little before the fall. After a gap that was already crossed, that has to be on its far side. A shortcut has to be
+    /// chosen again: starting from a standstill there could cost more health than the glider has left.
+    /// </summary>
     private float RespawnDistance()
     {
+        if (_safeRoad != 0)
+        {
+            return _track.Layout.Shortcuts[_safeRoad - 1].Start;
+        }
+
         var distance = _track.Wrap(_safeDistance - RespawnSetback);
         foreach (var gap in _track.Gaps)
         {
@@ -929,6 +983,7 @@ public sealed class Glider
     {
         var frame = _track.FrameAt(distance).At(lateral);
         Distance = distance;
+        Road = 0;
         Forward = frame.Forward;
         Up = frame.Up;
         Position = frame.Position + frame.Up * _tuning.HoverHeight;
@@ -946,6 +1001,7 @@ public sealed class Glider
         PadBoost.Stop();
         EndSideThrust();
         _safeDistance = distance;
+        _safeRoad = 0;
         _safeAltitude = Position.Y;
     }
 

@@ -23,6 +23,9 @@ public sealed record TrackLayout
     /// <summary>Stretches where the track is wider.</summary>
     public IReadOnlyList<WideStretch> WideStretches { get; init; } = [];
 
+    /// <summary>Roads that leave the lap, and come back to it further on.</summary>
+    public IReadOnlyList<Shortcut> Shortcuts { get; init; } = [];
+
     /// <summary>Stretches without a surface, to be jumped across.</summary>
     public IReadOnlyList<TrackGap> Gaps { get; init; } = [];
 
@@ -32,11 +35,20 @@ public sealed record TrackLayout
     /// <summary>Blades that swing across the track.</summary>
     public IReadOnlyList<Blade> Blades { get; init; } = [];
 
+    /// <summary>Fans that turn inside of tubes.</summary>
+    public IReadOnlyList<Fan> Fans { get; init; } = [];
+
     /// <summary>Stretches that restore a glider's health.</summary>
     public IReadOnlyList<RechargeStrip> RechargeStrips { get; init; } = [];
 
     /// <summary>Places that speed a glider up.</summary>
     public IReadOnlyList<BoosterPad> BoosterPads { get; init; } = [];
+
+    /// <summary>Surfaces that burn whoever drives on them.</summary>
+    public IReadOnlyList<HazardStrip> HazardStrips { get; init; } = [];
+
+    /// <summary>Rings in the air that speed up whoever flies through them.</summary>
+    public IReadOnlyList<BoosterRing> BoosterRings { get; init; } = [];
 
     /// <summary>Rocks in the air, usually above a gap, to be flown around.</summary>
     public IReadOnlyList<FloatingRock> Rocks { get; init; } = [];
@@ -69,8 +81,10 @@ public readonly record struct TrackPoint(float X, float Y, float Z)
 /// </param>
 public readonly record struct Tube(float Start, float Length, float Radius = 12)
 {
-    /// <summary>How far it takes to close, and again to open. Shorter, and the walls rise too fast to follow.</summary>
-    public const float CurlLength = 150;
+    /// <summary>
+    /// How far it takes to close, and again to open. Shorter, and the walls rise too fast to follow. Wide tubes need more.
+    /// </summary>
+    public float CurlLength { get; init; } = 150;
 
     /// <summary>Where it is flat again.</summary>
     public float End => Start + Length;
@@ -101,6 +115,38 @@ public readonly record struct WideStretch(float Start, float Length, float HalfW
     public float ShareAt(float distance)
     {
         var share = Math.Clamp(MathF.Min(distance - Start, End - distance) / EaseLength, 0, 1);
+        return share * share * (3 - 2 * share);
+    }
+}
+
+/// <summary>
+/// A road that leaves the lap, and comes back to it further on. It is as smooth and as level as possible: straight, if both
+/// ends lie on a line. Where it branches off, the lap should have <see cref="WideStretch"/>es, to make room for both.
+/// Progress on it counts like that on the stretch it skips.
+/// </summary>
+/// <param name="Start">Where it leaves, in metres from the start line. The lap has to be level there.</param>
+/// <param name="End">Where it is back.</param>
+/// <param name="Lateral">Its centre across the lap at both ends; positive is right.</param>
+/// <param name="HalfWidth">Distance from its centre line to either edge.</param>
+public readonly record struct Shortcut(float Start, float End, float Lateral, float HalfWidth)
+{
+    /// <summary>Within this distance of either end, the lap doesn't lean into its bends, so that both surfaces meet.</summary>
+    public const float JunctionLength = 200;
+
+    private const float EndMargin = 12; // several steps, even at the highest speed
+    private const float EaseLength = 100; // how long it takes to lean again
+
+    /// <summary>Whether a place is far enough from both ends to still be on it a moment later.</summary>
+    /// <param name="distance">Progress on the lap.</param>
+    public bool IsWellInside(float distance) =>
+        distance > Start + EndMargin && distance < End - EndMargin;
+
+    /// <summary>How level the lap has to be at a distance from the start line, from 0 to 1.</summary>
+    public float LevelAt(float distance)
+    {
+        var toStart = distance < Start ? Start - distance : distance - Start - JunctionLength;
+        var toEnd = distance > End ? distance - End : End - JunctionLength - distance;
+        var share = Math.Clamp(1 - MathF.Min(toStart, toEnd) / EaseLength, 0, 1);
         return share * share * (3 - 2 * share);
     }
 }
@@ -147,6 +193,32 @@ public readonly record struct RechargeStrip(float Start, float Length, float Lat
 /// <param name="Lateral">Its centre across the track; positive is right.</param>
 /// <param name="Width">Size across the track.</param>
 public readonly record struct BoosterPad(float Start, float Length, float Lateral, float Width);
+
+/// <summary>A field on the surface that costs gliders health while they drive on it. Flying over it is harmless.</summary>
+/// <param name="Start">Where it begins, in metres from the start line.</param>
+/// <param name="Length">Size along the track. On a shortcut, both count as progress on the lap.</param>
+/// <param name="Lateral">Its centre across the road; positive is right.</param>
+/// <param name="Width">Size across the road.</param>
+/// <param name="Road">Which road it is on: 0 is the lap, 1 the first shortcut.</param>
+public readonly record struct HazardStrip(
+    float Start,
+    float Length,
+    float Lateral,
+    float Width,
+    int Road = 0
+);
+
+/// <summary>A ring in the air. Whoever flies through it is pushed forward, as if by a booster pad. It is always upright.</summary>
+/// <param name="Distance">Its centre along the track, in metres from the start line.</param>
+/// <param name="Lateral">Its centre across the track; positive is right.</param>
+/// <param name="Height">Its centre above the centre line, which continues through gaps.</param>
+/// <param name="Radius">Of its opening.</param>
+public readonly record struct BoosterRing(
+    float Distance,
+    float Lateral,
+    float Height,
+    float Radius
+);
 
 /// <summary>A rock that floats in place. Only gliders in the air can hit it: it has to be high enough to drive below.</summary>
 /// <param name="Distance">Its centre along the track, in metres from the start line.</param>

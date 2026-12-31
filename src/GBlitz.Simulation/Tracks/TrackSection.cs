@@ -23,7 +23,8 @@ public readonly record struct TrackSection(float Length)
     /// <summary>
     /// How far the surface twists to the right about itself, while bends and climbs stay relative to the level ground: a
     /// corkscrew. Unlike with <see cref="Roll"/>, the way it goes doesn't change. Needs <see cref="IsHeld"/>, and should add
-    /// up to full turns, or whatever comes next starts from a tilted surface.
+    /// up to full turns, or whatever comes next starts from a tilted surface. Together with <see cref="Climb"/>, it winds the
+    /// surface around a loop.
     /// </summary>
     public float Twist { get; init; }
 
@@ -75,7 +76,7 @@ public readonly record struct TrackSection(float Length)
                     };
                 }
 
-                if (section.Twist != 0 || !section.IsHeld && section.Turn != 0)
+                if (section.Turn != 0 && (section.Twist != 0 || !section.IsHeld))
                 {
                     // Turning about a tilted axis would tilt the whole bend: down in its first half, and up again in the
                     // second. Keeping the axis level across keeps the slope.

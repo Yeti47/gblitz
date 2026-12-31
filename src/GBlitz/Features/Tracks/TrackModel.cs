@@ -37,17 +37,25 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private const float ArrowWidth = 1.3f;
 
     private readonly MeshBuilder _surface = new();
+    private readonly MeshBuilder _shortcuts = new();
+    private readonly MeshBuilder _rings = new(MetalTile);
     private readonly MeshBuilder _structure = new(MetalTile);
     private readonly MeshBuilder _lights = new();
     private readonly MeshBuilder _warnings = new();
     private readonly MeshBuilder _boosters = new();
     private readonly float _halfWidth = track.Layout.HalfWidth;
+    private readonly ShortcutSurface _shortcut = new(track);
 
     /// <summary>Builds the model.</summary>
     /// <returns>The model, in world space.</returns>
     public ModelData Build()
     {
-        AddRibbon();
+        for (var road = 0; road < track.RoadCount; road++)
+        {
+            AddRibbon(road);
+        }
+
+        BoosterRingShape.Add(track.Rings, _rings, _boosters);
         AddObstacles();
         AddStartGate();
         AddPoles();
@@ -55,15 +63,21 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         AddBoosterPads();
         AddPillars();
         AddTubeLights();
+        var surface = MaterialData.Load("road") with
+        {
+            Surface = SurfaceKind.Track,
+            BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
+            Emissive = design.Lines,
+        };
         IEnumerable<MeshData> meshes =
         [
-            _surface.Build(
-                "Surface",
-                MaterialData.Load("road") with
+            _surface.Build("Surface", surface),
+            _shortcuts.Build("Shortcuts", surface),
+            _rings.Build(
+                "Rings",
+                MaterialData.Load("metal") with
                 {
-                    Surface = SurfaceKind.Track,
-                    BaseColor = new Vector4(2.1f, 2.1f, 2.1f, 1),
-                    Emissive = design.Lines,
+                    BaseColor = new Vector4(3.4f, 2.3f, 0.9f, 1),
                 }
             ),
             _structure.Build(
@@ -85,22 +99,40 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         );
     }
 
-    private void AddRibbon()
+    private void AddRibbon(int road)
     {
-        var segments = (int)MathF.Round(track.Length / SegmentLength);
-        var length = track.Length / segments;
+        var (start, end) = (0f, track.Length);
+        if (road != 0)
+        {
+            var shortcut = track.Layout.Shortcuts[road - 1];
+            (start, end) = (shortcut.Start, shortcut.End);
+        }
+
+        var metres = track.LengthOf(road);
+        var segments = (int)MathF.Round(metres / SegmentLength);
+        var length = metres / segments;
+        var progress = (end - start) / segments; // on the lap, which is more than the length of a shortcut
         for (var i = 0; i < segments; i++)
         {
-            var from = track.FrameAt(i * length);
-            var to = track.FrameAt((i + 1) * length);
+            var from = track.FrameAt(start + i * progress, road);
+            var to = track.FrameAt(start + (i + 1) * progress, road);
             if (!from.HasSurface || !to.HasSurface)
             {
                 continue;
             }
 
-            var distance = (i * length, (i + 1) * length);
-            AddSurface(from, i * length, to, (i + 1) * length);
-            AddUnderside(from, to, distance);
+            var distance = (start + i * length, start + (i + 1) * length);
+            if (road == 0)
+            {
+                AddSurface(from, i * length, to, (i + 1) * length);
+                AddUnderside(from, to, distance);
+            }
+            else
+            {
+                var progressAt = (start + i * progress, start + (i + 1) * progress);
+                _shortcut.Add(road, progressAt, distance, _shortcuts, _structure);
+            }
+
             if (from.IsClosed && to.IsClosed)
             {
                 continue; // no edges, and so no rails
@@ -110,6 +142,14 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             {
                 var near = from.At(side * from.HalfWidth);
                 var far = to.At(side * to.HalfWidth);
+                if (
+                    _shortcut.IsOnOtherRoad(near.Position, start + i * progress, road)
+                    && _shortcut.IsOnOtherRoad(far.Position, start + (i + 1) * progress, road)
+                )
+                {
+                    continue; // open towards the other road
+                }
+
                 var outer = side * RailWidth;
                 var top = Track.RailHeight;
                 Extrude(
@@ -246,15 +286,18 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     {
         var place = Across(frame, share);
         var snow = SnowAt(distance);
+        var hazard = _shortcut.HazardAt(distance, road: 0);
         return new(
             place.Position,
             place.Up,
-            new Vector4(
-                frame.HalfWidth,
-                IsJumpAhead(distance) ? 1 : 0,
-                strip.Lateral,
-                snow > 0 ? -snow : strip.Width / 2
-            ),
+            hazard.Width > 0
+                ? new Vector4(frame.HalfWidth, -1, hazard.Lateral, hazard.Width / 2)
+                : new Vector4(
+                    frame.HalfWidth,
+                    IsJumpAhead(distance) ? 1 : 0,
+                    strip.Lateral,
+                    snow > 0 ? -snow : strip.Width / 2
+                ),
             new Vector2((2 * share - 1) * frame.HalfWidth, distance)
         );
     }
@@ -449,6 +492,17 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
 
             foreach (var side in (ReadOnlySpan<float>)[-1, 1])
             {
+                if (
+                    _shortcut.IsOnOtherRoad(
+                        frame.At(side * frame.HalfWidth).Position,
+                        distance,
+                        road: 0
+                    )
+                )
+                {
+                    continue; // it would stand in the way
+                }
+
                 var place = PlaceAt(distance, side * (frame.HalfWidth + RailWidth + 0.3f));
                 _structure.Box(
                     new Vector3(-0.2f, -Track.Thickness, -0.3f),
@@ -508,7 +562,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     }
 
     private bool IsBare(float distance) =>
-        design.Bare.Any(stretch => distance >= stretch.Start && distance <= stretch.End);
+        design.Bare.Any(stretch => distance >= stretch.Start && distance <= stretch.End)
+        // where two roads lie side by side
+        || track.Layout.Shortcuts.Any(shortcut => shortcut.LevelAt(distance) > 0);
 
     private bool IsFlightLikely(float distance) =>
         track.Layout.Gaps.Any(gap =>

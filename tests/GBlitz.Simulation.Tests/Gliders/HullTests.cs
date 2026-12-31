@@ -49,6 +49,22 @@ public sealed class HullTests
     }
 
     [Fact]
+    public void Burning_CostsHealthOverTime_AndToughGlidersLess()
+    {
+        var tough = new Hull(durability: 400);
+
+        _hull.Burn(isOnHazard: true, 1);
+        tough.Burn(isOnHazard: true, 1);
+
+        Assert.True(_hull.IsBurning);
+        Assert.InRange(_hull.Health, 0.8f, 0.9f);
+        Assert.Equal(1 - tough.Health, (1 - _hull.Health) / 2, tolerance: 0.001f);
+
+        _hull.Burn(isOnHazard: false, 1);
+        Assert.False(_hull.IsBurning);
+    }
+
+    [Fact]
     public void Recharging_StopsWhenFull()
     {
         _hull.Hit(ImpactKind.Rail, 40);

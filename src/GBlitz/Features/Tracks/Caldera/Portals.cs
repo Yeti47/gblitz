@@ -20,8 +20,8 @@ internal static class Portals
             .Layout.Tubes.SelectMany(tube =>
                 new[]
                 {
-                    Place(tube.Start + Tube.CurlLength + Inside, tube.Radius),
-                    Place(tube.Start + tube.Length - Tube.CurlLength - Inside, tube.Radius),
+                    Place(tube.Start + tube.CurlLength + Inside, tube.Radius),
+                    Place(tube.Start + tube.Length - tube.CurlLength - Inside, tube.Radius),
                 }
             )
             .ToArray();

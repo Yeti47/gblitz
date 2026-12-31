@@ -109,7 +109,8 @@ public enum SurfaceKind
     /// <summary>
     /// A race track, with its markings. Texture coordinates are metres across (from the centre line) and along
     /// (from the start line). The tangent holds half the track's width (X), 1 where a jump is ahead (Y), and the middle (Z) and
-    /// half width (W) of a recharge strip. A negative W is how much of it is under snow instead, from 0 to -1. The emitted
+    /// half width (W) of a recharge strip. A negative W is how much of it is under snow instead, from 0 to -1. A Y of -1 turns the strip into a surface that burns.
+    /// The emitted
     /// light is the colour of the lines along its edges.
     /// </summary>
     Track,

@@ -15,6 +15,9 @@ public sealed class Hull(float durability)
     private const float ScrapeSpeed = 20;
     private const float FullScrapeSpeed = 60; // m/s along the rail; gentler when slower
 
+    // Driving on a burning surface for a second is as bad as hitting something at this speed.
+    private const float BurnSpeed = 28;
+
     /// <summary>What is left, from 1 down to 0.</summary>
     public float Health { get; private set; } = 1;
 
@@ -26,6 +29,9 @@ public sealed class Hull(float durability)
 
     /// <summary>It is being restored right now. Not the case when nothing is missing.</summary>
     public bool IsRecharging { get; private set; }
+
+    /// <summary>It is losing health to a burning surface right now.</summary>
+    public bool IsBurning { get; private set; }
 
     /// <summary>Everything given up on purpose so far, as opposed to damage.</summary>
     public float Spent { get; private set; }
@@ -49,6 +55,18 @@ public sealed class Hull(float durability)
     /// <param name="seconds">Length of the step.</param>
     internal void Scrape(float speed, float seconds) =>
         Lose(Math.Clamp(speed / FullScrapeSpeed, 0, 1) * ScrapeSpeed / durability * seconds);
+
+    /// <summary>To be called in every step, on a hazard strip or not. Being fast is what helps: it is over sooner.</summary>
+    /// <param name="isOnHazard">Whether the glider drives on one.</param>
+    /// <param name="seconds">Length of the step.</param>
+    internal void Burn(bool isOnHazard, float seconds)
+    {
+        IsBurning = isOnHazard && !IsDestroyed;
+        if (IsBurning)
+        {
+            Lose(BurnSpeed / durability * seconds);
+        }
+    }
 
     /// <summary>Gives up health in exchange for something.</summary>
     /// <param name="amount">Share of the full health. Has to be less than what is left.</param>
