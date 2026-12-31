@@ -14,6 +14,9 @@ public interface IScenery
     /// <returns>Its parts, in world space.</returns>
     IEnumerable<MeshData> Build();
 
+    /// <summary>The water that mirrors all of this, if there is any.</summary>
+    Mirror? Mirror => null;
+
     /// <summary>Where a pillar below the track ends.</summary>
     /// <param name="place">A place on the track.</param>
     /// <returns>Altitude of the ground below it.</returns>

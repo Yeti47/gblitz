@@ -337,6 +337,15 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             camera.Position,
             seen
         );
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Prairie,
+            _pipelines.Prairie,
+            camera.Position,
+            seen
+        );
         DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava, camera.Position, seen);
         DrawMeshes(
             commands,
@@ -361,6 +370,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
         DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Storm, _pipelines.Storm, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Water, _pipelines.Water, camera.Position, seen);
         DrawMeshes(
             commands,
             pass,
@@ -409,6 +420,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
                 or MeshPass.Snow
                 or MeshPass.Foliage
                 or MeshPass.Land
+                or MeshPass.Prairie
+                or MeshPass.Water
                 or MeshPass.Cloud;
         foreach (ref readonly var item in scene.Models)
         {
@@ -493,6 +506,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         samplers[4] = new() { texture = _targets.ShadowMap, sampler = _shadowSampler };
         SDL_BindGPUFragmentSamplers(pass, 0, samplers, 5);
         var third = item.MovesWithCamera ? 1f : 0;
+        var fourth = item.Dissolved;
         if (mesh.Pass == MeshPass.Screen)
         {
             samplers[1] = new() { texture = _targets.Feed(_feed), sampler = _blurSampler };
@@ -501,16 +515,16 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         }
         else if (mesh.Pass == MeshPass.Track)
         {
-            third = mesh.Material.MetallicRoughness.Z; // the size of its images, which never changes
+            // the size of its images, and how wet it is, which never change
+            (third, fourth) = (
+                mesh.Material.MetallicRoughness.Z,
+                mesh.Material.MetallicRoughness.W
+            );
         }
 
         var material = mesh.Material with
         {
-            MetallicRoughness = mesh.Material.MetallicRoughness with
-            {
-                Z = third,
-                W = item.Dissolved,
-            },
+            MetallicRoughness = mesh.Material.MetallicRoughness with { Z = third, W = fourth },
         };
         SDL_PushGPUFragmentUniformData(
             commands,

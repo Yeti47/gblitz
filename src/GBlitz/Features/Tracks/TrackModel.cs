@@ -77,6 +77,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             Surface = SurfaceKind.Track,
             BaseColor = new Vector4(design.RoadTint, 1),
             Emissive = design.Lines,
+            Wetness = design.Wetness,
         };
         IEnumerable<MeshData> meshes =
         [
@@ -102,6 +103,12 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
             _boosters.Build("Boosters", Glowing(new Vector3(0.1f, 3.4f, 3.0f))),
             .. scenery.Build(),
         ];
+        if (scenery.Mirror is { } mirror)
+        {
+            var originals = meshes.ToArray();
+            meshes = originals.Concat(originals.Select(mirror.Reflect));
+        }
+
         // not every track has gaps or booster pads, and the GPU can't hold an empty mesh
         return new ModelData(
             [.. meshes.Where(mesh => mesh.Indices.Length > 0)],

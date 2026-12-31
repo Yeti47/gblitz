@@ -254,20 +254,21 @@ public static class TrackRoster
             Layout = Simulation.Tracks.StormglassReach.Layout,
             CreateScenery = track => new ReachWorld(track),
             Creature = new LightningDesign(),
-            // what a storm lets through: cold, and from high up
+            // The storm ends in the west, so the light comes in below it, from ahead on the way home across the lake.
             Atmosphere = new Atmosphere
             {
-                SunDirection = new Vector3(-0.35f, 0.62f, 0.70f),
-                Sun = new Vector3(1.5f, 1.6f, 2.1f),
-                Zenith = new Vector3(0.050f, 0.055f, 0.095f),
-                Horizon = new Vector3(0.21f, 0.22f, 0.30f),
-                Below = new Vector3(0.040f, 0.045f, 0.050f),
+                SunDirection = new Vector3(0.24f, 0.27f, 0.93f),
+                Sun = new Vector3(2.5f, 2.1f, 1.5f),
+                Zenith = new Vector3(0.060f, 0.068f, 0.105f),
+                Horizon = new Vector3(0.21f, 0.22f, 0.28f),
+                Below = new Vector3(0.035f, 0.038f, 0.036f),
             },
-            HazeDensity = 0.00035f,
+            HazeDensity = 0.00020f,
             GroundHeight = ReachWorld.BelowEverything,
             Lights = new Vector3(3.2f, 2.5f, 0.3f),
             Lines = new Vector3(1.3f, 1.0f, 0.12f),
             LampLight = new Vector3(34, 32, 48), // below the lake
+            Wetness = 1,
             Particles = new Vector3(0.9f, 1.0f, 1.5f),
             Bloom = 0.8f,
             Caves =

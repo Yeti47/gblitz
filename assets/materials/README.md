@@ -5,14 +5,14 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | Folder | Used for |
 |---|---|
 | `road` | The tracks |
-| `metal` | Rails, pillars, gates, the towers of Dark Abyss, the selection's platform, and parts of Ember Caldera's dragon and portals |
+| `metal` | Rails, pillars, gates, the towers of Dark Abyss, the coil, prongs, and lightning rods of Stormglass Reach, the selection's platform, and parts of Ember Caldera's dragon and portals |
 | `lake` | The ice of Blizzard Peak |
-| `crystal` | The crystals of Blizzard Peak |
+| `crystal` | The crystals of Blizzard Peak, and the lightning glass and lodestone of Stormglass Reach |
 | `glacier` | All ice of Blizzard Peak that isn't the lake: the glacier, the cave, the ice blocks, and the spirit |
 | `snow` | The bumps of the snow on Blizzard Peak, and the ripples on the water of Glory's Ascent |
 | `fir` | The boughs of the firs on Blizzard Peak and Glory's Ascent |
 | `stone` | The floor and the talons of the selection's platform |
-| `rock` | The mountains around the platform, the rocks of Blizzard Peak, and the mountain and standing stones of Glory's Ascent |
+| `rock` | The mountains around the platform, the rocks of Blizzard Peak and Stormglass Reach, and the mountain and standing stones of Glory's Ascent |
 | `regolith` | The ground, the rift, and the floating rocks of Dark Abyss |
 | `basalt` | The rock of Ember Caldera |
 | `lava` | The lava of Ember Caldera |
@@ -20,7 +20,7 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `dojo_wood` | The hall of statues and the old quarter of Blacklight Veil |
 | `roof_tiles` | The tiled roofs of Blacklight Veil |
 | `canopy` | The forests of Glory's Ascent, as seen from far above |
-| `meadow` | The clearings and river banks of Glory's Ascent |
+| `meadow` | The clearings and river banks of Glory's Ascent, and the plains of Stormglass Reach |
 | `palace` | The walls of the palace of Glory's Ascent. A picture covers 36 m |
 | `gilded` | Everything carved in gold there: rails, arches, and the crowns of its towers |
 | `gilded_road` | The road of Glory's Ascent |

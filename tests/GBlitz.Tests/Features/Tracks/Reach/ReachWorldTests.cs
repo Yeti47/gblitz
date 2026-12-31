@@ -1,4 +1,5 @@
 using System.Numerics;
+using GBlitz.CrossCutting.Models;
 using GBlitz.Features.Tracks.Reach;
 using GBlitz.Simulation.Gliders;
 using GBlitz.Simulation.Races;
@@ -11,11 +12,13 @@ public sealed class ReachWorldTests
     private static readonly Track Bare = new(StormglassReach.Layout);
     private static readonly ReachWorld World = new(Bare);
 
+    // built only once: it keeps all cores busy, and other tests wait for a quiet moment
+    private static readonly MeshData[] Meshes = [.. World.Build()];
+
     [Fact]
     public void Tunnel_IsFreeOfGroundAndWater()
     {
-        var level = World
-            .Build()
+        var level = Meshes
             .Where(mesh => mesh.Name is "Plains" or "Lake")
             .SelectMany(mesh =>
                 mesh.Indices.Chunk(3).Select(face => face.Select(i => mesh.Vertices[i].Position))
@@ -46,8 +49,7 @@ public sealed class ReachWorldTests
     public void Road_StaysAboveGroundAndWater_AlsoWhereItIsBanked()
     {
         const int bucket = 50;
-        var faces = World
-            .Build()
+        var faces = Meshes
             .Where(mesh => mesh.Name is "Plains" or "Lake")
             .SelectMany(mesh =>
                 mesh.Indices.Chunk(3)
@@ -87,6 +89,60 @@ public sealed class ReachWorldTests
                 }
             }
         }
+    }
+
+    [Fact]
+    public void Scenery_KeepsTheRoadFree()
+    {
+        const float headroom = 14; // more than gliders usually jump
+        string[] solid =
+        [
+            "Boulders",
+            "Lightning glass",
+            "Lightning rods",
+            "Lodestone",
+            "Claws",
+            "Windings",
+        ];
+        var places = Meshes
+            .Where(mesh => solid.Contains(mesh.Name))
+            .SelectMany(mesh => mesh.Vertices.Select(vertex => vertex.Position))
+            .ToArray();
+        var fork = StormglassReach.Layout.Shortcuts[0];
+        var frames = Enumerable
+            .Range(0, (int)(Bare.Length / 4))
+            .Select(i => Bare.FrameAt(i * 4))
+            .Concat(
+                Enumerable
+                    .Range(0, (int)((fork.End - fork.Start) / 4))
+                    .Select(i => Bare.FrameAt(fork.Start + i * 4, road: 1))
+            )
+            .Where(frame => !frame.IsClosed)
+            .ToArray();
+
+        const float cell = 40;
+        var cells = places.ToLookup(place => CellOf(place, 0, 0));
+
+        Assert.NotEmpty(places);
+        foreach (var frame in frames)
+        {
+            for (var i = 0; i < 9; i++)
+            {
+                foreach (var place in cells[CellOf(frame.Position, i / 3 - 1, i % 3 - 1)])
+                {
+                    var along = Vector3.Dot(place - frame.Position, frame.Forward);
+                    var (lateral, height) = frame.Project(place);
+                    var isInTheWay =
+                        MathF.Abs(along) < 2
+                        && MathF.Abs(lateral) < frame.HalfWidth
+                        && height is > -0.5f and < headroom;
+                    Assert.False(isInTheWay, $"{place} is in the way at {frame.Position}");
+                }
+            }
+        }
+
+        static (int, int) CellOf(Vector3 place, int x, int z) =>
+            ((int)MathF.Floor(place.X / cell) + x, (int)MathF.Floor(place.Z / cell) + z);
     }
 
     /// <summary>Altitude of a triangle right above or below a place, if it is there at all.</summary>

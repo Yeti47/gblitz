@@ -42,7 +42,7 @@ public sealed class StormglassReachTests
             Assert.InRange(
                 Track.FrameAt(at).Position.Y - StormglassReach.LakeLevel,
                 Track.Thickness,
-                2
+                2.5f
             );
         }
     }

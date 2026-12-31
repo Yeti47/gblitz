@@ -92,6 +92,12 @@ public sealed record MaterialData
     /// </summary>
     public float Tile { get; init; }
 
+    /// <summary>
+    /// Only for a <see cref="SurfaceKind.Track"/>: how wet it is, from 0 to 1. Water mirrors the thunderstorm of
+    /// <see cref="SurfaceKind.Storm"/>, except where the road leads below an altitude of 0.
+    /// </summary>
+    public float Wetness { get; init; }
+
     /// <summary>What kind of surface it is.</summary>
     public SurfaceKind Surface { get; init; }
 
@@ -195,6 +201,26 @@ public enum SurfaceKind
     /// the middle, and from straight up to the horizon. The mesh only has to surround the camera.
     /// </summary>
     Sky,
+
+    /// <summary>
+    /// A sky full of storm clouds, computed instead of painted, infinitely far away. They move, and lightning strikes in the
+    /// distance. Below the horizon, it is upside down: what water mirrors. The mesh only has to surround the camera.
+    /// </summary>
+    Storm,
+
+    /// <summary>
+    /// Calm water below a <see cref="Storm"/>. It only covers what is below it, so what it mirrors has to be there, upside
+    /// down. A texture coordinate of 1 (X) is for where nothing is: there, it mirrors the sky by itself. The base
+    /// colour is what comes back from the depth.
+    /// </summary>
+    Water,
+
+    /// <summary>
+    /// Grass that the wind runs through, with bare soil and puddles in between, and rock where it is steep. The images repeat:
+    /// the grass (base colour, and its bumps as normals), and the rock (emissive), which the emitted light tints. No texture
+    /// coordinates needed. The tangent's W is how open the place is to the sky.
+    /// </summary>
+    Prairie,
 
     /// <summary>
     /// Molten rock that flows, with a dark crust where the base colour image is dark. Texture coordinates are metres across

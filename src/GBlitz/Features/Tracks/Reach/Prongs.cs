@@ -64,8 +64,8 @@ internal sealed class Prongs(Track track)
                     BaseColor = new Vector4(0.75f, 0.72f, 0.95f, 1),
                 }
             ),
-            _tips.Build("Prong tips", Glowing(new Vector3(3.2f, 3.8f, 7))),
-            _marks.Build("Strike marks", Glowing(new Vector3(3.4f, 2.7f, 0.3f))),
+            _tips.Build("Prong tips", ReachMaterials.Glowing(ReachMaterials.Charge)),
+            _marks.Build("Strike marks", ReachMaterials.Glowing(new Vector3(3.4f, 2.7f, 0.3f))),
         ];
     }
 
@@ -139,12 +139,4 @@ internal sealed class Prongs(Track track)
     private static Matrix4x4 PlaceAt(in TrackFrame frame, float lateral) =>
         // CreateWorld wants what -Z faces, so this makes +Z the racing direction
         Matrix4x4.CreateWorld(frame.At(lateral).Position, -frame.Forward, frame.Up);
-
-    private static MaterialData Glowing(Vector3 light) =>
-        new()
-        {
-            BaseColor = new Vector4(0.02f, 0.02f, 0.02f, 1),
-            Emissive = light,
-            Metallic = 0,
-        };
 }

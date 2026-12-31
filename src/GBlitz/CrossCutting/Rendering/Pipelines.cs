@@ -127,6 +127,27 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, CullBack = false }
         );
+        Storm = Create(
+            "storm.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "storm.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, CullBack = false }
+        );
+        Water = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "water.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, Blends = true }
+        );
+        Prairie = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "prairie.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
         Track = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -253,6 +274,15 @@ internal sealed unsafe class Pipelines : IDisposable
     /// <summary>Bodies of ice that glow.</summary>
     public SDL_GPUGraphicsPipeline* Spirit { get; }
     public SDL_GPUGraphicsPipeline* Panorama { get; }
+
+    /// <summary>A sky full of moving clouds.</summary>
+    public SDL_GPUGraphicsPipeline* Storm { get; }
+
+    /// <summary>Calm water, over what it mirrors.</summary>
+    public SDL_GPUGraphicsPipeline* Water { get; }
+
+    /// <summary>Grass in the wind, and the rock below it.</summary>
+    public SDL_GPUGraphicsPipeline* Prairie { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Lava { get; }
     public SDL_GPUGraphicsPipeline* Smoke { get; }
@@ -279,6 +309,9 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Foliage);
         SDL_ReleaseGPUGraphicsPipeline(_device, Spirit);
         SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Storm);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Water);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Prairie);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Lava);
         SDL_ReleaseGPUGraphicsPipeline(_device, Smoke);

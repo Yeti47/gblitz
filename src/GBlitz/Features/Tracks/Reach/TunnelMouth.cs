@@ -62,24 +62,27 @@ internal sealed class TunnelMouth
 
     /// <summary>Fills the rectangle around the hole.</summary>
     /// <param name="mesh">Receives the faces.</param>
-    public void AddTo(MeshBuilder mesh)
+    /// <param name="uv">The texture coordinate of all their corners.</param>
+    public void AddTo(MeshBuilder mesh, Vector2 uv)
     {
         for (var i = 0; i < _outline.Count - 1; i++)
         {
             var (near, far) = (_outline[i], _outline[i + 1]);
-            mesh.Quad(
+            LevelFaces.AddQuad(
+                mesh,
                 At(Low.X, near.Left.Z),
-                At(near.Left.X, near.Left.Z),
-                At(far.Left.X, far.Left.Z),
                 At(Low.X, far.Left.Z),
-                Vector3.UnitY
+                At(far.Left.X, far.Left.Z),
+                At(near.Left.X, near.Left.Z),
+                uv
             );
-            mesh.Quad(
+            LevelFaces.AddQuad(
+                mesh,
                 At(near.Right.X, near.Right.Z),
-                At(High.X, near.Right.Z),
-                At(High.X, far.Right.Z),
                 At(far.Right.X, far.Right.Z),
-                Vector3.UnitY
+                At(High.X, far.Right.Z),
+                At(High.X, near.Right.Z),
+                uv
             );
         }
     }

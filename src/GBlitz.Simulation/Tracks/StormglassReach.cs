@@ -18,8 +18,8 @@ public static class StormglassReach
     /// <summary>Altitude of the road on the plains and on the lake.</summary>
     public const float RoadAltitude = 2;
 
-    /// <summary>Altitude of the water: just below the road.</summary>
-    public const float LakeLevel = 0.4f;
+    /// <summary>Altitude of the water: just below the road, and below the plains, or it would flood them.</summary>
+    public const float LakeLevel = -0.2f;
 
     /// <summary>The distance from the coil's axis to the road that climbs its inside.</summary>
     public const float CoilRadius = 110;

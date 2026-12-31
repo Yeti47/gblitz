@@ -213,7 +213,9 @@ gliders with a strong acceleration lose less. They also pull at gliders above th
 works against some of it.
 
 Both are for the next track, Stormglass Reach: plains below a thunderstorm and a calm lake, made for the Sparking Kestrel.
-Its layout is finished, but its world is only a draft, so players are not offered it yet; `--track stormglass` leads there.
+Its layout and most of its world are finished, but players are not offered it yet; `--track stormglass` leads there. Its lake
+mirrors everything with a second copy of the scenery, upside down below the water (`Mirror.cs`), and the storm in its sky,
+its water, and on its wet road is computed by the same shader (`storm.glsl`).
 
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower and Stormglass Reach up the inside of a coil, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays

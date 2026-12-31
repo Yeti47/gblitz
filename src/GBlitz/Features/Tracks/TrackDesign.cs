@@ -109,6 +109,9 @@ public sealed record TrackDesign
     /// </summary>
     public IReadOnlyList<(float Start, float End)> Rainbows { get; init; } = [];
 
+    /// <summary>How wet the road is, from 0 to 1. Only below a thunderstorm, because that is what it mirrors.</summary>
+    public float Wetness { get; init; }
+
     /// <summary>The scenery has its own gate over the start line.</summary>
     public bool HasOwnGate { get; init; }
 

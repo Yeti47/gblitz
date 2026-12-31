@@ -123,7 +123,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                     material.Metallic,
                     material.Roughness,
                     material.Surface == SurfaceKind.Track ? material.Tile : 0,
-                    0
+                    material.Surface == SurfaceKind.Track ? material.Wetness : 0
                 )
             ),
             Pass = material switch
@@ -138,6 +138,9 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Foliage } => MeshPass.Foliage,
                 { Surface: SurfaceKind.Spirit } => MeshPass.Spirit,
                 { Surface: SurfaceKind.Sky } => MeshPass.Sky,
+                { Surface: SurfaceKind.Storm } => MeshPass.Storm,
+                { Surface: SurfaceKind.Water } => MeshPass.Water,
+                { Surface: SurfaceKind.Prairie } => MeshPass.Prairie,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
                 { Surface: SurfaceKind.Lava } => MeshPass.Lava,
                 { Surface: SurfaceKind.Smoke } => MeshPass.Smoke,

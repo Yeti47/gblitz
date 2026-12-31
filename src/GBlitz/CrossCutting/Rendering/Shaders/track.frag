@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
+#include "storm.glsl"
 layout(set = 2, binding = 0) uniform sampler2D baseColorMap;
 layout(set = 2, binding = 1) uniform sampler2D normalMap;
 layout(set = 2, binding = 2) uniform sampler2D ormMap;
@@ -8,7 +9,8 @@ layout(set = 2, binding = 3) uniform sampler2D lightMap;
 layout(set = 3, binding = 1) uniform Material {
     vec4 baseColor;
     vec4 emissive;          // w: 1 if there is an image of what shines
-    vec4 metallicRoughness; // x: metallic, y: roughness, z: metres that the images cover where nothing is painted, or 0 for a road
+    vec4 metallicRoughness; // x: metallic, y: roughness, z: metres that the images cover where nothing is painted, or 0 for a road,
+                            // w: how wet it is, from 0 to 1
 } material;
 layout(set = 2, binding = 4) uniform sampler2DShadow shadowMap;
 layout(location = 0) centroid in vec3 inPosition;
@@ -149,7 +151,21 @@ void main() {
     vec3 n = normalize(right * tilt.x + cross(right, up) * -tilt.y + up * sqrt(max(1.0 - dot(tilt, tilt), 0.0)));
     // paint, snow, and embers cover the metal
     metallic *= 1.0 - max(max(dash, tick) * paint, max(snow, inTrack.w > 0.0 ? 1.0 - smoothstep(inTrack.w - 0.1, inTrack.w, abs(across - inTrack.z)) : 0.0));
+    // rain leaves a film of water, and puddles where the road is worn. Where it hangs upside down or leads below the ground,
+    // it stays dry.
+    float wet = material.metallicRoughness.w * smoothstep(0.35, 0.9, up.y) * smoothstep(-6.0, 0.0, inPosition.y), puddle = 0.0;
+    if (wet > 0.0) {
+        puddle = wet * smoothstep(0.46, 0.60, billows(vec2(across * 0.11, along * 0.035), 4));
+        albedo *= 1.0 - 0.35 * wet;
+        roughness = mix(roughness, 0.16, puddle);
+        n = normalize(mix(n, up, puddle * 0.94));
+    }
     vec3 color = shade(inPosition, n, albedo, metallic, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
     color += lampLight(inPosition, n, albedo, metallic, roughness);
+    if (wet > 0.0) {
+        vec3 v = normalize(scene.eye.xyz - inPosition), mirrored = reflect(-v, normalize(mix(n, up, 0.6)));
+        float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(up, v), 0.0), 5.0);
+        color = mix(color, storm(mirrored), fresnel * mix(0.30 * wet, 0.95, puddle) * smoothstep(-0.02, 0.04, mirrored.y));
+    }
     outColor = vec4(applyHaze(color + glow, inPosition), nearness(inPosition));
 }
