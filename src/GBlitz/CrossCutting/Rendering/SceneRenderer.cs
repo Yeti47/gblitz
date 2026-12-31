@@ -24,7 +24,7 @@ public interface ISceneRenderer
 public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 {
     /// <summary>The most models in one frame, counting every copy.</summary>
-    public const int MaxInstances = 2048;
+    public const int MaxInstances = 3072;
 
     /// <summary>The most lamps in one frame. As many as in scene.glsl.</summary>
     public const int MaxLamps = 16;
@@ -277,7 +277,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         );
         var view = new ViewUniforms(
             viewProjection,
-            new Vector4(camera.Position.X, scene.GroundHeight, camera.Position.Z, GroundHalfSize)
+            new Vector4(camera.Position.X, scene.GroundHeight, camera.Position.Z, GroundHalfSize),
+            new Vector4(camera.Position, scene.Time)
         );
         SDL_PushGPUVertexUniformData(commands, 0, (nint)(&view), (uint)sizeof(ViewUniforms));
         SDL_PushGPUFragmentUniformData(commands, 0, (nint)(&uniforms), (uint)sizeof(SceneUniforms));
@@ -337,6 +338,8 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             camera.Position,
             seen
         );
+        // before the ground: what it hides of that need not be shaded
+        DrawMeshes(commands, pass, scene, MeshPass.Grass, _pipelines.Grass, camera.Position, seen);
         DrawMeshes(
             commands,
             pass,
@@ -790,5 +793,9 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
 
     /// <summary>Matches <c>View</c> in ground.vert; the other vertex shaders only read the matrix.</summary>
     [StructLayout(LayoutKind.Sequential)]
-    private readonly record struct ViewUniforms(Matrix4x4 ViewProjection, Vector4 Ground);
+    private readonly record struct ViewUniforms(
+        Matrix4x4 ViewProjection,
+        Vector4 Ground,
+        Vector4 EyeAndTime
+    );
 }

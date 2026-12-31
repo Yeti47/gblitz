@@ -3,7 +3,7 @@
 A high-speed anti-gravity racing game for the desktop, written in C# directly on [SDL3](https://www.libsdl.org/), without
 a game engine. Its gliders can leave the track: charge the jump pads, leap over obstacles, and find shortcuts.
 
-Early days: twelve gliders in two factions, five tracks, and a time trial over three laps.
+Early days: twelve gliders in two factions, six tracks, and a time trial over three laps.
 
 ## Play
 
@@ -116,6 +116,7 @@ flies along it.
 | **Ember Caldera** | Talon Federation | The inside of a volcano under a sky of ash, watched by a mechanical dragon. It runs along the lava, climbs through a tube, leaps the crater into a free fall you steer, and spirals home |
 | **Blacklight Veil** | Talon Federation | A neon metropolis at night, with cherry blossoms in the air. A boulevard of screens, slaloms between pagodas and skyscrapers, the hairpins of the old quarter, a hall of statues that swing katanas, and at last a spiral up the wall of the great tower and a dive from its top |
 | **Glory's Ascent** | Talon Federation | A golden road above a sea of clouds at sunset, guarded by Valkyries. It leaves a palace, twists once around itself while it plunges through the clouds to the ground, winds between the roots of Yggdrasil, and climbs back into the sky. A shortcut burns, and at last you fly along a rainbow |
+| **Stormglass Reach** | Talon Federation | Wide plains below a thunderstorm. It climbs the inside of a magnetic coil and loops back down through it, passes gates of lightning between giant talons, crosses a ridge where the storm strikes, dives through a tunnel full of live wires, and races home across a calm lake that mirrors the sky |
 
 Where a track is steep, goes down walls, through loops, or upside down, it holds your glider: you fall towards the track, wherever
 that is, so you can jump and hover there like anywhere else. Only ramps really throw you into the air.
@@ -212,10 +213,13 @@ wander around the wall of a tube. Magnetic strips (`MagneticStrip`) hold gliders
 gliders with a strong acceleration lose less. They also pull at gliders above them: jumps are cut short, but hovering
 works against some of it.
 
-Both are for the next track, Stormglass Reach: plains below a thunderstorm and a calm lake, made for the Sparking Kestrel.
-Its layout and most of its world are finished, but players are not offered it yet; `--track stormglass` leads there. Its lake
+Both are on Stormglass Reach, which is made for the Sparking Kestrel. Its lake
 mirrors everything with a second copy of the scenery, upside down below the water (`Mirror.cs`), and the storm in its sky,
 its water, and on its wet road is computed by the same shader (`storm.glsl`).
+
+The grass on its plains is real close by: one patch of blades, repeated around the camera (`Grass.cs`, `grass.vert`). Each
+copy covers one face of the ground, so four heights are enough to stand on it. Farther away there is only the ground, whose
+colour, gusts, and bare spots come from the same functions (`prairie.glsl`).
 
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower and Stormglass Reach up the inside of a coil, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays

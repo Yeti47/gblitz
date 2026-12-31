@@ -96,6 +96,7 @@ internal enum MeshPass
     Storm,
     Water,
     Prairie,
+    Grass,
     Transparent,
     Smoke,
     Glow,

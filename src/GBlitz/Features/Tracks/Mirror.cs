@@ -12,6 +12,9 @@ namespace GBlitz.Features.Tracks;
 /// <param name="High">The opposite corner.</param>
 public sealed record Mirror(float Level, Vector2 Low, Vector2 High)
 {
+    /// <summary>What the names of mirrored meshes end with.</summary>
+    public const string Suffix = ", mirrored";
+
     private const float Sunk = 0.02f; // below the water, or the two would flicker where they touch
 
     /// <summary>Turns a mesh upside down.</summary>
@@ -34,7 +37,7 @@ public sealed record Mirror(float Level, Vector2 Low, Vector2 High)
             }
         }
 
-        return result.Build($"{mesh.Name}, mirrored", mesh.Material);
+        return result.Build(mesh.Name + Suffix, mesh.Material);
 
         bool IsMirrored(uint index)
         {

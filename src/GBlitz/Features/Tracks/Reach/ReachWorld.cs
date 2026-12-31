@@ -60,7 +60,7 @@ internal sealed class ReachWorld : IScenery
         var plains = meadow with
         {
             Surface = SurfaceKind.Prairie,
-            BaseColor = new Vector4(1.15f, 1.15f, 0.85f, 1),
+            BaseColor = GrassDesign.Tint,
             OrmImage = default,
             EmissiveImage = MaterialData.Load("rock").BaseColorImage,
             Emissive = new Vector3(0.95f, 0.80f, 0.74f),
@@ -73,18 +73,24 @@ internal sealed class ReachWorld : IScenery
             reach,
             Matrix4x4.CreateTranslation(ReachField.LapMiddle.X, 0, ReachField.LapMiddle.Y)
         );
+        var materials = new ReachMaterials();
         var coil = new Coil(_track);
         return
         [
             .. new PlainsMesh(_field, _entry).Build(plains),
             .. BuildLake(),
-            .. new Prongs(_track).Build(),
-            .. coil.Build(_field),
-            .. new Roadside(_field, MiddleOfTheFork(), coil).Build(plains),
+            .. new Prongs(_track).Build(materials),
+            .. new Tunnel(_track).Build(materials),
+            .. coil.Build(_field, materials),
+            .. new Roadside(_field, MiddleOfTheFork(), coil).Build(plains, materials),
             Tornado.Build(),
             sky.Build("Storm", new MaterialData { Surface = SurfaceKind.Storm }),
         ];
     }
+
+    /// <summary>Lets grass grow on the plains.</summary>
+    /// <returns>The grass, for one race.</returns>
+    public Grass CreateGrass() => new(_field, _entry);
 
     /// <inheritdoc />
     public float GroundBelow(Vector3 place) => _field.HeightAt(new Vector2(place.X, place.Z));

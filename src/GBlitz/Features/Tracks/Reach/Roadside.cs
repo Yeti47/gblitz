@@ -27,8 +27,9 @@ internal sealed class Roadside(ReachField field, Vector2 lodestone, Coil coil)
 
     /// <summary>Generates it, always in the same places.</summary>
     /// <param name="rock">The surface of the plains, which rock is a part of.</param>
+    /// <param name="materials">The other surfaces.</param>
     /// <returns>Its parts, in world space.</returns>
-    public IEnumerable<MeshData> Build(MaterialData rock)
+    public IEnumerable<MeshData> Build(MaterialData rock, ReachMaterials materials)
     {
         AddBoulders();
         AddGlass();
@@ -37,31 +38,10 @@ internal sealed class Roadside(ReachField field, Vector2 lodestone, Coil coil)
         return
         [
             .. Blocks.Split(_rock.Build("Boulders", rock)),
-            .. Blocks.Split(
-                _glass.Build(
-                    "Lightning glass",
-                    MaterialData.Load("crystal") with
-                    {
-                        BaseColor = new Vector4(0.42f, 0.55f, 0.80f, 1),
-                        Emissive = new Vector3(0.05f, 0.08f, 0.22f), // light that gets lost inside
-                    }
-                )
-            ),
-            _metal.Build(
-                "Lightning rods",
-                MaterialData.Load("metal") with
-                {
-                    BaseColor = new Vector4(0.80f, 0.76f, 0.95f, 1),
-                }
-            ),
+            .. Blocks.Split(_glass.Build("Lightning glass", materials.Glass)),
+            _metal.Build("Lightning rods", materials.Metal),
             _tips.Build("Rod tips", ReachMaterials.Glowing(ReachMaterials.Charge)),
-            _lodestone.Build(
-                "Lodestone",
-                MaterialData.Load("crystal") with
-                {
-                    BaseColor = new Vector4(0.11f, 0.09f, 0.14f, 1),
-                }
-            ),
+            _lodestone.Build("Lodestone", materials.Lodestone),
             _veins.Build("Lodestone veins", ReachMaterials.Glowing(ReachMaterials.Magnetism)),
         ];
     }

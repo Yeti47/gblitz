@@ -12,7 +12,11 @@ namespace GBlitz.Features.Tracks.Reach;
 /// <param name="mouth">Where the tunnel begins.</param>
 internal sealed class PlainsMesh(ReachField field, TunnelMouth mouth)
 {
+    /// <summary>Size of the faces close to the road. The grass there relies on it.</summary>
+    public const float FinestFace = BlockSize / FinestSteps;
+
     private const float BlockSize = 100;
+    private const int FinestSteps = 16;
     private const int BlocksPerSide = 130; // far enough for the haze to swallow its end
     private const int BlocksPerMesh = 5; // to either side: large enough to be few, and small enough to leave out
     private const float Deep = StormglassReach.LakeLevel - 1.5f;
@@ -73,13 +77,24 @@ internal sealed class PlainsMesh(ReachField field, TunnelMouth mouth)
         yield return border.Build("Plains", material);
     }
 
+    /// <summary>Whether the faces around a place are of the finest size.</summary>
+    /// <param name="place">The place, as X and Z.</param>
+    public bool IsFinestAt(Vector2 place)
+    {
+        var (x, z) = ((place.X - Low.X) / BlockSize, (place.Y - Low.Y) / BlockSize);
+        return StepsAt((int)MathF.Floor(x), (int)MathF.Floor(z)) == FinestSteps;
+    }
+
+    /// <summary>The corner that all faces are counted from.</summary>
+    public static Vector2 Origin => Low;
+
     /// <summary>How many faces a block has along each side. Always a power of two, so that neighbours can meet.</summary>
     private int StepsAt(int x, int z)
     {
         var middle = Low + new Vector2(x + 0.5f, z + 0.5f) * BlockSize;
         return field.DistanceToRoad(middle) switch
         {
-            < 210 => 16,
+            < 210 => FinestSteps,
             < 420 => 8,
             < 1000 => 4,
             _ => 2, // the mesas' steps

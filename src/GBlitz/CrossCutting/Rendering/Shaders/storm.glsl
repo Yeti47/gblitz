@@ -55,8 +55,8 @@ vec3 storm(vec3 dir) {
     float cover = smoothstep(edge - 0.035, edge + 0.05, y + (thick - 0.5) * 0.22);
     vec3 color = mix(clear, cloud, cover);
 
-    // rain below the clouds, in shafts
-    float shafts = billows(vec2(atan(level.x, level.y) * 9.0 + y * 1.6, 4.0 + scene.haze.w * 0.01), 3);
+    // rain below the clouds, in shafts. They go by the direction instead of its angle, which jumps once around
+    float shafts = billows(level * 9.0 + vec2(y * 1.6, 4.0 + scene.haze.w * 0.01), 3);
     float rain = smoothstep(0.50, 0.72, shafts) * (1.0 - smoothstep(0.05, 0.24, y)) * (1.0 - smoothstep(0.80, 0.97, facing));
     color = mix(color, haze * 0.62, rain * 0.75);
 

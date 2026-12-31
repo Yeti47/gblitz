@@ -48,8 +48,9 @@ internal sealed class Coil
 
     /// <summary>Generates it.</summary>
     /// <param name="field">The ground that it stands on.</param>
+    /// <param name="materials">The surfaces.</param>
     /// <returns>Its parts, in world space.</returns>
-    public IEnumerable<MeshData> Build(ReachField field)
+    public IEnumerable<MeshData> Build(ReachField field, ReachMaterials materials)
     {
         AddWindings();
         var stands = new bool[Claws];
@@ -71,18 +72,10 @@ internal sealed class Coil
             }
         }
 
-        var metal = MaterialData.Load("metal");
         return
         [
-            _metal.Build("Claws", metal with { BaseColor = new Vector4(0.80f, 0.76f, 0.95f, 1) }),
-            _copper.Build(
-                "Windings",
-                metal with
-                {
-                    BaseColor = new Vector4(4.2f, 1.75f, 0.85f, 1),
-                    Roughness = 0.8f,
-                }
-            ),
+            _metal.Build("Claws", materials.Metal),
+            _copper.Build("Windings", materials.Copper),
             _light.Build("Coil lights", ReachMaterials.Glowing(ReachMaterials.Magnetism)),
         ];
     }

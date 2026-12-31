@@ -24,6 +24,8 @@ internal sealed class FieldSense(Track track, GliderTuning tuning)
     private const float NearestCost = 100;
     private const float LaterCost = 10; // for those behind the next one
     private const float MagnetCost = 6; // less than a shock, but worth a detour of a few metres
+    private const float MagnetMargin = 1.5f; // metres beside them: on their very edge, the slightest drift is too much
+    private const float MagnetSeconds = 2.2f; // how early it looks for a way past them: a lane can be on the other side
     private const float Group = 25; // metres: fields this close to each other matter equally
 
     /// <summary>The best lane on the ground.</summary>
@@ -82,7 +84,7 @@ internal sealed class FieldSense(Track track, GliderTuning tuning)
             {
                 if (
                     IsAhead(strip, distance, pace)
-                    && MathF.Abs(strip.Lateral - lane) < strip.Width / 2
+                    && MathF.Abs(strip.Lateral - lane) < strip.Width / 2 + MagnetMargin
                 )
                 {
                     cost += MagnetCost;
@@ -216,7 +218,7 @@ internal sealed class FieldSense(Track track, GliderTuning tuning)
         var ahead = track.Difference(distance, strip.Start);
         return strip.Road == 0
             && strip.Width < track.Layout.HalfWidth * 2 - 1
-            && ahead < pace
+            && ahead < pace * MagnetSeconds
             && ahead > -strip.Length;
     }
 }

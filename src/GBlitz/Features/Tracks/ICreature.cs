@@ -1,5 +1,6 @@
 using System.Numerics;
 using GBlitz.CrossCutting.Models;
+using GBlitz.CrossCutting.Rendering;
 using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Features.Tracks;
@@ -28,6 +29,10 @@ public interface ICreature
     /// <param name="seconds">Time since the last frame.</param>
     /// <param name="clock">Seconds since the start signal, for what keeps time with the race.</param>
     void Advance(float distance, float seconds, float clock);
+
+    /// <summary>Tells where it is seen from, before each <see cref="Write"/>. Only few need to know.</summary>
+    /// <param name="camera">The viewpoint.</param>
+    void ShowTo(in Camera camera) { }
 
     /// <summary>Places all its pieces.</summary>
     /// <param name="transforms">

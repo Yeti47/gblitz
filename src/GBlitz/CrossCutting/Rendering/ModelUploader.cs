@@ -141,6 +141,7 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Storm } => MeshPass.Storm,
                 { Surface: SurfaceKind.Water } => MeshPass.Water,
                 { Surface: SurfaceKind.Prairie } => MeshPass.Prairie,
+                { Surface: SurfaceKind.Grass } => MeshPass.Grass,
                 { Surface: SurfaceKind.Glow } => MeshPass.Glow,
                 { Surface: SurfaceKind.Lava } => MeshPass.Lava,
                 { Surface: SurfaceKind.Smoke } => MeshPass.Smoke,

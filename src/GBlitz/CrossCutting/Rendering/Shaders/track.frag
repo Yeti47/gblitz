@@ -160,7 +160,9 @@ void main() {
         roughness = mix(roughness, 0.16, puddle);
         n = normalize(mix(n, up, puddle * 0.94));
     }
-    vec3 color = shade(inPosition, n, albedo, metallic, roughness, orm.r, sunVisibility(shadowMap, inPosition, up));
+    // far away, there are no shadows, but a closed tube still is in its own
+    float sun = sunVisibility(shadowMap, inPosition, up) * (isRoad ? 1.0 : shadowReach(inPosition));
+    vec3 color = shade(inPosition, n, albedo, metallic, roughness, orm.r, sun);
     color += lampLight(inPosition, n, albedo, metallic, roughness);
     if (wet > 0.0) {
         vec3 v = normalize(scene.eye.xyz - inPosition), mirrored = reflect(-v, normalize(mix(n, up, 0.6)));

@@ -1,4 +1,5 @@
 // Shared by every shader that is lit by the scene. Colours are linear HDR.
+#include "noise.glsl"
 layout(set = 3, binding = 0) uniform Scene {
     mat4 shadowMatrix;   // world -> shadow map clip space
     mat4 inverseViewProjection;
@@ -119,22 +120,6 @@ vec3 environment(vec3 dir, float roughness) {
     return mix(scene.below.rgb, skyColor(dir, roughness), smoothstep(-blur, blur, dir.y));
 }
 
-float hash(vec2 p) { return fract(sin(dot(mod(p, 289.0), vec2(127.1, 311.7))) * 43758.5453); }
-
-// Billows, from 0 to 1. Fewer layers are coarser, and cheaper.
-float billows(vec2 p, int layers) {
-    float sum = 0.0, weight = 0.5;
-    for (int i = 0; i < layers; i++) {
-        vec2 cell = floor(p), t = fract(p);
-        t = t * t * (3.0 - 2.0 * t);
-        sum += weight * mix(mix(hash(cell), hash(cell + vec2(1, 0)), t.x), mix(hash(cell + vec2(0, 1)), hash(cell + 1.0), t.x), t.y);
-        p = mat2(1.6, 1.2, -1.2, 1.6) * p; // turned, so that the cells don't show
-        weight *= 0.5;
-    }
-    return sum + weight - 0.015625; // what the layers missing from five would add on average
-}
-float billows(vec2 p) { return billows(p, 5); }
-
 // Below the clouds, the sun only comes through the gaps between them: pools of light on the land.
 float sunBelowClouds(vec3 position) {
     if (scene.cloud.z <= 0.0 || position.y >= scene.cloud.y) return 1.0;
@@ -142,6 +127,13 @@ float sunBelowClouds(vec3 position) {
     vec2 gap = (position.xz + scene.sunDirection.xz / scene.sunDirection.y * max(up, 0.0)) * 0.0021;
     float light = mix(scene.cloudColor.w, 1.0, smoothstep(0.42, 0.56, billows(gap, 3)));
     return mix(light, 1.0, smoothstep(scene.cloud.x, scene.cloud.y, position.y));
+}
+
+// 1 where the shadow map knows whether the sun shines, and 0 farther away. It fades in between.
+float shadowReach(vec3 position) {
+    vec4 p = scene.shadowMatrix * vec4(position, 1.0);
+    float edge = max(max(abs(p.x), abs(p.y)), abs(p.z * 2.0 - 1.0)); // too close to the sun counts, too
+    return 1.0 - smoothstep(0.85, 1.0, edge);
 }
 
 float sunVisibility(sampler2DShadow shadowMap, vec3 position, vec3 normal) {

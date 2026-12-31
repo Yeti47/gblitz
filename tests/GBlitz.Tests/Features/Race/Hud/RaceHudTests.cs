@@ -8,6 +8,17 @@ using GBlitz.Simulation.Tracks;
 
 namespace GBlitz.Tests.Features.Race.Hud;
 
+/// <summary>
+/// For tests that need .NET to have optimized their code. It does so in the background, and only once no new code has
+/// started for a moment, so nothing else may run at the same time.
+/// </summary>
+[CollectionDefinition(Name, DisableParallelization = true)]
+public sealed class QuietCollection
+{
+    public const string Name = "Quiet";
+}
+
+[Collection(QuietCollection.Name)]
 public sealed class RaceHudTests
 {
     private static readonly Track Track = new(BlizzardPeak.Layout);

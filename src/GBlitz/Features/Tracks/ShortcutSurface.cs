@@ -140,6 +140,17 @@ internal sealed class ShortcutSurface(Track track)
             strip.Road == road && track.Wrap(distance - strip.Start) <= strip.Length
         );
 
+    /// <summary>All magnetic strips at a distance on the lap, from left to right.</summary>
+    /// <param name="distance">The place on the lap.</param>
+    public MagneticStrip[] MagnetsAt(float distance) =>
+        [
+            .. track
+                .Layout.MagneticStrips.Where(strip =>
+                    strip.Road == 0 && track.Wrap(distance - strip.Start) <= strip.Length
+                )
+                .OrderBy(strip => strip.Lateral),
+        ];
+
     /// <summary>The hazard strip at a distance, or one without a width.</summary>
     /// <param name="distance">Progress on the lap.</param>
     /// <param name="road">Which road.</param>

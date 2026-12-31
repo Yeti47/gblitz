@@ -148,6 +148,18 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
         );
+        Grass = Create(
+            "grass.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "grass.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new()
+            {
+                HasVertices = true,
+                CullBack = false,
+                WritesDepth = true,
+            }
+        );
         Track = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -283,6 +295,9 @@ internal sealed unsafe class Pipelines : IDisposable
 
     /// <summary>Grass in the wind, and the rock below it.</summary>
     public SDL_GPUGraphicsPipeline* Prairie { get; }
+
+    /// <summary>The blades of that grass, close by.</summary>
+    public SDL_GPUGraphicsPipeline* Grass { get; }
     public SDL_GPUGraphicsPipeline* Glow { get; }
     public SDL_GPUGraphicsPipeline* Lava { get; }
     public SDL_GPUGraphicsPipeline* Smoke { get; }
@@ -312,6 +327,7 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Storm);
         SDL_ReleaseGPUGraphicsPipeline(_device, Water);
         SDL_ReleaseGPUGraphicsPipeline(_device, Prairie);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Grass);
         SDL_ReleaseGPUGraphicsPipeline(_device, Glow);
         SDL_ReleaseGPUGraphicsPipeline(_device, Lava);
         SDL_ReleaseGPUGraphicsPipeline(_device, Smoke);
@@ -419,7 +435,9 @@ internal sealed unsafe class Pipelines : IDisposable
                     ? SDL_GPUCullMode.SDL_GPU_CULLMODE_BACK
                     : SDL_GPUCullMode.SDL_GPU_CULLMODE_NONE,
                 front_face = SDL_GPUFrontFace.SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE,
-                enable_depth_clip = true,
+                // Below a low sun, what casts a shadow can be closer to it than the shadow map reaches. That is pressed flat
+                // onto the map's edge instead of being cut off, or light would shine through it.
+                enable_depth_clip = !state.IsShadow,
                 // slope-scaled bias, against shadow acne on surfaces almost parallel to the sun
                 enable_depth_bias = state.IsShadow,
                 depth_bias_slope_factor = state.IsShadow ? 1.5f : 0,

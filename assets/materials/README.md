@@ -5,7 +5,7 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | Folder | Used for |
 |---|---|
 | `road` | The tracks |
-| `metal` | Rails, pillars, gates, the towers of Dark Abyss, the coil, prongs, and lightning rods of Stormglass Reach, the selection's platform, and parts of Ember Caldera's dragon and portals |
+| `metal` | Rails, pillars, gates, the towers of Dark Abyss, the coil, prongs, tunnel, and lightning rods of Stormglass Reach, the selection's platform, and parts of Ember Caldera's dragon and portals |
 | `lake` | The ice of Blizzard Peak |
 | `crystal` | The crystals of Blizzard Peak, and the lightning glass and lodestone of Stormglass Reach |
 | `glacier` | All ice of Blizzard Peak that isn't the lake: the glacier, the cave, the ice blocks, and the spirit |

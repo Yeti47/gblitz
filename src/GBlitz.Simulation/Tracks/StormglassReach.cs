@@ -65,6 +65,7 @@ public static class StormglassReach
 
     private const float HalfWidth = 13;
     private const float FullWidth = 2 * HalfWidth;
+    private const float LaneWidth = 5; // between the halves of a magnetic field: a glider is 4.4 m wide
 
     // Low enough to jump, and too high to slip below: a glider's belly hovers half a metre above the road.
     private const float LowBottom = 0.7f;
@@ -178,10 +179,11 @@ public static class StormglassReach
                 new(CoilStart + 380, 140, Lateral: 7, Width: 12),
                 new(CoilStart + 680, 140, Lateral: -7, Width: 12),
                 new(CoilStart + 980, 140, Lateral: 0, Width: 6),
-                // before the gates: a race for who is back at full speed first
-                new(GateStart + 10, 120, Lateral: 0, FullWidth),
-                // before the row of gates: too slow now to fly over all of it, unless with a turbo
-                new(GateStart + 1000, 200, Lateral: 0, FullWidth),
+                // before the gates: a race for who is back at full speed first, unless someone hits the lane
+                .. SplitField(GateStart + 110, 120, lane: -6.5f),
+                // before the row of gates: too slow now to fly over all of it, unless with a turbo. The lane leads to the open
+                // side of the first one
+                .. SplitField(GateStart + 1050, 150, lane: 6.5f),
                 // the lodestone
                 new(ForkStart + 440, ForkEnd - ForkStart - 880, Lateral: 0, Width: 18, Road: 1),
                 // the last one: from here on, it is all about the turbo
@@ -195,10 +197,10 @@ public static class StormglassReach
                 Low(GateStart + 850),
                 // the row: a slalom, or one long flight
                 .. GateRow.Select(HalfGate),
-                // the ridge: whoever gets through the first one at the right time finds the others open, too
-                Curtain(RidgeStart + 150, first: 0),
-                Curtain(RidgeStart + 290, first: 1.1f),
-                Curtain(RidgeStart + 430, first: 2.1f),
+                // the ridge: one side is always open, and whoever gets straight through the first one finds the others off, too
+                Curtain(RidgeStart + 200, side: -1, first: 0),
+                Curtain(RidgeStart + 380, side: 1, first: 1.15f),
+                Curtain(RidgeStart + 560, side: -1, first: 2.3f),
                 // lightning that strikes one side, then the other, then the middle
                 .. Enumerable
                     .Range(0, 5)
@@ -261,12 +263,30 @@ public static class StormglassReach
             Top = GateHeight,
         };
 
-    /// <summary>Closes the whole road, up to where no jump leads, but only at times.</summary>
-    private static ElectricField Curtain(float distance, float first) =>
+    /// <summary>A magnetic field across the whole road, except for one lane that is hardly wider than a glider.</summary>
+    /// <param name="start">Where it begins.</param>
+    /// <param name="length">Size along the track.</param>
+    /// <param name="lane">The middle of the lane; positive is right.</param>
+    private static IEnumerable<MagneticStrip> SplitField(float start, float length, float lane)
+    {
+        var (left, right) = (lane - LaneWidth / 2, lane + LaneWidth / 2);
+        yield return new(start, length, (left - HalfWidth) / 2, left + HalfWidth);
+        yield return new(start, length, (right + HalfWidth) / 2, HalfWidth - right);
+    }
+
+    /// <summary>
+    /// Closes one half of the road, up to where no jump leads, but only at times. It never closes all of it: gliders
+    /// arrive at any moment, and those that find it lit need somewhere to go.
+    /// </summary>
+    /// <param name="distance">Where it is.</param>
+    /// <param name="side">The side that it closes: -1 is left, 1 is right.</param>
+    /// <param name="first">When it comes on, in seconds after the start signal.</param>
+    private static ElectricField Curtain(float distance, int side, float first) =>
         new()
         {
             Distance = distance,
-            Width = FullWidth,
+            Lateral = side * HalfWidth / 2,
+            Width = HalfWidth,
             Top = 9,
             Period = 2.8f,
             Lit = 1.1f,

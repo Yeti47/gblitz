@@ -215,6 +215,7 @@ internal sealed class RaceScene : IDisposable
             _transforms.AsSpan(1, _firstStreak - 1).Clear(); // the glider and everything attached to it
         }
 
+        _creature?.ShowTo(view.Camera);
         _creature?.Write(_transforms.AsSpan(_firstOfCreature, _creatureCopies));
         var world = _track.Design;
         var lamps = _lamps.Select(session.Race.Glider.Distance, _nearLamps);

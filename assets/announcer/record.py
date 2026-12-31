@@ -42,6 +42,7 @@ LINES = {
     "ember_caldera": "Ember Caldera.",
     "blacklight_veil": "Blacklight Veil.",
     "glorys_ascent": "Glory's Ascent.",
+    "stormglass_reach": "Stormglass Reach.",
 }
 
 for name, text in LINES.items():

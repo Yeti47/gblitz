@@ -223,6 +223,12 @@ public enum SurfaceKind
     Prairie,
 
     /// <summary>
+    /// The blades of grass on a <see cref="Prairie"/>, with the same base colour and image: a square patch of them. Copies are
+    /// not placed by a matrix, but by the ground below them. How, and what the vertices hold, is written in grass.vert.
+    /// </summary>
+    Grass,
+
+    /// <summary>
     /// Molten rock that flows, with a dark crust where the base colour image is dark. Texture coordinates are metres across
     /// and along the flow. The tangent holds how fast it flows (X) and how large the image is (Y), both in metres.
     /// </summary>

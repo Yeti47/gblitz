@@ -29,8 +29,10 @@ public sealed class TrackModelTests
     [MemberData(nameof(Names))]
     public void Faces_AreWoundTheWayTheirNormalsPoint(string name)
     {
+        // what water mirrors keeps its normals, so that it is lit like the original. See MirrorTests.cs
+        var originals = Worlds[name].Model.Meshes.Where(mesh => !mesh.Name.EndsWith(Mirror.Suffix));
         // large surfaces are split into blocks, which share a name
-        foreach (var blocks in Worlds[name].Model.Meshes.GroupBy(mesh => mesh.Name))
+        foreach (var blocks in originals.GroupBy(mesh => mesh.Name))
         {
             var (reversed, faces) = (0, 0);
             foreach (var mesh in blocks)
@@ -56,6 +58,7 @@ public sealed class TrackModelTests
                         or SurfaceKind.Land
                         or SurfaceKind.Mountain
                         or SurfaceKind.Cloud
+                        or SurfaceKind.Prairie
             );
             var allowed = isSmoothed ? faces / 100 : 0;
             Assert.True(reversed <= allowed, $"{blocks.Key}: {reversed} of {faces} faces");

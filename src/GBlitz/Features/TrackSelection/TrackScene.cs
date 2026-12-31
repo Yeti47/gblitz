@@ -59,9 +59,10 @@ internal sealed class TrackScene(TrackModels tracks, ISceneRenderer renderer)
     {
         var sight = Current;
         var (track, flight, lamps) = (sight.Track, sight.Flight, sight.Lamps);
-        sight.Creature?.Write(sight.Transforms.AsSpan(1));
         var design = track.Design;
         var camera = flight.Camera;
+        sight.Creature?.ShowTo(camera);
+        sight.Creature?.Write(sight.Transforms.AsSpan(1));
         var count = lamps.Select(flight.Distance, _nearLamps);
         renderer.Draw(
             frame,

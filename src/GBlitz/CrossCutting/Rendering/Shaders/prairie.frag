@@ -1,6 +1,7 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "scene.glsl"
+#include "prairie.glsl"
 layout(set = 2, binding = 0) uniform sampler2D grassMap;
 layout(set = 2, binding = 1) uniform sampler2D grassBumps;
 layout(set = 2, binding = 3) uniform sampler2D rockMap;
@@ -15,8 +16,7 @@ layout(location = 1) centroid in vec3 inNormal;
 layout(location = 2) centroid in vec4 inTangent;
 layout(location = 0) out vec4 outColor;
 
-const float GrassTile = 21.0, RockTile = 46.0; // metres
-const mat2 Turn = mat2(0.819, 0.574, -0.574, 0.819); // by 35 degrees
+const float RockTile = 46.0; // metres
 
 vec3 rockAt(vec3 place, vec3 weights) {
     return texture(rockMap, vec2(place.z, -place.y)).rgb * weights.x + texture(rockMap, place.xz).rgb * weights.y
@@ -29,15 +29,8 @@ void main() {
     float far = length(inPosition - scene.eye.xyz), time = scene.haze.w;
 
     vec2 one = place / GrassTile, two = Turn * place / (GrassTile * 3.7);
-    vec3 grass = texture(grassMap, one).rgb * 0.55 + texture(grassMap, two).rgb * 0.45;
     vec2 tilt = texture(grassBumps, one).xy * 2.0 - 1.0 + (texture(grassBumps, two).xy * 2.0 - 1.0) * Turn;
-    float patches = billows(place * 0.0065, 4);
-    grass *= material.baseColor.rgb * mix(vec3(1.10, 1.08, 0.80), vec3(0.60, 0.80, 0.76), smoothstep(0.35, 0.65, patches));
-
-    // gusts lay the grass over, and its pale undersides show
-    float gust = billows(place * vec2(0.021, 0.034) - time * vec2(0.20, 0.62), 3);
-    float wave = smoothstep(0.50, 0.74, gust);
-    grass = mix(grass, vec3(dot(grass, vec3(0.33))) * vec3(1.0, 1.05, 0.95), 0.35) * (0.80 + 1.15 * wave);
+    vec3 grass = grassColor(grassMap, place, material.baseColor.rgb, lushAt(place), gustAt(place, time));
 
     vec3 weights = pow(abs(n), vec3(4.0));
     weights /= weights.x + weights.y + weights.z;
@@ -48,9 +41,9 @@ void main() {
     stone *= material.emissive.rgb * mix(vec3(0.62, 0.66, 0.78), vec3(1.35, 0.92, 0.70), layer);
 
     float steep = 1.0 - smoothstep(0.74, 0.90, n.y + 0.22 * (billows(place * 0.05, 2) - 0.5) + 0.2 * (grain - 0.3));
-    float bare = smoothstep(0.60, 0.72, billows(place * 0.017 + 30.0, 4)); // the soil is full of iron, too
+    float bare = bareAt(place); // the soil is full of iron, too
     vec3 soil = stone * vec3(0.62, 0.50, 0.44);
-    float puddle = smoothstep(0.70, 0.78, billows(place * 0.030 + 70.0, 3)) * smoothstep(0.985, 0.997, n.y) * (1.0 - steep);
+    float puddle = puddleAt(place) * smoothstep(0.985, 0.997, n.y) * (1.0 - steep);
 
     vec3 albedo = mix(mix(grass, soil, bare * 0.85), stone, steep);
     albedo = mix(albedo, albedo * 0.35, puddle);

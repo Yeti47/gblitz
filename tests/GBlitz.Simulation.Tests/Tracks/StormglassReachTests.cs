@@ -97,6 +97,82 @@ public sealed class StormglassReachTests
     }
 
     [Fact]
+    public void Ridge_CostsNeitherHealthNorTime_EvenIfItsFieldsNeverGoOut()
+    {
+        const float end = StormglassReach.StrikeStart;
+        var lit = StormglassReach
+            .Layout.ElectricFields.Where(field =>
+                field.Distance > StormglassReach.RidgeStart && field.Distance < end
+            )
+            .Select(field => field with { Period = 0 })
+            .ToArray();
+        Assert.Equal(3, lit.Length);
+        foreach (var stats in (GliderStats[])[Eagle, Kestrel])
+        {
+            var free = Cross([], stats);
+            var blocked = Cross(lit, stats);
+
+            Assert.Equal(0, blocked.Impacts);
+            Assert.True(blocked.Seconds < free.Seconds + 0.2f, $"{blocked} instead of {free}");
+        }
+
+        static (int Impacts, float Seconds) Cross(ElectricField[] fields, GliderStats stats)
+        {
+            var track = new Track(StormglassReach.Layout with { ElectricFields = fields });
+            var tuning = stats.ToTuning();
+            // far enough away to be fast before the bend, like in a race
+            var glider = new Glider(track, tuning, StormglassReach.RidgeStart - 900);
+            var pilot = new Autopilot(track, tuning);
+            while (glider.Distance < end)
+            {
+                glider.Step(pilot.Decide(glider), TimeTrial.StepSeconds);
+            }
+
+            return (glider.ImpactCount, glider.Clock);
+        }
+    }
+
+    [Fact]
+    public void MagneticFields_AmongTheGates_LeaveOneSlimLane()
+    {
+        const float gliderWidth = 4.4f;
+        var fields = Track
+            .Layout.MagneticStrips.Where(strip =>
+                strip.Start >= StormglassReach.GateStart && strip.Start < StormglassReach.ForkStart
+            )
+            .GroupBy(strip => strip.Start)
+            .ToArray();
+
+        Assert.Equal(2, fields.Length);
+        foreach (var field in fields)
+        {
+            var halves = field.OrderBy(strip => strip.Lateral).ToArray();
+            Assert.Equal(2, halves.Length);
+            var lane =
+                halves[1].Lateral - halves[1].Width / 2 - (halves[0].Lateral + halves[0].Width / 2);
+            Assert.InRange(lane, gliderWidth, gliderWidth + 1);
+            Assert.Equal(-13, halves[0].Lateral - halves[0].Width / 2, tolerance: 0.01f);
+            Assert.Equal(13, halves[1].Lateral + halves[1].Width / 2, tolerance: 0.01f);
+        }
+    }
+
+    [Fact]
+    public void MagneticFields_AmongTheGates_CanBeAvoidedByDrivingWell()
+    {
+        var tuning = new GliderTuning();
+        var glider = new Glider(Track, tuning, StormglassReach.GateStart - 300);
+        var pilot = new Autopilot(Track, tuning);
+        var strongest = 0f;
+        while (glider.Distance < StormglassReach.GateStart + 1250)
+        {
+            glider.Step(pilot.Decide(glider), TimeTrial.StepSeconds);
+            strongest = MathF.Max(strongest, glider.Magnetism);
+        }
+
+        Assert.Equal(0, strongest);
+    }
+
+    [Fact]
     public void BendsAfterTheLoop_AreWide()
     {
         const float tightest = 180; // metres: with half of that, not even the Kestrel got around the corners
@@ -144,8 +220,8 @@ public sealed class StormglassReachTests
         foreach (var row in Track.Layout.ElectricFields.GroupBy(field => field.Distance))
         {
             var frame = Track.FrameAt(row.Key);
-            // over it, below it, or when it is off
-            if (row.All(field => field.IsJumpable || field.Bottom >= 3 || field.Period > 0))
+            // over it, or below it. That it goes off at times is no way: gliders can't choose when they arrive
+            if (row.All(field => field.IsJumpable || field.Bottom >= 3))
             {
                 continue;
             }

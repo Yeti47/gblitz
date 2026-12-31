@@ -235,18 +235,62 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private void AddSurface(in TrackFrame from, float start, in TrackFrame to, float end)
     {
         var strip = StripAt((start + end) / 2);
-        var magnet = _shortcut.MagnetAt((start + end) / 2, road: 0);
-        var strips = StripCount(from, to);
         var mesh = HasOwnTubes && from.IsClosed && to.IsClosed ? _tubes : _surface;
-        for (var i = 0; i < strips; i++)
+        foreach (var (left, right, magnet) in ColumnsOf(from, to, (start + end) / 2))
         {
-            var (left, right) = ((float)i / strips, (float)(i + 1) / strips);
             var a = mesh.Add(SurfaceVertex(from, start, left, strip, magnet));
             var b = mesh.Add(SurfaceVertex(from, start, right, strip, magnet));
             var c = mesh.Add(SurfaceVertex(to, end, right, strip, magnet));
             var d = mesh.Add(SurfaceVertex(to, end, left, strip, magnet));
             mesh.Triangle(a, b, c);
             mesh.Triangle(a, c, d);
+        }
+    }
+
+    /// <summary>
+    /// The faces that lie side by side across the surface, as shares of its width. A face can only show one magnetic strip, so
+    /// where there are several, each one gets its own, and they meet in the middle between two strips.
+    /// </summary>
+    private IEnumerable<(float Left, float Right, MagneticStrip Magnet)> ColumnsOf(
+        TrackFrame from,
+        TrackFrame to,
+        float distance
+    )
+    {
+        var magnets = _shortcut.MagnetsAt(distance);
+        var strips = StripCount(from, to);
+        if (magnets.Length < 2)
+        {
+            for (var i = 0; i < strips; i++)
+            {
+                yield return ((float)i / strips, (float)(i + 1) / strips, magnets.FirstOrDefault());
+            }
+
+            yield break;
+        }
+
+        if (strips > 1)
+        {
+            throw new InvalidOperationException(
+                $"There are {magnets.Length} magnetic strips side by side at {distance} m, but a curled road can only show one."
+            );
+        }
+
+        var left = 0f;
+        for (var i = 0; i < magnets.Length; i++)
+        {
+            var right = 1f;
+            if (i < magnets.Length - 1)
+            {
+                var (end, next) = (
+                    magnets[i].Lateral + magnets[i].Width / 2,
+                    magnets[i + 1].Lateral - magnets[i + 1].Width / 2
+                );
+                right = ((end + next) / 2 / from.HalfWidth + 1) / 2;
+            }
+
+            yield return (left, right, magnets[i]);
+            left = right;
         }
     }
 

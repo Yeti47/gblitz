@@ -240,20 +240,19 @@ public static class TrackRoster
         };
 
     /// <summary>
-    /// Wide plains below a thunderstorm, and a calm lake. Not offered to players yet, because its world is still missing: only
-    /// <see cref="Find"/> knows it, so `--track stormglass` leads there. Until then, it borrows the callout of
-    /// another track.
+    /// Wide plains below a thunderstorm, with a coil that the road climbs, a ridge that lightning strikes, and a calm lake at
+    /// the end.
     /// </summary>
     public static TrackDesign StormglassReach { get; } =
         new()
         {
             Faction = TalonFederation.Faction,
             Description = "Through gates of lightning, below a lake, and home across its mirror.",
-            Callout = "announcer/dark_abyss.wav",
+            Callout = "announcer/stormglass_reach.wav",
             Music = "music/stormglass-reach.mp3",
             Layout = Simulation.Tracks.StormglassReach.Layout,
             CreateScenery = track => new ReachWorld(track),
-            Creature = new LightningDesign(),
+            Creature = new ReachLifeDesign(),
             // The storm ends in the west, so the light comes in below it, from ahead on the way home across the lake.
             Atmosphere = new Atmosphere
             {
@@ -269,6 +268,10 @@ public static class TrackRoster
             Lines = new Vector3(1.3f, 1.0f, 0.12f),
             LampLight = new Vector3(34, 32, 48), // below the lake
             Wetness = 1,
+            // dark plates, with the wiring of Tunnel.cs on them
+            Tube = "metal",
+            TubeTint = new Vector3(0.72f, 0.70f, 0.78f),
+            TubeTile = MathF.Tau * Simulation.Tracks.StormglassReach.TunnelRadius / 7,
             Particles = new Vector3(0.9f, 1.0f, 1.5f),
             Bloom = 0.8f,
             Caves =
@@ -282,7 +285,7 @@ public static class TrackRoster
 
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } =
-    [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil, GlorysAscent];
+    [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil, GlorysAscent, StormglassReach];
 
     /// <summary>Finds a track by its name or a part of it, like "abyss".</summary>
     /// <param name="name">The name, in upper or lower case.</param>
@@ -290,8 +293,7 @@ public static class TrackRoster
     /// <exception cref="ArgumentException">There is no such track, or more than one.</exception>
     public static TrackDesign Find(string name)
     {
-        var matches = All.Append(StormglassReach)
-            .Append(TestTube)
+        var matches = All.Append(TestTube)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]
