@@ -31,6 +31,8 @@ MATERIALS = {
     "dojo_wood": dict(size=1024, even=0.5, relief=1.6, rough=(0.55, 0.35), metal=0.0),
     "glacier": dict(size=2048, even=0.4, relief=2.6, rough=(0.16, 0.55), metal=0.0),
     "snow": dict(size=1024, even=0.8, relief=1.4, rough=(0.85, 0.60), metal=0.0),
+    "canopy": dict(size=2048, even=0.75, relief=2.6, rough=(0.95, 0.80), metal=0.0),
+    "meadow": dict(size=1024, even=0.75, relief=1.8, rough=(0.95, 0.80), metal=0.0),
     "roof_tiles": dict(size=1024, even=0.5, relief=3.0, rough=(0.50, 0.30), metal=0.1),
 }
 SEAM = 48  # width of the transition at the edges (px)

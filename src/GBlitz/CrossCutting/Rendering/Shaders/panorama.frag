@@ -19,5 +19,6 @@ void main() {
     vec3 color = textureGrad(baseColorMap, uv, vec2(change.x, dFdx(uv.y)), vec2(change.y, dFdy(uv.y))).rgb;
     // the haze that everything on the ground fades into also lies in front of the horizon
     vec3 haze = skyColor(normalize(vec3(dir.x, 0.0, dir.z)), 0.0);
-    outColor = vec4(mix(haze, color * material.baseColor.rgb, smoothstep(-0.002, 0.055, dir.y)), 0.0);
+    color = mix(haze, color * material.baseColor.rgb, smoothstep(-0.002, 0.055, dir.y));
+    outColor = vec4(applyLayers(color, dir, true), 0.0);
 }

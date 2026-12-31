@@ -151,8 +151,22 @@ public enum SurfaceKind
     Snow,
 
     /// <summary>
-    /// Twigs under snow, on faces that are visible from both sides. The base colour's alpha is their outline. Snow lies on the
-    /// front, along the ORM image's green channel, and has the bumps of the normal map. The tangent holds the direction of
+    /// Forests, meadows, and mountains, mostly seen from above. The images repeat: the crowns of trees (base colour, and
+    /// their bumps as normals), the meadow (emissive), and the rock on steep slopes (in place of the ORM image). The
+    /// texture coordinate says how much of the ground is under trees (X), and how much snow lies there (Y), both from 0
+    /// to 1. The tangent's W is how open the place is to the sky.
+    /// </summary>
+    Land,
+
+    /// <summary>
+    /// The upper or the lower side of a layer of clouds, as billows. The colour is that of the <c>CloudLayer</c>.
+    /// </summary>
+    Cloud,
+
+    /// <summary>
+    /// Twigs, on faces that are visible from both sides. The base colour's alpha is their outline. Snow lies on the
+    /// front, along the ORM image's green channel, and has the bumps of the normal map; without any metal, there is none.
+    /// The tangent holds the direction of
     /// the first texture coordinate (X, Y, Z), and how open the place is to the sky, from 0 to 1 (W).
     /// </summary>
     Foliage,

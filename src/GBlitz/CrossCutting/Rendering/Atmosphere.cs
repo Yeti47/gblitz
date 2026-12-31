@@ -35,4 +35,33 @@ public sealed record Atmosphere
 
     /// <summary>How cloudy it is, from 0 to 1. The ground plane becomes a sea of clouds, too.</summary>
     public float Clouds { get; init; }
+
+    /// <summary>A layer of clouds that cameras can be above, in, and below. It hides what is on its other side.</summary>
+    public CloudLayer CloudLayer { get; init; }
+
+    /// <summary>How much of the sun comes through the cloud layer where it has no gaps, from 0 to 1.</summary>
+    public float SunBelowClouds { get; init; } = 0.25f;
+
+    /// <summary>
+    /// A thin layer on the ground. From above, one sees through it; close to the ground, it closes off the view to the sides.
+    /// </summary>
+    public CloudLayer Mist { get; init; }
+}
+
+/// <summary>A level layer of clouds or mist. The default is none at all.</summary>
+/// <param name="Base">Altitude where it begins.</param>
+/// <param name="Top">Altitude where it ends.</param>
+/// <param name="Density">How quickly things disappear in it, per metre.</param>
+/// <param name="Color">Its colour in the sun, in linear HDR.</param>
+public readonly record struct CloudLayer(float Base, float Top, float Density, Vector3 Color)
+{
+    private const float Opaque = 4; // times the length that takes away two thirds: less than 2% is left
+
+    /// <summary>Whether it lies between a viewpoint and all of something, and is thick enough to hide it.</summary>
+    /// <param name="eye">The viewpoint's altitude.</param>
+    /// <param name="low">The lowest point of the thing.</param>
+    /// <param name="high">Its highest point.</param>
+    /// <returns>True if nothing of it can be seen.</returns>
+    public bool Hides(float eye, float low, float high) =>
+        (Top - Base) * Density > Opaque && (eye > Top && high < Base || eye < Base && low > Top);
 }

@@ -9,16 +9,18 @@ Surfaces that repeat without seams, for everything that is generated instead of 
 | `lake` | The ice of Blizzard Peak |
 | `crystal` | The crystals of Blizzard Peak |
 | `glacier` | All ice of Blizzard Peak that isn't the lake: the glacier, the cave, the ice blocks, and the spirit |
-| `snow` | The bumps of the snow on Blizzard Peak |
-| `fir` | The boughs of the firs on Blizzard Peak |
+| `snow` | The bumps of the snow on Blizzard Peak, and the ripples on the water of Glory's Ascent |
+| `fir` | The boughs of the firs on Blizzard Peak and Glory's Ascent |
 | `stone` | The floor and the talons of the selection's platform |
-| `rock` | The mountains around the platform, and the rocks of Blizzard Peak |
+| `rock` | The mountains around the platform, the rocks of Blizzard Peak, and the mountain and standing stones of Glory's Ascent |
 | `regolith` | The ground, the rift, and the floating rocks of Dark Abyss |
 | `basalt` | The rock of Ember Caldera |
 | `lava` | The lava of Ember Caldera |
 | `dragon_scales` | The dragon of Ember Caldera |
 | `dojo_wood` | The hall of statues and the old quarter of Blacklight Veil |
 | `roof_tiles` | The tiled roofs of Blacklight Veil |
+| `canopy` | The forests of Glory's Ascent, as seen from far above |
+| `meadow` | The clearings and river banks of Glory's Ascent |
 
 Each folder has these files:
 
@@ -165,3 +167,22 @@ Sunburst.
 > and even lighting, no shadows from a direction, no perspective, no vignette. Realistic PBR material scan, evenly
 > distributed detail. The left and right edges and the top and bottom edges match perfectly when repeated. No text, no
 > objects.
+
+`canopy`:
+
+> Seamless tileable game texture, albedo map: dense Nordic spruce and fir forest seen from very high above, straight
+> down, like a satellite or drone survey from 800 metres. Hundreds of small pointed conifer crowns, each a tiny
+> star-shaped rosette, tightly packed with a few small dark gaps between them, crowns of slightly different sizes and
+> ages, rich deep green with some olive, blue-green and a few golden-tinged trees. Strictly top-down orthographic view,
+> completely flat and even overcast lighting, no cast shadows from a direction, no perspective, no vignette, no horizon.
+> Realistic, evenly distributed detail without any single eye-catching feature. The left and right edges and the top and
+> bottom edges match perfectly when repeated. No roads, no water, no clearings, no buildings, no text.
+
+`meadow`:
+
+> Seamless tileable game texture, albedo map: wild Nordic mountain meadow and forest floor seen from directly above.
+> Short grass in warm green and straw gold, patches of moss, heather with a little purple, low blueberry shrubs, small
+> flat grey stones with lichen, some bare brown earth. Strictly top-down orthographic view, completely flat and even
+> overcast lighting, no cast shadows, no perspective, no vignette. Realistic PBR material scan, evenly distributed
+> detail without any single eye-catching feature. The left and right edges and the top and bottom edges match perfectly
+> when repeated. No trees, no paths, no flowers in focus, no text, no objects.

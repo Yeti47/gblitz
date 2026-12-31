@@ -15,5 +15,5 @@ void main() {
         float cover = smoothstep(0.45, 0.80, billows(dir.xz / (dir.y + 0.12) * vec2(0.7, 1.9) + 7.0));
         color = mix(color, scene.horizon.rgb * 1.12, cover * scene.haze.z * 0.75 * smoothstep(0.0, 0.10, dir.y));
     }
-    outColor = vec4(color, 0.0);
+    outColor = vec4(applyLayers(color, dir, true), 0.0);
 }

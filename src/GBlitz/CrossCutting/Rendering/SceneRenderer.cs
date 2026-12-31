@@ -267,6 +267,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             new Vector4(atmosphere.Below * scene.Daylight, 0),
             new Vector4(atmosphere.Ground, 0),
             new Vector4(atmosphere.Grid, 0),
+            LayerOf(atmosphere.CloudLayer),
+            new Vector4(atmosphere.CloudLayer.Color, atmosphere.SunBelowClouds),
+            LayerOf(atmosphere.Mist),
+            new Vector4(atmosphere.Mist.Color, 0),
             new Vector4(scene.Lamps.Length, 0, 0, 0),
             LampBounds.Of(scene.Lamps),
             LampUniforms.Of(scene.Lamps)
@@ -291,16 +295,58 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         var depth = DepthTarget(target.Depth, 0, SDL_GPUStoreOp.SDL_GPU_STOREOP_DONT_CARE);
         var pass = SDL_BeginGPURenderPass(commands, &color, 1, &depth);
         // the road first: what it hides need not be shaded
-        DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Track, _pipelines.Track, camera.Position, seen);
         DrawNearestFirst(commands, pass, scene, camera.Position, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Terrain, _pipelines.Terrain, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Mountain, _pipelines.Mountain, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Snow, _pipelines.Snow, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Foliage, _pipelines.Foliage, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Spirit, _pipelines.Spirit, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Screen, _pipelines.Screen, seen);
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Terrain,
+            _pipelines.Terrain,
+            camera.Position,
+            seen
+        );
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Mountain,
+            _pipelines.Mountain,
+            camera.Position,
+            seen
+        );
+        DrawMeshes(commands, pass, scene, MeshPass.Rock, _pipelines.Rock, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Snow, _pipelines.Snow, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Cloud, _pipelines.Cloud, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Land, _pipelines.Land, camera.Position, seen);
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Foliage,
+            _pipelines.Foliage,
+            camera.Position,
+            seen
+        );
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Spirit,
+            _pipelines.Spirit,
+            camera.Position,
+            seen
+        );
+        DrawMeshes(commands, pass, scene, MeshPass.Lava, _pipelines.Lava, camera.Position, seen);
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Screen,
+            _pipelines.Screen,
+            camera.Position,
+            seen
+        );
 
         var shadow = new SDL_GPUTextureSamplerBinding
         {
@@ -314,12 +360,34 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         SDL_BindGPUGraphicsPipeline(pass, _pipelines.Sky);
         SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
 
-        DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Transparent, _pipelines.Transparent, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Smoke, _pipelines.Smoke, seen);
-        DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Sky, _pipelines.Panorama, camera.Position, seen);
+        DrawMeshes(
+            commands,
+            pass,
+            scene,
+            MeshPass.Transparent,
+            _pipelines.Transparent,
+            camera.Position,
+            seen
+        );
+        DrawMeshes(commands, pass, scene, MeshPass.Smoke, _pipelines.Smoke, camera.Position, seen);
+        DrawMeshes(commands, pass, scene, MeshPass.Glow, _pipelines.Glow, camera.Position, seen);
         SDL_EndGPURenderPass(pass);
     }
+
+    private static Vector4 LayerOf(in CloudLayer layer) =>
+        new(layer.Base, layer.Top, layer.Density, 0);
+
+    /// <summary>Whether any of a mesh may be seen: it is in view, and not behind the clouds.</summary>
+    private static bool IsVisible(
+        in Scene scene,
+        Vector3 eye,
+        in ViewVolume seen,
+        in GpuMesh mesh
+    ) =>
+        // the clouds themselves are in their layer, and so never on its other side
+        !scene.Atmosphere.CloudLayer.Hides(eye.Y, mesh.Min.Y, mesh.Max.Y)
+        && seen.Sees(mesh.Min, mesh.Max);
 
     private void DrawMeshes(
         SDL_GPUCommandBuffer* commands,
@@ -327,6 +395,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         in Scene scene,
         MeshPass meshPass,
         SDL_GPUGraphicsPipeline* pipeline,
+        Vector3 eye,
         in ViewVolume seen
     )
     {
@@ -334,13 +403,19 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         BindInstances(pass);
         // only surfaces whose shader leaves every vertex where it is can be left out by where that is
         var canCull =
-            meshPass is MeshPass.Opaque or MeshPass.Screen or MeshPass.Snow or MeshPass.Foliage;
+            meshPass
+            is MeshPass.Opaque
+                or MeshPass.Screen
+                or MeshPass.Snow
+                or MeshPass.Foliage
+                or MeshPass.Land
+                or MeshPass.Cloud;
         foreach (ref readonly var item in scene.Models)
         {
             var stands = canCull && StandsAtTheOrigin(scene, item);
             foreach (ref readonly var mesh in item.Model.Meshes)
             {
-                if (mesh.Pass != meshPass || (stands && !seen.Sees(mesh.Min, mesh.Max)))
+                if (mesh.Pass != meshPass || (stands && !IsVisible(scene, eye, seen, mesh)))
                 {
                     continue;
                 }
@@ -371,7 +446,7 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
             for (var index = 0; index < meshes.Length; index++)
             {
                 ref readonly var mesh = ref meshes[index];
-                if (mesh.Pass != MeshPass.Opaque || (stands && !seen.Sees(mesh.Min, mesh.Max)))
+                if (mesh.Pass != MeshPass.Opaque || (stands && !IsVisible(scene, eye, seen, mesh)))
                 {
                     continue;
                 }
@@ -620,6 +695,10 @@ public sealed unsafe class SceneRenderer : ISceneRenderer, IDisposable
         Vector4 Below,
         Vector4 Ground,
         Vector4 Grid,
+        Vector4 Cloud,
+        Vector4 CloudColor,
+        Vector4 Mist,
+        Vector4 MistColor,
         Vector4 LampCount,
         LampBounds LampBounds,
         LampUniforms Lamps

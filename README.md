@@ -203,7 +203,8 @@ stretch it skips. Any road can also have hazard strips, which burn: they cost he
 them, but not while it is in the air. Booster rings do in the air what booster pads do on the ground.
 
 All of that is for the next track, Glory's Ascent: a golden road above the clouds, made for the Valkyrie Swan. Its layout
-is finished, but its world is still missing, so players are not offered it yet; `--track glory` leads there.
+and the land below the clouds are finished, but the golden palace above them is still missing, so players are not offered it
+yet; `--track glory` leads there.
 
 Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays

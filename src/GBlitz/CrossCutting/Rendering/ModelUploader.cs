@@ -128,6 +128,8 @@ public sealed unsafe class ModelUploader(GraphicsContext graphics) : IModelUploa
                 { Surface: SurfaceKind.Mountain } => MeshPass.Mountain,
                 { Surface: SurfaceKind.Rock } => MeshPass.Rock,
                 { Surface: SurfaceKind.Snow } => MeshPass.Snow,
+                { Surface: SurfaceKind.Land } => MeshPass.Land,
+                { Surface: SurfaceKind.Cloud } => MeshPass.Cloud,
                 { Surface: SurfaceKind.Foliage } => MeshPass.Foliage,
                 { Surface: SurfaceKind.Spirit } => MeshPass.Spirit,
                 { Surface: SurfaceKind.Sky } => MeshPass.Sky,

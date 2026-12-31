@@ -25,7 +25,7 @@ void main() {
     vec3 orm = texture(ormMap, inUv).rgb;
     // snow only lies on top, and on some boughs more of it than on others
     float load = billows(inPosition.xz * 0.45 + inPosition.y * 0.31);
-    float snow = gl_FrontFacing ? smoothstep(0.26, 0.44, orm.g + (load - 0.5) * 0.7) : 0.0;
+    float snow = gl_FrontFacing ? smoothstep(0.26, 0.44, orm.g + (load - 0.5) * 0.7) * material.metallicRoughness.x : 0.0;
 
     // Small versions of the image are blurred, which thins out what is far away: make up for that.
     float cover = max(needles.a, snow) * (1.0 + 0.25 * max(textureQueryLod(needleMap, inUv).x, 0.0));

@@ -86,6 +86,8 @@ internal enum MeshPass
     Mountain,
     Rock,
     Snow,
+    Land,
+    Cloud,
     Foliage,
     Spirit,
     Lava,

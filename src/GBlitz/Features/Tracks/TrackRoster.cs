@@ -196,13 +196,16 @@ public static class TrackRoster
             // a low, golden sun
             Atmosphere = new Atmosphere
             {
-                SunDirection = new Vector3(0.62f, 0.34f, 0.70f),
-                Sun = new Vector3(6.2f, 3.9f, 2.1f),
-                Zenith = new Vector3(0.20f, 0.15f, 0.30f),
-                Horizon = new Vector3(0.85f, 0.46f, 0.30f),
-                Below = new Vector3(0.30f, 0.17f, 0.13f),
+                SunDirection = new Vector3(0.62f, 0.40f, 0.70f),
+                Sun = new Vector3(6.2f, 4.1f, 2.4f),
+                Zenith = new Vector3(0.17f, 0.20f, 0.36f),
+                Horizon = new Vector3(0.88f, 0.55f, 0.36f),
+                Below = new Vector3(0.24f, 0.17f, 0.13f),
+                CloudLayer = CloudSea.Layer,
+                SunBelowClouds = 0.16f,
+                Mist = new CloudLayer(-20, 36, 0.0045f, new Vector3(0.34f, 0.34f, 0.33f)),
             },
-            HazeDensity = 0.00035f,
+            HazeDensity = 0.00018f,
             GroundHeight = AscentWorld.BelowEverything,
             Lights = new Vector3(3.2f, 1.7f, 0.35f),
             Lines = new Vector3(1.5f, 0.85f, 0.2f),

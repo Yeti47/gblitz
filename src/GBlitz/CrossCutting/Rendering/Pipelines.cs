@@ -87,6 +87,20 @@ internal sealed unsafe class Pipelines : IDisposable
             new(Samplers: 5, UniformBuffers: 2),
             new() { HasVertices = true, WritesDepth = true }
         );
+        Land = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "land.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
+        Cloud = Create(
+            "mesh.vert",
+            new(StorageBuffers: 1, UniformBuffers: 1),
+            "cloud.frag",
+            new(Samplers: 5, UniformBuffers: 2),
+            new() { HasVertices = true, WritesDepth = true }
+        );
         Foliage = Create(
             "mesh.vert",
             new(StorageBuffers: 1, UniformBuffers: 1),
@@ -227,6 +241,12 @@ internal sealed unsafe class Pipelines : IDisposable
     public SDL_GPUGraphicsPipeline* Rock { get; }
     public SDL_GPUGraphicsPipeline* Snow { get; }
 
+    /// <summary>Forests and meadows, seen from above.</summary>
+    public SDL_GPUGraphicsPipeline* Land { get; }
+
+    /// <summary>The upper and the lower side of a cloud layer.</summary>
+    public SDL_GPUGraphicsPipeline* Cloud { get; }
+
     /// <summary>Boughs, cut out of flat faces.</summary>
     public SDL_GPUGraphicsPipeline* Foliage { get; }
 
@@ -254,6 +274,8 @@ internal sealed unsafe class Pipelines : IDisposable
         SDL_ReleaseGPUGraphicsPipeline(_device, Mountain);
         SDL_ReleaseGPUGraphicsPipeline(_device, Rock);
         SDL_ReleaseGPUGraphicsPipeline(_device, Snow);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Land);
+        SDL_ReleaseGPUGraphicsPipeline(_device, Cloud);
         SDL_ReleaseGPUGraphicsPipeline(_device, Foliage);
         SDL_ReleaseGPUGraphicsPipeline(_device, Spirit);
         SDL_ReleaseGPUGraphicsPipeline(_device, Panorama);
