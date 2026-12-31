@@ -16,7 +16,7 @@ layout(location = 1) centroid in vec3 inNormal;
 layout(location = 2) centroid in vec4 inTrack; // x: half the track's width, y: 1 where a jump is coming up,
                                                // z, w: centre and half width of a recharge strip, w is 0 without one,
                                                // and negative under snow: -1 where that covers everything.
-                                               // With a y of -1, the strip burns instead.
+                                               // With a y of -1, the strip burns instead, and with -2 it is magnetic.
                                                // With a w of 0, z is how much of a rainbow the road is
 layout(location = 3) centroid in vec2 inUv;    // metres from the centre line, metres from the start line
 layout(location = 0) out vec4 outColor;
@@ -100,7 +100,23 @@ void main() {
     // ticks along both edges: something close by to see the speed against
     float tick = line(side - 2.3, 0.7, pixel.x) * line(repeat(along, 5.0), 0.13, pixel.y) * fine;
     albedo = mix(albedo, mix(vec3(0.55, 0.70, 0.85), vec3(0.10, 0.32, 0.55), snow), tick * paint);
-    if (inTrack.w > 0.0 && inTrack.y < 0.0) {
+    if (inTrack.w > 0.0 && inTrack.y < -1.5) {
+        // Iron sand on a magnet: ridges along the lines of its field, from pole to pole. What shines between them creeps
+        // against the driving direction, like something that holds on.
+        float time = scene.haze.w;
+        float beside = across - inTrack.z, inside = clamp((inTrack.w - abs(beside)) / pixel.x + 0.5, 0.0, 1.0);
+        const float Pole = 26.0; // metres from one pole to the next
+        vec2 cell = vec2(beside, mod(along, 2.0 * Pole) - Pole);
+        vec2 toA = cell - vec2(0.0, -Pole * 0.5), toB = cell - vec2(0.0, Pole * 0.5);
+        float field = atan(toA.x, toA.y) - atan(toB.x, toB.y); // the same all along a line of the field
+        float grain = billows(vec2(across, along) * 1.7);
+        float ridge = 0.5 + 0.5 * cos(field * 16.0 + (grain - 0.5) * 2.4);
+        float crawl = 0.5 + 0.5 * sin((along / 9.0 + time * 1.5) * PI);
+        float border = line(abs(beside) - inTrack.w + 0.3, 0.3, pixel.x);
+        albedo = mix(albedo, vec3(0.020, 0.018, 0.024) * (0.5 + 1.2 * ridge * grain), inside);
+        roughness = mix(roughness, 0.42 + 0.4 * (1.0 - ridge), inside);
+        glow = mix(glow, vec3(0.85, 0.06, 0.75) * ((1.0 - smoothstep(0.0, 0.35, ridge)) * mix(0.35, 0.25 + 0.75 * crawl, coarse) + 1.3 * border), inside);
+    } else if (inTrack.w > 0.0 && inTrack.y < 0.0) {
         // Fire below a crust that breaks up again and again. Bright edges and ends: where it starts must be clear from afar.
         float time = scene.haze.w;
         float inside = clamp((inTrack.w - abs(across - inTrack.z)) / pixel.x + 0.5, 0.0, 1.0) * -inTrack.y;

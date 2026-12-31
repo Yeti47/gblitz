@@ -228,15 +228,16 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
     private void AddSurface(in TrackFrame from, float start, in TrackFrame to, float end)
     {
         var strip = StripAt((start + end) / 2);
+        var magnet = _shortcut.MagnetAt((start + end) / 2, road: 0);
         var strips = StripCount(from, to);
         var mesh = HasOwnTubes && from.IsClosed && to.IsClosed ? _tubes : _surface;
         for (var i = 0; i < strips; i++)
         {
             var (left, right) = ((float)i / strips, (float)(i + 1) / strips);
-            var a = mesh.Add(SurfaceVertex(from, start, left, strip));
-            var b = mesh.Add(SurfaceVertex(from, start, right, strip));
-            var c = mesh.Add(SurfaceVertex(to, end, right, strip));
-            var d = mesh.Add(SurfaceVertex(to, end, left, strip));
+            var a = mesh.Add(SurfaceVertex(from, start, left, strip, magnet));
+            var b = mesh.Add(SurfaceVertex(from, start, right, strip, magnet));
+            var c = mesh.Add(SurfaceVertex(to, end, right, strip, magnet));
+            var d = mesh.Add(SurfaceVertex(to, end, left, strip, magnet));
             mesh.Triangle(a, b, c);
             mesh.Triangle(a, c, d);
         }
@@ -306,10 +307,17 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         in TrackFrame frame,
         float distance,
         float share,
-        in RechargeStrip strip
+        in RechargeStrip strip,
+        in MagneticStrip magnet
     )
     {
         var place = Across(frame, share);
+        var uv = new Vector2((2 * share - 1) * frame.HalfWidth, distance);
+        if (magnet.Width > 0)
+        {
+            return new(place.Position, place.Up, ShortcutSurface.Magnetic(frame, magnet), uv);
+        }
+
         var snow = ShareOf(design.Snowed, distance);
         var rainbow = ShareOf(design.Rainbows, distance);
         var hazard = _shortcut.HazardAt(distance, road: 0);
@@ -324,7 +332,7 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
                     rainbow > 0 ? rainbow : strip.Lateral,
                     snow > 0 ? -snow : strip.Width / 2
                 ),
-            new Vector2((2 * share - 1) * frame.HalfWidth, distance)
+            uv
         );
     }
 
@@ -347,6 +355,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         || track.Layout.Obstacles.Any(obstacle =>
             obstacle.IsJumpable
             && IsShortlyBefore(distance, obstacle.Distance - obstacle.Length / 2)
+        )
+        || track.Layout.ElectricFields.Any(field =>
+            field.IsJumpable && IsShortlyBefore(distance, field.Distance)
         );
 
     private bool IsShortlyBefore(float distance, float place) =>
@@ -598,6 +609,9 @@ internal sealed class TrackModel(Track track, TrackDesign design, IScenery scene
         )
         || track.Layout.Obstacles.Any(obstacle =>
             MathF.Abs(track.Difference(distance, obstacle.Distance)) < FlightDistance
+        )
+        || track.Layout.ElectricFields.Any(field =>
+            MathF.Abs(track.Difference(distance, field.Distance)) < FlightDistance
         );
 
     private Matrix4x4 PlaceAt(float distance, float lateral)

@@ -191,3 +191,15 @@ shot("booster_pad", np.tanh(0.8 * zap + 0.9 * rise + 1.5 * sweep(t, 190, 48, 12)
 roar = noise(2, band(90, 1300, 1.2)) * (1 + 0.4 * noise(2, band(3, 14)).clip(-2, 2))
 crackle = noise(2, band(1400, 9000, 0.4)) * (noise(2, band(25, 120)) > 1.5)
 loop("burn", np.tanh(0.9 * roar + 0.8 * crackle), 0.18)
+
+# Magnetic strip: a heavy hum that beats, as if something below the road held on.
+t = times(2)
+pull = sum(tone(t, 46 * n + d) / n ** 0.9 for n in range(1, 12) for d in (-1.5, 0, 2))
+loop("magnet", np.tanh(0.5 * pull * (1 + 0.35 * tone(t, 9, 0))) + 0.10 * noise(2, band(300, 2400, 1)), 0.18)
+
+# Electric shock: a sharp crack, and lightning that crackles on across the hull.
+t = times(0.7)
+crack = noise(0.7, band(500, 11000, 0.5)) * np.exp(-38 * t)
+arcs = noise(0.7, band(1200, 9000, 0.3)) * (noise(0.7, band(20, 90)) > 0.6) * np.exp(-6 * t)
+buzz = np.sign(tone(t, 100, 0)) * noise(0.7, band(200, 3000, 1)) * np.exp(-8 * t)
+shot("shock", np.tanh(1.3 * crack + 0.8 * arcs + 0.5 * buzz + 1.2 * sweep(t, 160, 45, 14) * np.exp(-11 * t)), 0.85)

@@ -42,6 +42,8 @@ public sealed class Track
     private readonly RechargeStrip[] _rechargeStrips;
     private readonly BoosterPad[] _boosterPads;
     private readonly HazardStrip[] _hazards;
+    private readonly ElectricField[] _fields;
+    private readonly MagneticStrip[] _magnets;
     private readonly Rock[] _rocks;
     private readonly RingPlace[] _rings;
     private readonly float _spacing;
@@ -67,6 +69,8 @@ public sealed class Track
         _rechargeStrips = [.. layout.RechargeStrips];
         _boosterPads = [.. layout.BoosterPads];
         _hazards = [.. layout.HazardStrips];
+        _fields = [.. layout.ElectricFields];
+        _magnets = [.. layout.MagneticStrips];
         _tubes = [.. layout.Tubes];
         CheckTubes(layout);
         CheckWideStretches(layout);
@@ -134,6 +138,12 @@ public sealed class Track
 
     /// <summary>The layout's fans, likewise.</summary>
     public ReadOnlySpan<Fan> Fans => _fans;
+
+    /// <summary>The layout's electric fields, likewise.</summary>
+    public ReadOnlySpan<ElectricField> ElectricFields => _fields;
+
+    /// <summary>The layout's magnetic strips, likewise.</summary>
+    public ReadOnlySpan<MagneticStrip> MagneticStrips => _magnets;
 
     /// <summary>The layout's floating rocks, placed in the world.</summary>
     public ReadOnlySpan<Rock> Rocks => _rocks;
@@ -225,6 +235,26 @@ public sealed class Track
                 place.Road == strip.Road
                 && Wrap(place.Distance - strip.Start) <= strip.Length
                 && MathF.Abs(place.Lateral - strip.Lateral) <= strip.Width / 2
+            )
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a place is on or above one of the layout's magnetic strips.</summary>
+    /// <param name="place">The place; its height doesn't matter.</param>
+    /// <returns>True if it is.</returns>
+    public bool IsOnMagneticStrip(in TrackLocation place)
+    {
+        foreach (var strip in _magnets)
+        {
+            if (
+                place.Road == strip.Road
+                && Wrap(place.Distance - strip.Start) <= strip.Length
+                && MathF.Abs(place.Frame.Across(strip.Lateral, place.Lateral)) <= strip.Width / 2
             )
             {
                 return true;
@@ -467,6 +497,14 @@ public sealed class Track
         {
             throw new ArgumentException(
                 $"Track '{layout.Name}' has a hazard strip on road {lost.Road}, but only {roads} shortcuts.",
+                nameof(layout)
+            );
+        }
+
+        if (layout.MagneticStrips.FirstOrDefault(strip => strip.Road > roads) is { Road: > 0 } gone)
+        {
+            throw new ArgumentException(
+                $"Track '{layout.Name}' has a magnetic strip on road {gone.Road}, but only {roads} shortcuts.",
                 nameof(layout)
             );
         }

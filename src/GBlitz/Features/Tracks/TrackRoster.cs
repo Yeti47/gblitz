@@ -5,6 +5,7 @@ using GBlitz.Features.Tracks.Abyss;
 using GBlitz.Features.Tracks.Ascent;
 using GBlitz.Features.Tracks.Caldera;
 using GBlitz.Features.Tracks.Peak;
+using GBlitz.Features.Tracks.Reach;
 using GBlitz.Features.Tracks.Veil;
 
 namespace GBlitz.Features.Tracks;
@@ -238,6 +239,46 @@ public static class TrackRoster
             ],
         };
 
+    /// <summary>
+    /// Wide plains below a thunderstorm, and a calm lake. Not offered to players yet, because its world is still missing: only
+    /// <see cref="Find"/> knows it, so `--track stormglass` leads there. Until then, it borrows the callout of
+    /// another track.
+    /// </summary>
+    public static TrackDesign StormglassReach { get; } =
+        new()
+        {
+            Faction = TalonFederation.Faction,
+            Description = "Through gates of lightning, below a lake, and home across its mirror.",
+            Callout = "announcer/dark_abyss.wav",
+            Music = "music/stormglass-reach.mp3",
+            Layout = Simulation.Tracks.StormglassReach.Layout,
+            CreateScenery = track => new ReachWorld(track),
+            Creature = new LightningDesign(),
+            // what a storm lets through: cold, and from high up
+            Atmosphere = new Atmosphere
+            {
+                SunDirection = new Vector3(-0.35f, 0.62f, 0.70f),
+                Sun = new Vector3(1.5f, 1.6f, 2.1f),
+                Zenith = new Vector3(0.050f, 0.055f, 0.095f),
+                Horizon = new Vector3(0.21f, 0.22f, 0.30f),
+                Below = new Vector3(0.040f, 0.045f, 0.050f),
+            },
+            HazeDensity = 0.00035f,
+            GroundHeight = ReachWorld.BelowEverything,
+            Lights = new Vector3(3.2f, 2.5f, 0.3f),
+            Lines = new Vector3(1.3f, 1.0f, 0.12f),
+            LampLight = new Vector3(34, 32, 48), // below the lake
+            Particles = new Vector3(0.9f, 1.0f, 1.5f),
+            Bloom = 0.8f,
+            Caves =
+            [
+                (
+                    Simulation.Tracks.StormglassReach.TunnelStart + 100,
+                    Simulation.Tracks.StormglassReach.TunnelEnd - 60
+                ),
+            ],
+        };
+
     /// <summary>Every track, in the order in which they are offered.</summary>
     public static IReadOnlyList<TrackDesign> All { get; } =
     [BlizzardPeak, DarkAbyss, EmberCaldera, BlacklightVeil, GlorysAscent];
@@ -248,7 +289,8 @@ public static class TrackRoster
     /// <exception cref="ArgumentException">There is no such track, or more than one.</exception>
     public static TrackDesign Find(string name)
     {
-        var matches = All.Append(TestTube)
+        var matches = All.Append(StormglassReach)
+            .Append(TestTube)
             .Where(track => track.Name.Contains(name, StringComparison.OrdinalIgnoreCase))
             .ToArray();
         return matches is [var match]

@@ -19,6 +19,9 @@ public enum ImpactKind
 
     /// <summary>A blade that swings across the track.</summary>
     Blade,
+
+    /// <summary>The lightning of an electric field.</summary>
+    Shock,
 }
 
 /// <summary>A collision.</summary>

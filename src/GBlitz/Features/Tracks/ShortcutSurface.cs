@@ -39,10 +39,11 @@ internal sealed class ShortcutSurface(Track track)
             return;
         }
 
-        var a = surface.Add(VertexAt(from, near, nearOpen.Left, road, metres.Start));
-        var b = surface.Add(VertexAt(from, near, nearOpen.Right, road, metres.Start));
-        var c = surface.Add(VertexAt(to, far, farOpen.Right, road, metres.End));
-        var d = surface.Add(VertexAt(to, far, farOpen.Left, road, metres.End));
+        var magnet = MagnetAt((near + far) / 2, road);
+        var a = surface.Add(VertexAt(from, near, nearOpen.Left, road, metres.Start, magnet));
+        var b = surface.Add(VertexAt(from, near, nearOpen.Right, road, metres.Start, magnet));
+        var c = surface.Add(VertexAt(to, far, farOpen.Right, road, metres.End, magnet));
+        var d = surface.Add(VertexAt(to, far, farOpen.Left, road, metres.End, magnet));
         surface.Triangle(a, b, c);
         surface.Triangle(a, c, d);
         var depth = -Track.Thickness;
@@ -96,9 +97,20 @@ internal sealed class ShortcutSurface(Track track)
         float distance,
         float lateral,
         int road,
-        float metres
+        float metres,
+        in MagneticStrip magnet
     )
     {
+        if (magnet.Width > 0)
+        {
+            return new(
+                frame.At(lateral).Position,
+                frame.Up,
+                Magnetic(frame, magnet),
+                new Vector2(lateral, metres)
+            );
+        }
+
         var hazard = HazardAt(distance, road);
         return new(
             frame.At(lateral).Position,
@@ -112,6 +124,21 @@ internal sealed class ShortcutSurface(Track track)
             new Vector2(lateral, metres)
         );
     }
+
+    /// <summary>What the shader has to know about a magnetic strip. See <see cref="SurfaceKind.Track"/>.</summary>
+    /// <param name="frame">The road there.</param>
+    /// <param name="strip">The strip.</param>
+    /// <returns>The tangent. It has to be the same at all corners of a face, or the strip's ends would look like fire.</returns>
+    public static Vector4 Magnetic(in TrackFrame frame, in MagneticStrip strip) =>
+        new(frame.HalfWidth, -2, strip.Lateral, strip.Width / 2);
+
+    /// <summary>The magnetic strip at a distance, or one without a width.</summary>
+    /// <param name="distance">Progress on the lap.</param>
+    /// <param name="road">Which road.</param>
+    public MagneticStrip MagnetAt(float distance, int road) =>
+        track.Layout.MagneticStrips.FirstOrDefault(strip =>
+            strip.Road == road && track.Wrap(distance - strip.Start) <= strip.Length
+        );
 
     /// <summary>The hazard strip at a distance, or one without a width.</summary>
     /// <param name="distance">Progress on the lap.</param>

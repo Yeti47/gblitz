@@ -36,6 +36,21 @@ public sealed class Glider
     private const float CutSpeedKept = 0.55f;
     private const float CutPause = 1; // seconds in which the same blade can't cut again
     private const float BladeThickness = 0.3f;
+
+    // A shock costs health as a hit at this speed would: about as much as a turbo. Whoever stays in the field gets another
+    // one after the pause.
+    private const float ShockImpact = 25;
+    private const float ShockSpeedKept = 0.9f;
+    private const float ShockPause = 0.5f; // seconds
+    private const float FieldThickness = 0.5f; // to either side: lightning isn't straight
+
+    // Magnetic strips slow a glider down by this share of its speed per second. Because that is a force like the air's, a
+    // glider that accelerates well loses less there. In the air, they add to the gravity, up to this far above the surface.
+    private const float MagnetDrag = 0.5f;
+    private const float MagnetPull = 45; // m/s²: more than the gravity itself
+    private const float MagnetReach = 10;
+    private const float HoveringPull = 0.6f; // what is left of the pull while all hover-boosters run
+
     private const float RockReach = 1.7f; // rocks are round, and so is this: the wing tips may slip past
     private const float MaxRockDeflection = 15; // m/s upwards, or a hit from below would throw the glider sky-high
     private const float MinImpactSpeed = 2.5f; // leaning against a rail is no impact
@@ -61,6 +76,7 @@ public sealed class Glider
     private float _pitch;
     private double _clock;
     private float _cutUntil;
+    private float _shockUntil;
     private float _safeDistance;
     private int _safeRoad;
     private float _safeAltitude;
@@ -162,6 +178,11 @@ public sealed class Glider
     public PadBoost PadBoost { get; }
 
     /// <summary>
+    /// How strongly a magnetic strip holds it, from 0 to 1. 1 is on the surface, and less the higher it is above one.
+    /// </summary>
+    public float Magnetism { get; private set; }
+
+    /// <summary>
     /// The part of <see cref="Velocity"/> that comes from the side thrust. Kept apart from the rest, so that a dash moves
     /// the glider aside without changing its speed or its course.
     /// </summary>
@@ -235,6 +256,7 @@ public sealed class Glider
         _yawRate = 0;
         Turbo.Stop();
         PadBoost.Stop();
+        Magnetism = 0;
         EndSideThrust();
         Velocity *= MathF.Exp(-WreckDrag * seconds);
         Position += Velocity * seconds;
@@ -256,6 +278,8 @@ public sealed class Glider
         travel = Carve(travel, Forward, Right, grip, seconds);
         travel += Forward * (Accelerate(input, forwardSpeed, 1, seconds) - forwardSpeed);
         travel -= Forward * BrakingLoss(input.Brake, forwardSpeed, seconds);
+        Magnetism = _track.IsOnMagneticStrip(here) ? 1 : 0;
+        travel -= Forward * MagneticLoss(forwardSpeed, seconds);
         var before = here;
 
         var jump = UpdatePads(input, seconds);
@@ -343,6 +367,8 @@ public sealed class Glider
     private void Fly(in GliderInput input, float seconds)
     {
         FollowGravity(seconds);
+        var start = _track.Locate(Position, _flightDistance, Road);
+        Magnetism = MagnetismAt(start);
         IsHovering = input.Pads && HoverEnergy > 0;
         UpdateSlide(HoverEnergy > 0 ? input.Slide : 0, seconds);
         var boosters = IsHovering ? 1 : MathF.Abs(Slide) / 2;
@@ -369,12 +395,12 @@ public sealed class Glider
         change +=
             (_tuning.DiveAcceleration * dive - _tuning.PullDrag * pull * MathF.Max(0, speed))
             * seconds;
+        change -= MagneticLoss(speed, seconds);
         travel += level * change;
 
         SideVelocity = right * SideThrust.Speed;
         Velocity = travel + GravityUp * Fall(climbRate, pull, dive, seconds) + SideVelocity;
         var before = Position;
-        var start = _track.Locate(Position, _flightDistance, Road);
         Position = _track.Reshape(Position + Velocity * seconds, start);
         CollideWithGapEdges(before);
         CollideWithRocks();
@@ -544,8 +570,9 @@ public sealed class Glider
             gravity *= 1 - _tuning.PullLift * pull;
         }
 
+        gravity += MagnetPull * Magnetism * (IsHovering ? HoveringPull : 1);
         var fall = climbRate - (gravity + _tuning.DiveSink * dive) * seconds;
-        var limit = -_tuning.HoverSinkSpeed * (1 + 3 * dive);
+        var limit = -_tuning.HoverSinkSpeed * (1 + 3 * dive) * (1 + Magnetism);
         if (IsHovering && fall < limit)
         {
             // the boosters catch a fall within moments, but not instantly
@@ -667,6 +694,16 @@ public sealed class Glider
     private float BrakingLoss(float brake, float speed, float seconds) =>
         Math.Clamp(Math.Clamp(brake, 0, 1) * _tuning.Braking * seconds, 0, MathF.Max(0, speed));
 
+    /// <summary>How much speed a magnetic strip takes away in this step.</summary>
+    private float MagneticLoss(float speed, float seconds) =>
+        MathF.Max(0, speed) * MagnetDrag * Magnetism * seconds;
+
+    /// <summary>How strong a magnetic strip is in the air: less with every metre of height.</summary>
+    private float MagnetismAt(in TrackLocation place) =>
+        _track.IsOnMagneticStrip(place)
+            ? Math.Clamp(1 - (place.Height - _tuning.HoverHeight) / MagnetReach, 0, 1)
+            : 0;
+
     private void CollideWithTrack(in TrackLocation here)
     {
         // Where the track twists away below a glider, it rises above the rail for a moment. That is no way off the track.
@@ -710,6 +747,7 @@ public sealed class Glider
         }
 
         CollideWithBlades(here);
+        CollideWithFields(here);
     }
 
     /// <summary>A blade cuts through: it doesn't stop the glider, but costs it speed and health.</summary>
@@ -741,6 +779,37 @@ public sealed class Glider
             EndSideThrust();
             PadBoost.Stop();
             return;
+        }
+    }
+
+    /// <summary>Lightning goes right through: it costs health, and only a little speed.</summary>
+    private void CollideWithFields(in TrackLocation here)
+    {
+        if (Clock < _shockUntil)
+        {
+            return;
+        }
+
+        foreach (var field in _track.ElectricFields)
+        {
+            var along = _track.Difference(field.Distance, here.Distance);
+            if (MathF.Abs(along) > HalfLength + FieldThickness || !field.IsLitAt(Clock))
+            {
+                continue;
+            }
+
+            var across = here.Frame.Across(field.LateralAt(Clock), here.Lateral);
+            if (
+                MathF.Abs(across) < field.Width / 2 + HalfWidth
+                && here.Height - BellyDepth < field.Top
+                && here.Height + FinHeight > field.Bottom
+            )
+            {
+                _shockUntil = Clock + ShockPause;
+                Report(ImpactKind.Shock, ShockImpact, -here.Frame.Forward, HalfLength);
+                Velocity *= ShockSpeedKept;
+                return;
+            }
         }
     }
 
@@ -913,6 +982,7 @@ public sealed class Glider
         _yawRate = 0;
         Turbo.Stop();
         PadBoost.Stop();
+        Magnetism = 0;
         EndSideThrust();
     }
 
@@ -999,6 +1069,7 @@ public sealed class Glider
         _pitch = 0;
         Turbo.Stop();
         PadBoost.Stop();
+        Magnetism = 0;
         EndSideThrust();
         _safeDistance = distance;
         _safeRoad = 0;

@@ -33,6 +33,8 @@ internal sealed class RaceAudio
     private readonly int _heavyImpact;
     private readonly int _recharge;
     private readonly int _burn;
+    private readonly int _magnet;
+    private readonly int _shock;
     private readonly int _explosion;
     private readonly int _alarm;
     private readonly int _turbo;
@@ -75,6 +77,8 @@ internal sealed class RaceAudio
         _heavyImpact = sounds.AddEffect("sounds/impact_heavy.wav");
         _recharge = sounds.AddLoop("sounds/recharge.wav");
         _burn = sounds.AddLoop("sounds/burn.wav");
+        _magnet = sounds.AddLoop("sounds/magnet.wav");
+        _shock = sounds.AddEffect("sounds/shock.wav");
         _explosion = sounds.AddEffect("sounds/explosion.wav");
         _alarm = sounds.AddEffect("sounds/alarm.wav");
         _turbo = sounds.AddEffect("sounds/turbo.wav");
@@ -121,7 +125,8 @@ internal sealed class RaceAudio
             Scrape: glider.Scraping != 0 ? Math.Clamp(pose.Speed / 60, 0, 1) : 0,
             Air: glider.IsAirborne ? 1 : 0,
             Recharge: hull.IsRecharging ? 1 : 0,
-            Burn: hull.IsBurning ? 1 : 0
+            Burn: hull.IsBurning ? 1 : 0,
+            Magnet: glider.Magnetism
         );
         _levels = Levels.Lerp(_levels, target, 1 - MathF.Exp(-Response * seconds));
         Apply();
@@ -200,7 +205,8 @@ internal sealed class RaceAudio
 
     private void Apply()
     {
-        var (power, speed, throttle, left, right, charge, scrape, air, recharge, burn) = _levels;
+        var (power, speed, throttle, left, right, charge, scrape, air, recharge, burn, magnet) =
+            _levels;
         // The turbine tells the speed by its pitch; the jets tell the throttle by their volume.
         _sounds.SetLoop(
             _engine,
@@ -225,6 +231,7 @@ internal sealed class RaceAudio
         );
         _sounds.SetLoop(_recharge, power * 0.45f * recharge, 0.9f + 0.2f * recharge);
         _sounds.SetLoop(_burn, power * 0.6f * burn, 0.9f + 0.2f * speed);
+        _sounds.SetLoop(_magnet, power * 0.6f * magnet, 0.7f + 0.4f * speed);
     }
 
     private void PlayImpact(in Impact impact, Glider glider)
@@ -236,6 +243,12 @@ internal sealed class RaceAudio
                 0.35f + 0.65f * Math.Clamp(impact.Speed / HardLanding, 0, 1),
                 Vary(0.08f)
             );
+            return;
+        }
+
+        if (impact.Kind == ImpactKind.Shock)
+        {
+            _sounds.Play(_shock, 0.7f, Vary(0.08f));
             return;
         }
 
@@ -261,7 +274,8 @@ internal sealed class RaceAudio
         float Scrape,
         float Air,
         float Recharge,
-        float Burn
+        float Burn,
+        float Magnet
     )
     {
         public static Levels Lerp(in Levels a, in Levels b, float amount) =>
@@ -275,7 +289,8 @@ internal sealed class RaceAudio
                 float.Lerp(a.Scrape, b.Scrape, amount),
                 float.Lerp(a.Air, b.Air, amount),
                 float.Lerp(a.Recharge, b.Recharge, amount),
-                float.Lerp(a.Burn, b.Burn, amount)
+                float.Lerp(a.Burn, b.Burn, amount),
+                float.Lerp(a.Magnet, b.Magnet, amount)
             );
     }
 }

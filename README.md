@@ -206,9 +206,18 @@ them, but not while it is in the air. Booster rings do in the air what booster p
 
 Glory's Ascent has all of that.
 
-Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower, and blades can swing across it.
+Electric fields (`ElectricField.cs`) are lightning between two prongs: going through costs about as much health as a turbo,
+and a little speed. They can be low (jump), high (stay on the ground), or narrow (pass by), go on and off in a rhythm, and
+wander around the wall of a tube. Magnetic strips (`MagneticStrip`) hold gliders back. That is a drag, not a speed limit, so
+gliders with a strong acceleration lose less. They also pull at gliders above them: jumps are cut short, but hovering
+works against some of it.
+
+Both are for the next track, Stormglass Reach: plains below a thunderstorm and a calm lake, made for the Sparking Kestrel.
+Its layout is finished, but its world is only a draft, so players are not offered it yet; `--track stormglass` leads there.
+
+Parts of a layout can also spiral around an upright axis, as Blacklight Veil does up its tower and Stormglass Reach up the inside of a coil, and blades can swing across it.
 Where a blade is depends on the race time alone (`Blade.cs`), so the picture and the hits agree, and ghosts and replays
-will meet it where the player did. The same goes for fans (`Fan.cs`), which turn inside of tubes. Their blades are solid,
+will meet it where the player did. The same goes for electric fields, and for fans (`Fan.cs`), which turn inside of tubes. Their blades are solid,
 like pillars that move.
 
 A track has two halves. Its layout is in `GBlitz.Simulation/Tracks`, either as points (`BlizzardPeak.cs`) or as a list of

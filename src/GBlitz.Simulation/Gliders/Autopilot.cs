@@ -53,6 +53,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     // In a tube: looks this far ahead for pillars, and keeps this much room beside them.
     private const float PillarSeconds = 2.2f;
     private const float PillarMargin = 4;
+    private const float FieldMargin = 5; // more: a pillar is wide enough to see a graze coming, lightning is not
     private const float ForkSeconds = 2.5f; // before a shortcut, it moves over to it
     private const float ForkMargin = 5; // but stays this far from the rail
 
@@ -62,6 +63,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
     private const float RingMargin = 3.5f;
 
     private readonly FloatingRock[] _rocks = [.. track.Layout.Rocks];
+    private readonly FieldSense _fields = new(track, tuning);
 
     // The glider only knows its place on the ground, so the pilot keeps track of it during a flight.
     private float _distance;
@@ -84,14 +86,24 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         var lane =
             road != 0 ? 0
             : ahead.IsCurled ? PastPillars(glider, speed)
-            : TowardsFork(speed) ?? Lane(glider, speed);
+            : _fields.LaneAt(
+                _distance,
+                track.Locate(glider.Position, _distance).Lateral,
+                speed,
+                glider.Clock
+            )
+                ?? TowardsFork(speed)
+                ?? Lane(glider, speed);
         var target = ahead.At(lane).Position;
         var direction = Vector3.Normalize(target - glider.Position);
         var steer =
             glider.IsAirborne && !track.Rings.IsEmpty && road == 0
                 ? SteerInAir(glider, AimInAir(glider, speed))
                 : Math.Clamp(Vector3.Dot(direction, glider.Right) * SteerGain, -1, 1);
-        var limit = SpeedLimit(_distance, speed);
+        var limit = MathF.Min(
+            SpeedLimit(_distance, speed),
+            _fields.SpeedLimit(_distance, speed, glider.Clock)
+        );
         var pads = glider.IsAirborne
             ? glider.ClimbRate < 0 && IsOverGap(glider)
             : ShouldCharge(glider, speed);
@@ -243,7 +255,7 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
             }
         }
 
-        return false;
+        return _fields.IsBlockedInTube(_distance, lane, FieldMargin, PillarSeconds, speed, clock);
 
         bool IsInLane(in Obstacle obstacle, in TrackFrame frame)
         {
@@ -336,6 +348,22 @@ public sealed class Autopilot(Track track, GliderTuning tuning)
         {
             var edge = obstacle.Distance - obstacle.Length / 2 - ObstacleClearance;
             if (!IsPassedBy(obstacle) && IsWithin(glider, edge, takeoffDistance, chargeDistance))
+            {
+                return true;
+            }
+        }
+
+        foreach (var field in track.ElectricFields)
+        {
+            if (
+                field.IsJumpable
+                && IsWithin(
+                    glider,
+                    field.Distance - ObstacleClearance,
+                    takeoffDistance,
+                    chargeDistance
+                )
+            )
             {
                 return true;
             }

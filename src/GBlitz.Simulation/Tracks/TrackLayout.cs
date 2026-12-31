@@ -47,6 +47,12 @@ public sealed record TrackLayout
     /// <summary>Surfaces that burn whoever drives on them.</summary>
     public IReadOnlyList<HazardStrip> HazardStrips { get; init; } = [];
 
+    /// <summary>Lightning in the way.</summary>
+    public IReadOnlyList<ElectricField> ElectricFields { get; init; } = [];
+
+    /// <summary>Surfaces that hold gliders back.</summary>
+    public IReadOnlyList<MagneticStrip> MagneticStrips { get; init; } = [];
+
     /// <summary>Rings in the air that speed up whoever flies through them.</summary>
     public IReadOnlyList<BoosterRing> BoosterRings { get; init; } = [];
 
@@ -201,6 +207,23 @@ public readonly record struct BoosterPad(float Start, float Length, float Latera
 /// <param name="Width">Size across the road.</param>
 /// <param name="Road">Which road it is on: 0 is the lap, 1 the first shortcut.</param>
 public readonly record struct HazardStrip(
+    float Start,
+    float Length,
+    float Lateral,
+    float Width,
+    int Road = 0
+);
+
+/// <summary>
+/// A magnetic field on the surface. It slows gliders down, and pulls at those above it: jumps are lower and shorter there.
+/// Its force fades with the height, and the hover-boosters work against some of it.
+/// </summary>
+/// <param name="Start">Where it begins, in metres from the start line.</param>
+/// <param name="Length">Size along the track. On a shortcut, both count as progress on the lap.</param>
+/// <param name="Lateral">Its centre across the road; positive is right.</param>
+/// <param name="Width">Size across the road.</param>
+/// <param name="Road">Which road it is on: 0 is the lap, 1 the first shortcut.</param>
+public readonly record struct MagneticStrip(
     float Start,
     float Length,
     float Lateral,
