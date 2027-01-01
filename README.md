@@ -109,6 +109,8 @@ until you close it. The exact stats, and how tuning changes them, are in [`docs/
 Every track belongs to a faction, too, and leads through its home. After tuning your glider, you choose one while a camera
 flies along it.
 
+How tracks will form cups, and how gliders will be unlocked, is planned in [`docs/cups.md`](docs/cups.md).
+
 | | Faction | |
 |---|---|---|
 | **Blizzard Peak** | Talon Federation | A frozen lake at dawn, watched by a sabre-toothed spirit of ice. It passes a glacier, climbs into a cave of ice, and rushes down a wide slope of snow between rocks and ice blocks. One gap to jump, and one hairpin to fly across |
